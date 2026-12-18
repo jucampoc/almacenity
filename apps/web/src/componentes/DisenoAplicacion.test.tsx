@@ -95,6 +95,7 @@ describe('DisenoAplicacion', function () {
       'Entregas',
       'Cobros',
       'Correo de acceso',
+      'Contraseña',
     ]);
     expect(nombresDeEnlaces(barra)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
     expect(within(barra).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
@@ -179,6 +180,7 @@ describe('DisenoAplicacion', function () {
       'Entregas',
       'Cobros',
       'Correo de acceso',
+      'Contraseña',
     ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));

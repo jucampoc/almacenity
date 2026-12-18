@@ -9,6 +9,7 @@ import {
   Mail,
   MonitorSmartphone,
   PackageOpen,
+  RectangleEllipsis,
   ShieldCheck,
   Store,
   Tag,
@@ -105,6 +106,13 @@ export const SECCION_CORREO_ACCESO: Seccion = {
   ruta: '/correo-de-acceso',
   etiqueta: 'Correo de acceso',
   icono: Mail,
+  permisos: [],
+};
+
+export const SECCION_CONTRASENA: Seccion = {
+  ruta: '/cambiar-contrasena',
+  etiqueta: 'Contraseña',
+  icono: RectangleEllipsis,
   permisos: [],
 };
 

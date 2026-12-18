@@ -4119,7 +4119,9 @@ Para cambiar de cuenta de Google se quita el vínculo y se vincula la otra.
 - **Sesión actual:** también se cierra y no se emite otra. La web lo advierte antes de enviar y lleva a la página de entrada con un aviso.
 - **Misma contraseña:** si la nueva es igual a la actual, responde 400 y conserva el vínculo y las sesiones. Antes se aceptaba.
 - **Aviso:** sale siempre que cambia la contraseña, con o sin vínculo, y nunca lleva datos de Google. Si falla, el cambio se conserva y sale `tarea_cuentas_fallida`.
-- **Pantalla:** el formulario está en «Perfil», solo para clientes, como antes. El personal no tiene una pantalla para cambiarla con su sesión y usa «Olvidé mi contraseña»; la ruta de la API sí acepta su sesión.
+- **Quién puede usarla:** cualquier cuenta con sesión central válida. Si la cuenta exige MFA, esa sesión solo existe después de completarlo. El JWT del acceso por teléfono se rechaza: 404 en el dominio de la empresa y 401 en el origen central (`@SesionCuenta()`). Sin `CENTRAL_ORIGEN` la ruta no está disponible.
+- **Pantalla:** el personal, incluidos los administradores, entra por «Contraseña» en el menú (`/cambiar-contrasena`). Los clientes usan el mismo formulario en «Perfil». Pide la contraseña actual, la nueva y su confirmación, y advierte antes de enviar que se desvinculará Google y se cerrarán todas las sesiones. Al terminar lleva a `/entrar` con la confirmación; ante un error conserva la sesión y lo escrito.
+- **Con la sesión del acceso por teléfono:** la pantalla explica que hay que entrar con el código de empresa, el correo y la contraseña. **Límite:** quien no tiene un correo verificado no puede entrar así ni usar «Olvidé mi contraseña», de modo que no puede cambiar su contraseña hasta verificarlo. Puede agregarlo y verificarlo desde su sesión, en «Correo de acceso» o «Perfil».
 
 Esto no evalúa AAL2 ni permite afirmar que Almacenity lo cumple (D243).
 
@@ -4167,3 +4169,13 @@ Resultados de D253 (2026-12-18), con otro PostgreSQL desechable, también elimin
 - **Migraciones:** D253 no agrega ninguna; el diff de Prisma da el mismo resultado.
 
 Fallos intermedios, solo en las pruebas de `PaginaPerfil`: dos por dobles mal preparados y uno por un defecto real de la web, ya corregido. Al cerrar la sesión, la redirección de la ruta protegida borraba el aviso de la página de entrada.
+
+Resultados de la pantalla del personal y de la exigencia de sesión central (2026-12-18), con otro PostgreSQL desechable, también eliminado:
+
+- **E2e completa:** 144 suites y 3308 pruebas, sin fallos. La suite nueva, `cambio-contrasena.e2e-spec.ts`, tiene 14.
+- **API:** 165 suites y 2511 pruebas unitarias.
+- **Web:** 148 archivos y 2130 pruebas.
+- **`build`, `lint`, `format:check` y tipos:** sin errores. Sin revisión visual.
+- **Migraciones:** ninguna nueva.
+
+No hubo fallos intermedios. Las pruebas que cambiaban la contraseña con el JWT heredado se adaptaron, porque la ruta ya no lo acepta.

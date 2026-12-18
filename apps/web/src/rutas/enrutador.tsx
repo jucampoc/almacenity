@@ -53,13 +53,14 @@ import {
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
+import { PaginaCambiarContrasena } from '../paginas/cuentas/PaginaCambiarContrasena';
 import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_SEGURIDAD_CUENTA, RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { RUTA_OLVIDE_CONTRASENA } from './navegacion';
 import { RutaProtegida } from './RutaProtegida';
-import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
+import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
 function rutasDePaginas(seccion: Seccion): RouteObject[] {
   const paginas: PaginaSeccion[] = seccion.paginas ?? [
@@ -138,6 +139,7 @@ export const rutas: RouteObject[] = [
           { path: '/mis-sesiones', Component: PaginaMisSesiones },
           { path: RUTA_SEGURIDAD_CUENTA, Component: PaginaSeguridadCuenta },
           { path: '/correo-de-acceso', Component: PaginaCorreoAcceso },
+          { path: SECCION_CONTRASENA.ruta, Component: PaginaCambiarContrasena },
           {
             element: <RutaProtegida soloClase="cliente" />,
             children: [{ path: '/perfil', Component: PaginaPerfil }],

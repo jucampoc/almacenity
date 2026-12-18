@@ -367,7 +367,7 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
           }
           function cambiar(token: string) {
             return request(app.getHttpServer())
-              .put('/api/seguridad/perfil/contrasena')
+              .post('/api/seguridad/perfil/correo')
               .set('Host', hostDeEmpresa('principal'))
               .set('Authorization', `Bearer ${token}`)
               .send({ sub: 1, empresaId: 1 });

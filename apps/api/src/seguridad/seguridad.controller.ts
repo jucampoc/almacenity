@@ -14,6 +14,7 @@ import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorat
 import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
 import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
 import { Publico } from '../comun/decoradores/publico.decorator';
+import { SesionCuenta } from '../comun/decoradores/sesion-cuenta.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
 import { LimitarIntentos } from '../comun/limites/limites';
@@ -70,6 +71,7 @@ export class SeguridadController {
     return this.servicio.actualizarPerfil(usuario.sub, usuario.empresaId, solicitud);
   }
 
+  @SesionCuenta()
   @SoloSesion()
   @LimiteOperacion('credenciales_propias')
   @IdentificadorLimite('cuenta')

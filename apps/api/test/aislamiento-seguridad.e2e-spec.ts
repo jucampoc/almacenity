@@ -345,19 +345,6 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
         });
       }
     });
-
-    it('PUT /perfil/contrasena cambia solo la contraseña del usuario de la sesión', async function () {
-      const antes = await huellaB();
-
-      await como(tokenEncargadaB, 'put', '/perfil/contrasena', '/perfil/contrasena')
-        .send({ contrasenaActual: CONTRASENA_EMPRESA_B, contrasenaNueva: 'clave-b-renovada' })
-        .expect(204);
-
-      const despues = await huellaB();
-      expect(despues.usuarios).not.toBe(antes.usuarios);
-      await entrar(semilla.usuarios.encargada.telefono, 'clave-b-renovada', HOST_EMPRESA_B);
-      await entrar(`${PREFIJO_TELEFONO}001`, CONTRASENA_PRUEBA);
-    });
   });
 
   it('cubre exactamente las rutas que el inventario de rutas asigna a este archivo', function () {

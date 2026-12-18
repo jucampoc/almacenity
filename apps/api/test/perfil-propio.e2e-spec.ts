@@ -7,8 +7,8 @@ import type { PerfilPropio, RespuestaInicioSesion } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -91,7 +91,6 @@ describe('Perfil propio (e2e)', function () {
     it.each([
       ['get', RUTA_PERFIL],
       ['patch', RUTA_PERFIL],
-      ['put', RUTA_CONTRASENA],
     ] as const)('%s %s sin sesión responde 401', async function (metodo, ruta) {
       await request(app.getHttpServer())[metodo](ruta).send({}).expect(401);
     });
@@ -227,63 +226,28 @@ describe('Perfil propio (e2e)', function () {
     });
   });
 
-  describe('PUT /perfil/contrasena', function () {
-    it('con la contraseña actual correcta cambia la contraseña y guarda solo el hash Argon2id', async function () {
-      const usuario = await crearUsuario('13', 'cliente');
-
+  it.each<RolDeSemilla>(['cliente', 'encargada', 'dueno', 'desarrollador'])(
+    'PUT /perfil/contrasena no acepta la sesión heredada por teléfono de %s (D253)',
+    async function (rol) {
+      const { id } = await crearUsuario('13', rol);
       const tokenAcceso = await token(`${PREFIJO}13`);
-      const respuesta = await como(tokenAcceso, 'put', RUTA_CONTRASENA)
+      const { contrasenaHash } = await prisma.usuario.findUniqueOrThrow({ where: { id } });
+
+      await como(tokenAcceso, 'put', RUTA_CONTRASENA)
         .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
-        .expect(204);
+        .expect(404);
+      await como(tokenAcceso, 'put', RUTA_CONTRASENA)
+        .set('Host', HOST_CENTRAL_E2E)
+        .set('Origin', ORIGEN_CENTRAL_E2E)
+        .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
+        .expect(401);
 
-      expect(respuesta.text).toBe('');
-      const guardado = await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } });
-      const nuevo = guardado.contrasenaHash as string;
-      expect(nuevo).not.toContain('clave-nueva-13');
-      expect(nuevo.startsWith('$argon2id$')).toBe(true);
-      await expect(verificarContrasenaCuenta('clave-nueva-13', nuevo)).resolves.toMatchObject({
-        valida: true,
-      });
-      await como(tokenAcceso, 'get', RUTA_PERFIL).expect(401);
-      expect((await entrar(`${PREFIJO}13`, 'clave-nueva-13')).status).toBe(200);
-      expect((await entrar(`${PREFIJO}13`)).status).toBe(401);
-    });
-
-    it('con la contraseña actual incorrecta responde 400 y no la cambia', async function () {
-      const usuario = await crearUsuario('14', 'encargada');
-      const antes = (await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } }))
-        .contrasenaHash;
-
-      const respuesta = await como(await token(`${PREFIJO}14`), 'put', RUTA_CONTRASENA)
-        .send({ contrasenaActual: 'no-es-esta', contrasenaNueva: 'clave-nueva-14' })
-        .expect(400);
-
-      expect((respuesta.body as { message: string }).message).toBe(
-        'La contraseña actual no es correcta',
+      expect((await prisma.usuario.findUniqueOrThrow({ where: { id } })).contrasenaHash).toBe(
+        contrasenaHash,
       );
-      expect(respuesta.text).not.toMatch(/\$2[aby]\$/);
-      expect(
-        (await prisma.usuario.findUniqueOrThrow({ where: { id: usuario.id } })).contrasenaHash,
-      ).toBe(antes);
-    });
-
-    it.each([
-      [
-        { contrasenaActual: CONTRASENA, contrasenaNueva: 'corta' },
-        'La contraseña nueva debe tener entre 8 y 72 caracteres',
-      ],
-      [{ contrasenaActual: CONTRASENA }, 'La contraseña nueva es obligatoria'],
-      [{ contrasenaNueva: 'clave-nueva-15' }, 'La contraseña actual es obligatoria'],
-    ])('rechaza %j con 400', async function (cuerpo, mensaje) {
-      await crearUsuario('15', 'cliente');
-
-      const respuesta = await como(await token(`${PREFIJO}15`), 'put', RUTA_CONTRASENA)
-        .send(cuerpo)
-        .expect(400);
-
-      expect((respuesta.body as { message: string[] }).message).toContain(mensaje);
-    });
-  });
+      await como(tokenAcceso, 'get', RUTA_PERFIL).expect(200);
+    },
+  );
 
   it('las rutas administrativas siguen exigiendo usuarios.gestionar', async function () {
     const cliente = await crearUsuario('16', 'cliente');

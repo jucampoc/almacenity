@@ -4,6 +4,7 @@ import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPu
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
 import { requiereMfa } from '@almacenity/tipos';
 import {
+  SECCION_CONTRASENA,
   SECCION_CORREO_ACCESO,
   SECCION_MIS_SESIONES,
   SECCION_SEGURIDAD_CUENTA,
@@ -28,7 +29,7 @@ export function DisenoAplicacion() {
   useAbrirDesdeNotificacion();
   const extras = [
     ...(usuario && requiereMfa(usuario.clase, usuario.permisos) ? [SECCION_SEGURIDAD_CUENTA] : []),
-    ...(usuario && usuario.clase !== 'cliente' ? [SECCION_CORREO_ACCESO] : []),
+    ...(usuario && usuario.clase !== 'cliente' ? [SECCION_CORREO_ACCESO, SECCION_CONTRASENA] : []),
     ...(sesionCentral ? [SECCION_MIS_SESIONES] : []),
   ];
   const secciones = usuario ? [...seccionesVisibles(usuario), ...extras] : [];

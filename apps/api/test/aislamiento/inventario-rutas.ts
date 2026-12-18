@@ -304,7 +304,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/ventas/pedidos/por-cliente': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'PUT /api/inventario/productos/:id/ubicacion': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'PUT /api/push/suscripcion': { caso: 'aislamiento-notificaciones.e2e-spec.ts' },
-  'PUT /api/seguridad/perfil/contrasena': { caso: 'aislamiento-seguridad.e2e-spec.ts' },
+  'PUT /api/seguridad/perfil/contrasena': { caso: 'cambio-contrasena.e2e-spec.ts' },
   'PUT /api/ventas/empaque/pedidos/:numero/lineas/:varianteId': {
     caso: 'aislamiento-ventas.e2e-spec.ts',
   },

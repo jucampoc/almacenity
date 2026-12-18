@@ -10,7 +10,7 @@ import {
 } from '../api/seguridad';
 import { renderizarComo, renderizarConProveedor } from '../pruebas/catalogo';
 import { AVISO_CONTRASENA_CAMBIADA } from '../rutas/navegacion';
-import { guardarEmpresaPestana, guardarToken, haySesionGuardada } from '../sesion/almacenamiento';
+import { guardarEmpresaPestana, haySesionGuardada } from '../sesion/almacenamiento';
 import { crearPerfil, type UsuarioDePrueba, type RolDePrueba } from '../pruebas/sesion';
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
@@ -47,12 +47,16 @@ function formularioCorreo() {
   return screen.getByRole('region', { name: 'Correo de acceso' });
 }
 
+function tarjetaContrasena() {
+  return screen.getByRole('region', { name: 'Cambiar contraseña' });
+}
+
 function formularioContrasena() {
   return screen.getByRole('form', { name: 'Cambiar contraseña' });
 }
 
 async function abrir() {
-  const enrutador = renderizarComo(CLIENTE, '/perfil');
+  const enrutador = renderizarComo(CLIENTE, '/perfil', { sesionCentral: true });
   await screen.findByLabelText('Teléfono');
   return enrutador;
 }
@@ -223,39 +227,26 @@ describe('PaginaPerfil', function () {
   });
 
   describe('cambiar contraseña', function () {
-    it('explica antes de enviar que cerrará todas las sesiones y quitará Google (D253)', async function () {
+    it('explica antes de enviar que desvinculará Google y cerrará todas las sesiones (D253)', async function () {
       await abrir();
 
-      expect(
-        within(formularioContrasena()).getByText(/cerraremos todas tus sesiones, también esta/),
-      ).toHaveTextContent('quitaremos Google si lo tienes vinculado');
+      expect(within(formularioContrasena()).getByText(/desvincularemos Google/)).toHaveTextContent(
+        'cerraremos tus demás sesiones y también esta',
+      );
     });
 
-    it('envía la actual y la nueva, cierra la sesión, lo avisa al entrar y no guarda la contraseña', async function () {
-      const usuario = userEvent.setup();
-      cambiar.mockResolvedValue(undefined);
-      vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
-      guardarToken('token-anterior');
-      const enrutador = renderizarConProveedor('/perfil');
-      await screen.findByRole('form', { name: 'Cambiar contraseña' });
+    it('con la sesión heredada explica cómo entrar y no muestra el formulario (D253)', async function () {
+      renderizarComo(CLIENTE, '/perfil');
+      await screen.findByLabelText('Teléfono');
 
-      await escribirContrasenas(usuario);
-      await usuario.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
-
-      expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
-      expect(haySesionGuardada()).toBe(false);
-      expect(cambiar).toHaveBeenCalledWith({
-        contrasenaActual: CONTRASENA_ACTUAL,
-        contrasenaNueva: CONTRASENA_NUEVA,
-      });
-      const almacenado =
-        JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
-      expect(almacenado).not.toContain(CONTRASENA_NUEVA);
-      expect(almacenado).not.toContain(CONTRASENA_ACTUAL);
+      expect(tarjetaContrasena()).toHaveTextContent(
+        'entra con el código de tu empresa, tu correo y tu contraseña',
+      );
+      expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).toBeNull();
+      expect(screen.queryByLabelText('Contraseña actual')).toBeNull();
     });
 
-    it('desde la entrada central vuelve a /entrar con el mismo aviso', async function () {
+    it('al cambiarla cierra la sesión, lleva a /entrar con el aviso y no guarda la contraseña', async function () {
       const usuario = userEvent.setup();
       cambiar.mockResolvedValue(undefined);
       vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
@@ -278,6 +269,14 @@ describe('PaginaPerfil', function () {
         expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
         expect(enrutador.state.location.pathname).toBe('/entrar');
         expect(haySesionGuardada()).toBe(false);
+        expect(cambiar).toHaveBeenCalledWith({
+          contrasenaActual: CONTRASENA_ACTUAL,
+          contrasenaNueva: CONTRASENA_NUEVA,
+        });
+        const almacenado =
+          JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+        expect(almacenado).not.toContain(CONTRASENA_NUEVA);
+        expect(almacenado).not.toContain(CONTRASENA_ACTUAL);
       } finally {
         vi.unstubAllGlobals();
       }
@@ -401,7 +400,7 @@ describe('PaginaPerfil', function () {
       await abrir();
 
       const cuadricula = formularioContacto().parentElement as HTMLElement;
-      expect(cuadricula).toBe(formularioContrasena().parentElement);
+      expect(cuadricula).toBe(tarjetaContrasena().parentElement);
       expect(cuadricula).toBe(formularioCorreo().parentElement);
       expect(cuadricula).toHaveClass(
         'grid',
@@ -420,7 +419,7 @@ describe('PaginaPerfil', function () {
       for (const [formulario, boton] of [
         [formularioContacto(), 'Guardar cambios'],
         [formularioCorreo(), 'Cambiar correo'],
-        [formularioContrasena(), 'Cambiar contraseña'],
+        [tarjetaContrasena(), 'Cambiar contraseña'],
       ] as const) {
         expect(formulario).toHaveClass('flex', 'flex-col', 'h-full', 'min-w-0');
         expect(formulario.className).not.toMatch(/\bmin-h-|\bh-\d|\bh-\[|\bmax-h-/);

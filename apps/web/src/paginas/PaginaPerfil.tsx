@@ -1,16 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { flushSync } from 'react-dom';
-import { useNavigate } from 'react-router';
 import type { PerfilPropio, SolicitudActualizarPerfil } from '@almacenity/tipos';
-import {
-  actualizarPerfilPropio,
-  cambiarContrasenaPropia,
-  clavesSeguridad,
-  obtenerPerfilPropio,
-} from '../api/seguridad';
+import { actualizarPerfilPropio, clavesSeguridad, obtenerPerfilPropio } from '../api/seguridad';
 import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
+import { FormularioContrasena } from '../componentes/cuentas/FormularioContrasena';
 import { FormularioCorreo } from '../componentes/cuentas/FormularioCorreo';
 import { TarjetaGoogle } from '../componentes/cuentas/TarjetaGoogle';
 import { TarjetaPromociones } from '../componentes/cuentas/TarjetaPromociones';
@@ -18,13 +12,9 @@ import { TarjetaSeparacion } from '../componentes/cuentas/TarjetaSeparacion';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
-import { AVISO_CONTRASENA_CAMBIADA, type EstadoInicioSesion } from '../rutas/navegacion';
-import { rutaDeEntrada } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { calcularCambios } from '../utilidades/cambios';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
-
-const MENSAJE_CONTRASENAS_DISTINTAS = 'La confirmación no coincide con la contraseña nueva';
 
 const CLASES_TARJETA =
   'flex h-full min-w-0 flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
@@ -92,112 +82,6 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
   );
 }
 
-function FormularioContrasena() {
-  const navegar = useNavigate();
-  const { cerrarSesion } = useSesion();
-  const [actual, asignarActual] = useState('');
-  const [nueva, asignarNueva] = useState('');
-  const [confirmacion, asignarConfirmacion] = useState('');
-  const [errorConfirmacion, asignarErrorConfirmacion] = useState('');
-  const [enviando, asignarEnviando] = useState(false);
-  const [error, asignarError] = useState<unknown>(null);
-
-  function limpiarEstado() {
-    asignarError(null);
-  }
-
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    limpiarEstado();
-    if (nueva !== confirmacion) {
-      asignarErrorConfirmacion(MENSAJE_CONTRASENAS_DISTINTAS);
-      return;
-    }
-    asignarErrorConfirmacion('');
-    asignarEnviando(true);
-    try {
-      await cambiarContrasenaPropia({ contrasenaActual: actual, contrasenaNueva: nueva });
-    } catch (motivo) {
-      asignarError(motivo);
-      asignarEnviando(false);
-      return;
-    }
-    const destino = rutaDeEntrada();
-    const estado: EstadoInicioSesion = { origen: '/perfil', aviso: AVISO_CONTRASENA_CAMBIADA };
-    flushSync(cerrarSesion);
-    navegar(destino, { replace: true, state: estado });
-  }
-
-  return (
-    <form
-      onSubmit={function (evento) {
-        void enviar(evento);
-      }}
-      aria-labelledby="titulo-contrasena"
-      className={CLASES_TARJETA}
-    >
-      <h2 id="titulo-contrasena" className="text-cuerpo-destacado font-semibold text-texto">
-        Cambiar contraseña
-      </h2>
-      <p className="text-cuerpo text-texto">
-        Al cambiarla cerraremos todas tus sesiones, también esta, y quitaremos Google si lo tienes
-        vinculado. Después podrás vincularlo otra vez.
-      </p>
-      <fieldset disabled={enviando} className="flex flex-col gap-4">
-        <CampoTexto
-          id="contrasena-actual"
-          etiqueta="Contraseña actual"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={actual}
-          onChange={function (evento) {
-            asignarActual(evento.target.value);
-            limpiarEstado();
-          }}
-        />
-        <CampoTexto
-          id="contrasena-nueva"
-          etiqueta="Contraseña nueva"
-          ayuda="Entre 8 y 72 caracteres."
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          maxLength={72}
-          value={nueva}
-          onChange={function (evento) {
-            asignarNueva(evento.target.value);
-            asignarErrorConfirmacion('');
-            limpiarEstado();
-          }}
-        />
-        <CampoTexto
-          id="contrasena-confirmacion"
-          etiqueta="Confirma la contraseña nueva"
-          type="password"
-          autoComplete="new-password"
-          required
-          maxLength={72}
-          error={errorConfirmacion}
-          value={confirmacion}
-          onChange={function (evento) {
-            asignarConfirmacion(evento.target.value);
-            asignarErrorConfirmacion('');
-            limpiarEstado();
-          }}
-        />
-      </fieldset>
-      <ErroresApi error={error} />
-      <div className={CLASES_ACCIONES}>
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
-          {enviando ? 'Cambiando…' : 'Cambiar contraseña'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
 export function PaginaPerfil() {
   useTituloDocumento('Perfil');
   const { usuario } = useSesion();
@@ -227,7 +111,7 @@ export function PaginaPerfil() {
       <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3 md:gap-6">
         <FormularioContacto perfil={consulta.data} />
         <FormularioCorreo perfil={consulta.data} className={CLASES_TARJETA} />
-        <FormularioContrasena />
+        <FormularioContrasena origen="/perfil" className={CLASES_TARJETA} />
         <TarjetaGoogle className={CLASES_TARJETA} />
         <TarjetaPromociones className={CLASES_TARJETA} />
         <TarjetaSeparacion className={CLASES_TARJETA} />

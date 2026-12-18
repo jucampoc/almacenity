@@ -267,7 +267,8 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 
 - [ ] Aplicar `20270208120000_google_cuentas` antes de desplegar esta versión de la API, **aunque no se use Google**. Sin ella falla la consulta del vínculo en «Correo de acceso» y «Perfil». **Sin aplicar.**
 - [x] Decidir cómo se quita un vínculo y si restablecer la contraseña lo quita. **Resuelto por D252:** lo quita su titular con contraseña y, si la cuenta exige MFA, un factor; completar un restablecimiento también lo quita. Implementado y probado en una base desechable.
-- [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva.
+- [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva. El personal la cambia en «Contraseña» y los clientes en «Perfil».
+- [ ] Comprobar, antes de desplegar, qué cuentas no tienen un correo verificado: cambiar la contraseña exige la sesión central, así que no podrán hacerlo ni usar «Olvidé mi contraseña» hasta verificarlo. **Sin comprobar.**
 - [ ] Aplicar `20270209120000_version_minima_token` antes de desplegar esta versión de la API, **aunque no se use Google**. Sin ella la API falla al consultar usuarios. **Sin aplicar.**
 - [ ] Decidir si hace falta un historial de vínculos y desvínculos. **Sin decidir.** Hoy solo quedan los avisos por correo.
 - [ ] Crear en Google Cloud un cliente OAuth de aplicación web y su pantalla de consentimiento, con los alcances `openid` y `email`. Registrar como única dirección de retorno `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`. **Sin hacer.**

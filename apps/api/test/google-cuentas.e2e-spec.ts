@@ -1189,17 +1189,12 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
       expect((await entrarConGoogle(sub)).status).toBe(200);
     });
 
-    it('sin vínculo, y desde el acceso heredado, también revoca todo y avisa sin nombrar a Google', async function () {
+    it('sin vínculo también revoca todo y avisa sin nombrar a Google', async function () {
       const cuenta = await abrir(await crearCuenta());
       const heredado = await tokenHeredado(cuenta);
       const otro = await tokenHeredado(cuenta);
       buzon.vaciar();
-      await request(app.getHttpServer())
-        .put(RUTA_CONTRASENA)
-        .set('Host', hostDeEmpresa(empresa.codigo))
-        .set('Authorization', `Bearer ${heredado}`)
-        .send({ contrasenaActual: CLAVE, contrasenaNueva: CLAVE_NUEVA })
-        .expect(204);
+      expect((await cambiarContrasena(cuenta)).status).toBe(204);
 
       for (const token of [heredado, otro]) {
         await perfilHeredado(cuenta, token).expect(401);
