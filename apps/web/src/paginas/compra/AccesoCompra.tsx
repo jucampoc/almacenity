@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
 import { registrarCuentaCliente } from '../../api/compra';
+import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
 import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -171,6 +172,11 @@ function FormularioEntrar({ codigoEmpresa, rutaRetorno }: PropiedadesEntrar) {
       <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
         {enviando ? 'Ingresando…' : 'Entrar y continuar'}
       </button>
+      <EntrarConGoogle
+        codigoEmpresa={codigoEmpresa}
+        origen={rutaRetorno}
+        deshabilitado={enviando}
+      />
       <Link
         to={RUTA_OLVIDE_CONTRASENA}
         className="flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"

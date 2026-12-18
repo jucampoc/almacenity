@@ -134,6 +134,7 @@ describe('IngresosMfaService', function () {
     expect(ingreso).toMatchObject({ venceEn: VENCE.toISOString(), requiere: 'enrolamiento' });
     expect(repositorio.crearIngreso).toHaveBeenCalledWith(
       expect.objectContaining({ identificadorHash: hashSha256(ingreso!.token) }),
+      undefined,
     );
     repositorio.crearIngreso.mockResolvedValue({ resultado: 'cuenta_no_vigente' });
     await expect(

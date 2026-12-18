@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D251. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.27 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D251. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.28 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -260,6 +260,19 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
 
 Las migraciones no tienen reversión: con datos reales, volver atrás es restaurar la copia.
+
+### Google (D109)
+
+Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en la sección 8.28 de `autenticacion-centralizada.md`.
+
+- [ ] Aplicar `20270208120000_google_cuentas` antes de desplegar esta versión de la API, **aunque no se use Google**. Sin ella falla la consulta del vínculo en «Correo de acceso» y «Perfil». **Sin aplicar.**
+- [ ] Decidir cómo se quita o se cambia un vínculo, y si restablecer la contraseña lo quita. **Sin decidir.** Se recomienda resolverlo antes de configurar Google con datos reales: hoy un vínculo ajeno sobrevive al cambio de contraseña.
+- [ ] Crear en Google Cloud un cliente OAuth de aplicación web y su pantalla de consentimiento, con los alcances `openid` y `email`. Registrar como única dirección de retorno `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`. **Sin hacer.**
+- [ ] Definir quién custodia `GOOGLE_CLIENTE_SECRETO`, cómo se rota y cómo se revoca. Nunca en el repositorio. **Sin definir.**
+- [ ] Configurar el proxy para que no guarde la consulta de esa dirección: lleva el código de Google. **Sin comprobar.**
+- [ ] Permitir que la API salga por HTTPS hacia Google. **Sin comprobar.**
+- [ ] Probar con cuentas de ensayo reales: vincular, entrar, cancelar y entrar con una cuenta administrativa. **Sin hacer;** las pruebas usan un Google simulado.
+- [ ] Revisar las pautas de marca de Google para el botón, que hoy solo lleva texto, y si la revisión jurídica de los textos debe mencionar a Google (D150). **Sin hacer.**
 
 ### Migración de las cuentas actuales (D134, D147)
 

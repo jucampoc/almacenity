@@ -30,6 +30,8 @@ const TABLAS_CON_EMPRESA = [
   'mfa_codigos_recuperacion_cuenta',
   'mfa_desafios_cuenta',
   'mfa_ingresos_cuenta',
+  'vinculos_google_cuenta',
+  'intentos_google_cuenta',
   'migraciones_cuentas',
   'migraciones_cuentas_detalle',
   'comprobaciones_migracion_cuentas',

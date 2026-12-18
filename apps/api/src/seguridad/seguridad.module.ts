@@ -50,6 +50,10 @@ import { SeguridadService } from './seguridad.service';
 import { EntradaCentralController } from './entrada/entrada-central.controller';
 import { EntradaCentralRepository } from './entrada/entrada-central.repository';
 import { EntradaCentralService } from './entrada/entrada-central.service';
+import { GoogleController } from './google/google.controller';
+import { GoogleRepository } from './google/google.repository';
+import { GoogleService } from './google/google.service';
+import { FETCH_GOOGLE, ProveedorGoogleService } from './google/proveedor-google.service';
 import { AceptacionesAccesoRepository } from './cuentas/aceptaciones-acceso.repository';
 import { AceptacionesAccesoService } from './cuentas/aceptaciones-acceso.service';
 import { AccesoCuentaService } from './mfa/acceso-cuenta.service';
@@ -115,6 +119,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     CorreoAccesoController,
     SesionesCuentaController,
     EntradaCentralController,
+    GoogleController,
     IngresosMfaController,
     GestionMfaController,
     RegistroClientesController,
@@ -162,6 +167,10 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     CorreosRecuperacionRepository,
     EntradaCentralService,
     EntradaCentralRepository,
+    { provide: FETCH_GOOGLE, useValue: fetch },
+    ProveedorGoogleService,
+    GoogleService,
+    GoogleRepository,
     MfaCuentaRepository,
     FactoresMfaService,
     AccesoCuentaService,

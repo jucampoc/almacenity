@@ -9,6 +9,7 @@ import {
   type VarianteCarrito,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
+import { consultarDisponibilidadGoogle, iniciarEntradaGoogle } from '../../api/google';
 import {
   confirmarReclamo,
   consumirTraspasoCompra,
@@ -28,6 +29,7 @@ import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import { PaginaComprar } from './PaginaComprar';
 
 vi.mock('../../api/compra');
+vi.mock('../../api/google');
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
   return { ...original, crearPedidoCliente: vi.fn() };
@@ -99,6 +101,7 @@ describe('compra en el dominio central', function () {
     vi.resetAllMocks();
     sessionStorage.clear();
     localStorage.clear();
+    vi.mocked(consultarDisponibilidadGoogle).mockResolvedValue({ disponible: false });
     variantes.mockResolvedValue([VARIANTE]);
     perfilActual.mockResolvedValue({ perfil: PERFIL, promociones: null });
   });
@@ -152,6 +155,16 @@ describe('compra en el dominio central', function () {
         'ana@correo.co',
         CONTRASENA,
       );
+    });
+
+    it('entra con Google en la tienda del traspaso y conserva la compra', async function () {
+      vi.mocked(consultarDisponibilidadGoogle).mockResolvedValue({ disponible: true });
+      vi.mocked(iniciarEntradaGoogle).mockRejectedValue(new ErrorApi(503, ['No disponible.']));
+      renderizar(RUTA);
+      await userEvent.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
+      expect(await screen.findByText('No disponible.')).toBeVisible();
+      expect(iniciarEntradaGoogle).toHaveBeenCalledExactlyOnceWith('bodega');
+      expect(leerCompraEnCurso('bodega')).toEqual(COMPRA);
     });
 
     it('pide las aceptaciones pendientes antes de entrar a comprar', async function () {

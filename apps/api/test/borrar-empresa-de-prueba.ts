@@ -3,6 +3,8 @@ import { poolPropietario } from './propietario';
 
 const SENTENCIAS_ADICIONALES: string[] = [];
 const TABLAS_MFA_CUENTA = [
+  'intentos_google_cuenta',
+  'vinculos_google_cuenta',
   'mfa_ingresos_cuenta',
   'mfa_desafios_cuenta',
   'mfa_codigos_recuperacion_cuenta',

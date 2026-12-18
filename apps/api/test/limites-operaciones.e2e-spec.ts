@@ -47,6 +47,8 @@ const SOLO_POR_IP = [
   'seguridad/activacion',
   'seguridad/activacion/consultar',
   'seguridad/correo-acceso/confirmar',
+  'seguridad/google/entrada',
+  'seguridad/google/entrada/completar',
   'seguridad/mfa/ingreso/passkeys/opciones',
   'seguridad/mfa/ingreso/passkeys/opciones-registro',
   'seguridad/mfa/ingreso/passkeys/registro',

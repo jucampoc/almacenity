@@ -15,6 +15,7 @@ import type {
 import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import { MENSAJE_ORIGEN_NO_PERMITIDO } from '../sesiones/mensajes-sesiones';
+import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
 import {
   AccesoCuentaService,
@@ -91,15 +92,18 @@ export class IngresosMfaService {
     private readonly aceptaciones: AceptacionesAccesoService,
   ) {}
 
-  async crear(datos: DatosNuevoIngreso): Promise<IngresoMfaPendiente | null> {
+  async crear(datos: DatosNuevoIngreso, tx?: Transaccion): Promise<IngresoMfaPendiente | null> {
     const token = generarTokenIngreso(datos.empresaId);
-    const creado = await this.repositorio.crearIngreso({
-      empresaId: datos.empresaId,
-      usuarioId: datos.usuarioId,
-      metodo: datos.metodo,
-      identificadorHash: hashSha256(token),
-      verificacion: datos.verificacion,
-    });
+    const creado = await this.repositorio.crearIngreso(
+      {
+        empresaId: datos.empresaId,
+        usuarioId: datos.usuarioId,
+        metodo: datos.metodo,
+        identificadorHash: hashSha256(token),
+        verificacion: datos.verificacion,
+      },
+      tx,
+    );
     if (creado.resultado !== 'creado') {
       return null;
     }

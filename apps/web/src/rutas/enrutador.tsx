@@ -6,6 +6,7 @@ import {
   RUTA_CONFIRMAR_CORREO,
   RUTA_RESTABLECER_CONTRASENA,
   RUTA_RESULTADO_TIENDA,
+  RUTA_RETORNO_GOOGLE_WEB,
 } from '@almacenity/tipos';
 import { DisenoSegunRol } from '../componentes/DisenoSegunRol';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
@@ -23,6 +24,7 @@ import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaActivarCuenta } from '../paginas/cuentas/PaginaActivarCuenta';
 import { PaginaConfirmarCorreo } from '../paginas/cuentas/PaginaConfirmarCorreo';
+import { PaginaGoogle } from '../paginas/cuentas/PaginaGoogle';
 import { PaginaOlvideContrasena } from '../paginas/cuentas/PaginaOlvideContrasena';
 import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablecerContrasena';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
@@ -96,6 +98,7 @@ export const rutas: RouteObject[] = [
   { path: RUTA_RESTABLECER_CONTRASENA, Component: PaginaRestablecerContrasena },
   { path: RUTA_CONFIRMAR_CORREO, Component: PaginaConfirmarCorreo },
   { path: RUTA_OLVIDE_CONTRASENA, Component: PaginaOlvideContrasena },
+  { path: RUTA_RETORNO_GOOGLE_WEB, Component: PaginaGoogle },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
   {
     path: RUTA_PLATAFORMA,

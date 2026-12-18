@@ -167,6 +167,13 @@ enum MetodoIngresoMfaCuenta {
   @@map("metodo_ingreso_mfa_cuenta")
 }
 
+enum PropositoIntentoGoogle {
+  entrada
+  vinculo
+
+  @@map("proposito_intento_google")
+}
+
 enum MotivoCierreSesionCuenta {
   cierre
   revocacion
@@ -314,6 +321,8 @@ model Empresa {
   mfaCodigosRecuperacion  MfaCodigoRecuperacionCuenta[]
   mfaDesafios             MfaDesafioCuenta[]
   mfaIngresos             MfaIngresoCuenta[]
+  vinculosGoogle          VinculoGoogleCuenta[]
+  intentosGoogle          IntentoGoogleCuenta[]
   aceptacionesCuenta      AceptacionCuenta[]
   traspasosCompra         TraspasoCompra[]
   codigosVerificacion     CodigoVerificacionCuenta[]
@@ -567,6 +576,8 @@ model Usuario {
   mfaCodigosRecuperacion        MfaCodigoRecuperacionCuenta[]
   mfaDesafios                   MfaDesafioCuenta[]
   mfaIngresos                   MfaIngresoCuenta[]
+  vinculoGoogle                 VinculoGoogleCuenta?
+  intentosGoogle                IntentoGoogleCuenta[]
   aceptaciones                  AceptacionCuenta[]
   codigosVerificacion           CodigoVerificacionCuenta[]
   codigosResultadoCompra        CodigoResultadoCompra[]
@@ -1619,6 +1630,45 @@ model MfaIngresoCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("mfa_ingresos_cuenta")
+}
+
+model VinculoGoogleCuenta {
+  id            Int      @id @default(autoincrement())
+  empresaId     Int      @map("empresa_id")
+  usuarioId     Int      @map("usuario_id")
+  sujeto        String
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "vinculos_google_cuenta_usuario_id_fkey")
+
+  @@unique([empresaId, sujeto])
+  @@unique([empresaId, usuarioId])
+  @@map("vinculos_google_cuenta")
+}
+
+model IntentoGoogleCuenta {
+  id                Int                    @id @default(autoincrement())
+  empresaId         Int                    @map("empresa_id")
+  proposito         PropositoIntentoGoogle
+  estadoHash        String                 @unique @map("estado_hash")
+  navegadorHash     String                 @map("navegador_hash")
+  usuarioId         Int?                   @map("usuario_id")
+  versionCredencial Int?                   @map("version_credencial")
+  sujeto            String?
+  creadoEn          DateTime               @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn           DateTime               @map("vence_en") @db.Timestamptz(3)
+  recibidoEn        DateTime?              @map("recibido_en") @db.Timestamptz(3)
+  completadoEn      DateTime?              @map("completado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario Usuario? @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Cascade, onUpdate: Restrict, map: "intentos_google_cuenta_usuario_id_fkey")
+
+  @@index([empresaId, usuarioId])
+  @@index([empresaId, venceEn])
+  @@map("intentos_google_cuenta")
 }
 
 enum AlcanceSolicitudInvitacion {

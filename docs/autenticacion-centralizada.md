@@ -34,7 +34,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Administrador de tienda (D106).** El administrador puede delegar tareas con un rol explícito de administrador de tienda, que dentro de su empresa puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto.
 - **Autorización en la API (D107).** Toda autorización se aplica en la API, en cada operación, con denegación por defecto. La interfaz no es el control de seguridad.
 - **MFA (D108).** Las cuentas administrativas deben usar autenticación multifactor.
-- **Google (D109).** Método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta, nunca solo porque coincida el correo, y usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda usan MFA también al ingresar con Google.
+- **Google (D109).** Método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta, nunca solo porque coincida el correo, y usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda usan MFA también al ingresar con Google. **Implementada y probada en una base desechable, sin configurar ni probar con Google real y con su migración sin aplicar (sección 8.28).**
 - **Teléfono (D110).** No se usa para iniciar sesión ni como identificador global entre empresas. Puede conservarse como dato de contacto del perfil de cliente dentro de cada empresa y solicitarse en el pedido cuando una entrega lo necesite. No es requisito universal para crear una cuenta.
 - **Formato del teléfono (D111).** En Colombia, el formulario puede sugerir `+57`, admitir otros países y guardar el teléfono normalizado. Solo se verifica si se usa para códigos o comunicaciones que requieran confirmar el número.
 - **Auditoría 28a (D112).** No se ejecutará para preparar fusiones entre cuentas. Limpiar teléfonos de contacto, si se necesita, se hace dentro de cada empresa y con un propósito definido, sin reutilizar la copia de auditoría anterior.
@@ -225,7 +225,7 @@ Con el diseño aprobado:
 | Correo | Opcional, único por empresa; no sirve para iniciar sesión | Opcional, único global cuando existe; habilita inicio de sesión y recuperación solo después de verificarse | D45, D60 |
 | Contraseñas | bcrypt | Argon2id; los hashes bcrypt se actualizan tras un inicio de sesión exitoso, sin restablecimiento masivo | D76 |
 | Recuperación | El dueño restablece la contraseña | La persona, por teléfono verificado o correo verificado; sin el número, recuperación con comprobación de identidad; respuestas que no revelan si la cuenta existe | D65, D67, D75 |
-| Google | No existe | Vincular a una cuenta existente o crear una cuenta nueva sin contraseña, con onboarding; no concede membresías ni acceso a datos de una empresa | D46, D62, D63, D78 |
+| Google | No existe *(desde la entrega 10, sección 8.28: método opcional vinculado, D109)* | Vincular a una cuenta existente o crear una cuenta nueva sin contraseña, con onboarding; no concede membresías ni acceso a datos de una empresa | D46, D62, D63, D78 |
 | Empleados | El dueño los crea con contraseña | Invitación aceptada; teléfono personal verificado para activar la cuenta; el dueño no fija ni restablece credenciales | D56, D59, D67 |
 | Lo que ve el dueño | Teléfono y correo completos, editables | Nombre, membresía, rol y estado; teléfono y correo enmascarados y no editables | D68 |
 | Selección de empresa | No existe: cada empresa es su URL | Directa con una membresía disponible; selector con varias; empresa activa por navegador | D48, D74 |
@@ -858,7 +858,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D106 | *Precisada por D155: `clientes.gestionar` no es predeterminado de la Encargada.* *Entrega 1 (sección 8.1), probada en una base desechable: rol predeterminado «Administrador de tienda» con `empleados.gestionar`, `clientes.registrar` y `clientes.gestionar`; edición y desactivación de cuentas de empleados comunes y alta y actualización de perfiles de clientes en el código; creación de cuentas y restablecimientos diferidos a la entrega 7; desactivación de perfiles bloqueada por falta de reglas.* *Precisada por D113, D120 y D127.* Administrador de tienda: el administrador puede delegar tareas mediante un rol explícito de administrador de tienda. Dentro de su empresa, este rol puede crear, editar y desactivar cuentas de trabajadores; iniciar el restablecimiento de sus contraseñas sin verlas ni elegirlas; y crear o actualizar perfiles de clientes. El administrador de la empresa asigna y revoca este rol. Los demás roles no reciben estos permisos por defecto. Reemplaza en parte D15 (administrar usuarios ya no queda reservado solo al administrador en lo que se refiere a las cuentas de trabajadores) y amplía D100, D101 y D103 |
 | D107 | *Precisada por D155: `clientes.gestionar` se valida en la API también cuando se asigna a la Encargada.* *Entrega 1 (sección 8.1): `PermisosGuard` deniega toda ruta autenticada sin una marca de permiso o `@SoloSesion`.* *Precisada por D153: el código de empresa no concede acceso.* Autorización en la API: toda autorización se aplica en la API, en cada operación, con denegación por defecto. La interfaz no es el control de seguridad. La API ya autoriza por permisos (`@Permiso` y `PermisosGuard`), pero la documentación no demuestra que todas las operaciones denieguen por defecto. Precisa D104 |
 | D108 | *Precisada por D152: el MFA también se exige a la clase `desarrollador`, que no es administradora de empresa.* *Precisada por D114 y D148: solo el Administrador de la empresa y el Administrador de tienda son cuentas administrativas de empresa.* MFA de cuentas administrativas: las cuentas administrativas deben usar autenticación multifactor. D109 incluye en ellas al administrador y al administrador de tienda |
-| D109 | Google: Google es un método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta; no se vinculan cuentas automáticamente solo porque coincida el correo. La vinculación usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda deben usar MFA también al ingresar con Google. Resuelve la suspensión de D46 y D62 |
+| D109 | *Implementada y probada en una base desechable, sin configurar ni probar con Google real (sección 8.28).* Google: Google es un método de inicio de sesión opcional, además del correo y la contraseña. La identidad de Google se vincula a una cuenta de empresa después de que la persona autentique esa cuenta; no se vinculan cuentas automáticamente solo porque coincida el correo. La vinculación usa el identificador estable `sub` de OpenID Connect. El administrador y el administrador de tienda deben usar MFA también al ingresar con Google. Resuelve la suspensión de D46 y D62 |
 | D110 | *Precisada por D167.* *Precisada por D154: el teléfono de un perfil inactivo puede usarse en otro perfil.* Teléfono: el teléfono no se usa para iniciar sesión ni como identificador global compartido entre empresas. Puede conservarse como dato de contacto del perfil de cliente dentro de cada empresa. Para una entrega puede solicitarse en el pedido cuando sea necesario; no es un requisito universal para crear una cuenta |
 | D111 | *Precisada por D154.* Formato del teléfono de contacto: en Colombia, el formulario puede sugerir `+57`, admitir otros países y guardar el teléfono en formato normalizado. Solo se verifica si se utiliza para códigos o comunicaciones que requieran confirmar el número |
 | D112 | *Complementada por D115, que define cómo se manejan los teléfonos heredados. D147 separa el diseño de la migración de esta herramienta, que queda sin uso.* Auditoría 28a: la auditoría 28a existente, diseñada para colisiones de identidades globales por teléfono, no se ejecutará para preparar fusiones entre cuentas. Si se necesita limpiar teléfonos de contacto, debe hacerse dentro del alcance de cada empresa y con un propósito definido; no se reutiliza para ello la copia de auditoría anterior. La herramienta no se ha ejecutado y nunca se creó una copia |
@@ -1078,7 +1078,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Detalles de evidencia de la recuperación y designación del equipo central | Sin objeto con D97 y D101 (D86 y D95 reemplazadas) |
 | Duración de la sesión de identidad y del acceso limitado | Sin objeto con D97 y D98 (no hay sesión de identidad ni verificación del teléfono) |
 | Teléfono como dato de contacto opcional | D110, D111 (limpieza de los teléfonos existentes, aún pendiente) |
-| Google como método adicional | D109 (detalles del MFA, aún pendientes) |
+| Google como método adicional | D109 (implementada, sección 8.28; desvincular, sin decidir) |
 | Qué es el «administrador» frente a D15 | D105, D106 y la nota de terminología (clase y permisos del administrador de tienda, aún pendientes) |
 | Si la revisión de 28a se conserva y con qué objeto | D112 (no se ejecuta para preparar fusiones) |
 | Autorización expresa de una copia concreta de auditoría y revisión jurídica de su procedimiento | Sin objeto con D112 mientras no se apruebe otro uso |
@@ -1344,7 +1344,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 7. **Alta, restablecimiento y cambio de correo** (D100, D101, D116, D117, D122, D123, D135, D138, D145, D156, D160): invitaciones como enlace de activación, aceptaciones, restablecimiento iniciado por un administrador y cambio de correo con reautenticación y aviso al correo anterior. Al ponerlos en funcionamiento, retirar los flujos heredados y el acceso del desarrollador a ellos con controles efectivos en la API, no solo con la marca `@FlujoHeredado` (D160). **Implementada y probada en una base desechable; migración sin aplicar en ninguna base real; textos legales, proveedor de correo y variables operativas pendientes, y producción bloqueada por D140 y D150 (sección 8.7).**
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. Precisada por D164 a D169. **Implementada, salvo la resolución de los reclamos conflictivos (D165), y probada en una base desechable; dos migraciones sin aplicar en ninguna base real; producción sigue bloqueada (sección 8.8).**
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; faltan por implementar D237 a D241 y la recuperación de D242 y D243; el registro del contacto está implementado con D245 (sección 8.27).**
-10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas.
+10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas. *Estado: implementada y probada en una base desechable, con su migración sin aplicar y sin configurar ni probar con Google real (sección 8.28).*
 11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, y las que tienen un correo sin verificar o sin control demostrable, D237 a D243; mientras quede un caso sin resolver, no se retira el teléfono para esa cuenta): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño.
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
@@ -1782,7 +1782,7 @@ No se comprobó:
 - tiempo real y notificaciones push con la sesión central (hoy esas pestañas no abren el canal de tiempo real, que usa el JWT);
 - hashes nuevos del flujo heredado en Argon2id (entrega 7 o contracción);
 - purga de sesiones y reversión de la migración de la entrega 4;
-- MFA (implementado en la entrega 6, sección 8.6), invitaciones, restablecimiento y cambio de correo (entrega 7), registro desde el catálogo (entrega 8, D151 y D161), Google (entrega 10) y retiro del flujo heredado (contracción).
+- MFA (implementado en la entrega 6, sección 8.6), invitaciones, restablecimiento y cambio de correo (entrega 7), registro desde el catálogo (entrega 8, D151 y D161), Google (implementado en la entrega 10, sección 8.28) y retiro del flujo heredado (contracción).
 
 **Pruebas.**
 
@@ -1895,7 +1895,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
 - la rotación de `CUENTAS_CLAVE_MFA`;
 - la purga de ingresos, desafíos y códigos usados o vencidos;
 - la reversión de la migración;
-- el MFA con Google (D109, entrega 10);
+- el MFA con Google (D109; implementado en la entrega 10, sección 8.28);
 - el enrolamiento al aceptar la invitación (D122): hecho en la entrega 7 (sección 8.7);
 - la revisión visual de las pantallas y la prueba de passkeys en navegadores y dispositivos reales.
 
@@ -4029,3 +4029,84 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 - **Migraciones:** aplicadas desde cero y, después de revertirlas, otra vez sobre la base con datos ficticios. No se ensayaron sobre una copia de datos reales. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
 
 Resultados (2026-12-16): suite e2e completa, 139 suites y 3129 de 3129 pruebas; la suite nueva pasó además tres veces aislada; API, 158 suites y 2414 pruebas unitarias; `build`, `lint`, `format:check` y tipos de la API con sus pruebas, sin errores. La web no cambió y sus pruebas no se repitieron. Una pasada completa anterior tuvo 20 fallos por los datos que las pruebas nuevas dejaban o suponían; se corrigieron en las pruebas, sin cambiar el código.
+
+### 8.28 Estado de la entrega 10 (Google, D109)
+
+**Estado: implementada y probada en una base desechable con datos ficticios y un Google simulado.** No se probó con Google real ni con credenciales reales. La migración `20270208120000_google_cuentas` **no se ha aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar) y va antes que esta versión de la API. No había ninguna integración previa con Google para iniciar sesión.
+
+#### Vincular
+
+1. La persona entra con su código de empresa, correo y contraseña (y MFA si su cuenta lo exige). El acceso heredado por teléfono no sirve.
+2. En «Correo de acceso» (personal) o «Perfil» (clientes) escribe su contraseña y, si tiene TOTP o passkey, usa ese factor. Un código de recuperación guardado no vale, como en D245.
+3. Va a Google y vuelve. La API guarda el vínculo entre la cuenta de empresa y el `sub`.
+4. Como es un cambio de credenciales (D69), se cierran todas las sesiones de la cuenta, este navegador recibe una nueva y se avisa al correo de acceso y a los de recuperación.
+
+Cada cuenta admite una identidad de Google y cada identidad, una cuenta por empresa. La misma identidad puede vincularse en otra empresa, después de autenticar esa otra cuenta; ningún mensaje lo menciona. Nadie vincula Google a la cuenta de otra persona.
+
+#### Entrar
+
+1. En `/entrar` la persona escribe el código de empresa y elige «Entrar con Google». En `/comprar` el código sale del traspaso y la compra se conserva.
+2. La API busca solo un vínculo de esa empresa con ese `sub`. No usa el correo de Google para nada.
+3. Una cuenta que exige MFA recibe solo el ingreso pendiente de la sección 8.6, sin sesión ni cookie de sesión. Las demás reciben la sesión central de siempre, con su cookie por empresa (D163), el máximo de cinco (D82, D139) y las aceptaciones vigentes (D235).
+
+Un `sub` sin vincular, una cuenta inactiva o sin correo verificado, otra empresa, una empresa suspendida o desconocida, un token inválido y una cancelación reciben el mismo 401. No se crea ninguna cuenta.
+
+#### Protecciones
+
+- **Protocolo:** OpenID Connect con flujo de código en el servidor, mediante `openid-client`. Usa `state`, `nonce` y PKCE S256. Las dos páginas de Google consultadas no describen PKCE; su documento de descubrimiento sí declara `S256`.
+- **`state`:** de un solo uso, vence en 10 minutos y queda ligado a la empresa y al navegador por una cookie `HttpOnly`. En la base solo queda su hash. El `nonce` y el verificador de PKCE se derivan del secreto de esa cookie y no se guardan.
+- **Token de identidad:** se comprueban la firma RS256 con las claves publicadas por Google, `iss`, `aud`, `azp`, `exp` y `nonce`.
+- **Retorno (D233):** Google vuelve a `GET /api/seguridad/google/retorno`. La API canjea el código y redirige siempre a `/google`, sin parámetros. La dirección no sale de la petición, así que no hay redirección abierta. El código nunca llega a la aplicación web.
+- **Qué se guarda:** el `sub`, en el vínculo y, hasta 10 minutos, en el intento. No se guardan correo, nombre, código ni tokens de Google, y no se pide acceso sin conexión.
+- **Base:** las restricciones únicas por empresa deciden entre dos vínculos simultáneos. Un vínculo no cambia de cuenta ni de identidad. Las dos tablas tienen RLS.
+- **Límites:** los de `inicio_sesion` por IP. Se respeta el bloqueo de la cuenta por contraseñas equivocadas y entrar con Google no lo quita: la salida del titular de D225 no incluye Google.
+
+Un intento vencido se borra al empezar otro en la misma empresa. No hay otra purga.
+
+#### Rutas
+
+| Ruta | Acceso |
+|---|---|
+| `GET /api/seguridad/google/disponibilidad` | Público, solo en el origen central |
+| `POST /api/seguridad/google/entrada` y `…/entrada/completar` | Público, solo en el origen central y con su `Origin` |
+| `GET /api/seguridad/google/retorno` | Público; solo lo usa el regreso desde Google |
+| `GET /api/seguridad/google`, `POST …/vinculo` y `…/vinculo/completar` | Sesión central de la propia cuenta |
+
+#### Configuración
+
+| Variable | Valor |
+|---|---|
+| `GOOGLE_CLIENTE_ID` | Identificador del cliente OAuth de tipo aplicación web |
+| `GOOGLE_CLIENTE_SECRETO` | Su secreto. Solo en el servidor |
+| `GOOGLE_RETORNO` | Exactamente `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`, registrado igual en Google |
+
+Son opcionales. Si falta una o no es válida, Google responde 503, la web no muestra el botón y los demás métodos siguen funcionando. Si hay alguna definida, la API avisa en su registro al arrancar, sin mostrar valores.
+
+#### Sin decidir: quitar o cambiar el vínculo
+
+D109 no lo aprueba y **no está implementado**. La regla de la sección 3.4 pertenece al diseño reemplazado. Falta decidir quién puede quitarlo, con qué reautenticación y si restablecer la contraseña debe quitarlo. Mientras tanto:
+
+- Quien conozca la contraseña de una cuenta sin MFA puede vincular su propio Google y seguir entrando después de que la persona cambie o restablezca la contraseña. El aviso por correo lo advierte, pero hoy solo se detiene desactivando la cuenta.
+- Quien pierda o cambie su cuenta de Google no puede reemplazar el vínculo. Sigue entrando con correo y contraseña.
+
+**Recomendación:** resolverlo antes de configurar Google en un entorno con datos reales.
+
+#### Pendiente
+
+- Crear el cliente OAuth y la pantalla de consentimiento, y probar con cuentas de ensayo reales.
+- Comprobar que el proxy no guarda la consulta de `/api/seguridad/google/retorno`: lleva el código y el `state`.
+- Escribir la reversión de la migración.
+- Protección entre cuentas de Google (avisos de cuenta comprometida): no implementada.
+- Revisión visual de las pantallas.
+
+#### Verificado
+
+Resultados (2026-12-18), con un PostgreSQL desechable ya eliminado:
+
+- **E2e completa:** 143 suites y 3268 pruebas, sin fallos. La suite nueva, `google-cuentas.e2e-spec.ts`, tiene 28.
+- **API:** 163 suites y 2502 pruebas unitarias.
+- **Web:** 146 archivos y 2109 pruebas en la segunda corrida completa. En la primera, con la e2e en paralelo, falló una de `PaginaCobros.busqueda.test.tsx`, ajena al cambio.
+- **`build`, `lint`, `format:check` y tipos:** sin errores. Sin revisión visual de las pantallas.
+- **Migraciones:** aplicadas desde cero. El diff de Prisma solo muestra el cambio de nombre de una llave de `invitaciones_dueno`, que ya existía.
+
+La primera corrida de la suite nueva tuvo 25 fallos porque el Google simulado no estaba conectado: llegó a pedir a Google real su configuración con un cliente ficticio. Se corrigió registrando `FETCH_GOOGLE` en el módulo, y las pruebas e2e dejan vacías las variables de Google salvo en esa suite.

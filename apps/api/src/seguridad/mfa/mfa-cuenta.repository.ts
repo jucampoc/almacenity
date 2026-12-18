@@ -211,14 +211,17 @@ export class MfaCuentaRepository {
     return this.prisma.enEmpresaDeSesion(empresaId, operacion);
   }
 
-  crearIngreso(datos: {
-    empresaId: number;
-    usuarioId: number;
-    metodo: MetodoIngreso;
-    identificadorHash: string;
-    verificacion?: ContrasenaVerificada;
-  }): Promise<ResultadoCrearIngreso> {
-    return this.prisma.enEmpresaDeSesion(datos.empresaId, async function (tx) {
+  crearIngreso(
+    datos: {
+      empresaId: number;
+      usuarioId: number;
+      metodo: MetodoIngreso;
+      identificadorHash: string;
+      verificacion?: ContrasenaVerificada;
+    },
+    enCurso?: Transaccion,
+  ): Promise<ResultadoCrearIngreso> {
+    async function crear(tx: Transaccion): Promise<ResultadoCrearIngreso> {
       const cuentas = await tx.$queryRaw<
         { version: number; contrasenaHash: string; verificado: boolean }[]
       >`
@@ -257,7 +260,8 @@ export class MfaCuentaRepository {
         venceEn: filas[0].venceEn,
         tieneFactor: await tieneFactor(tx, datos),
       };
-    });
+    }
+    return enCurso ? crear(enCurso) : this.prisma.enEmpresaDeSesion(datos.empresaId, crear);
   }
 
   buscarIngreso(empresaId: number, identificadorHash: string): Promise<IngresoVigente | null> {

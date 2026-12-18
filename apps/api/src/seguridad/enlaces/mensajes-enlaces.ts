@@ -107,6 +107,7 @@ export type AvisoCuenta =
   | 'codigos_recuperacion_regenerados'
   | 'correo_recuperacion_agregado'
   | 'correo_recuperacion_cambiado'
+  | 'google_vinculado'
   | 'direccion_no_disponible';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
@@ -159,6 +160,11 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Cambió un correo de recuperación de tu cuenta de Almacenity',
     texto:
       'Se verificó un correo de recuperación nuevo en reemplazo de otro. El nuevo no podrá usarse para recuperar tu cuenta durante las próximas 24 horas. Si no fuiste tú, entra cuanto antes, cambia tu contraseña, reemplaza ese correo en «Correo de acceso» y avisa al Administrador de tu empresa.',
+  },
+  google_vinculado: {
+    asunto: 'Se vinculó Google a tu cuenta de Almacenity',
+    texto:
+      'Se vinculó una cuenta de Google como otra forma de entrar a tu cuenta y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, cambia tu contraseña y avisa de inmediato al Administrador de tu empresa: el vínculo con Google no se quita al cambiar la contraseña.',
   },
   direccion_no_disponible: {
     asunto: 'No se pudo usar tu correo en Almacenity',

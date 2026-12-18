@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -7,9 +8,12 @@ import {
   type TextoLegal,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../api/cliente';
+import { consultarDisponibilidadGoogle } from '../api/google';
 import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import { AYUDA_MAXIMO_SESIONES, PaginaEntrar } from './PaginaEntrar';
+
+vi.mock('../api/google');
 
 function renderizar(sesion: ValorSesion) {
   const enrutador = createMemoryRouter(
@@ -37,9 +41,11 @@ function renderizar(sesion: ValorSesion) {
     { initialEntries: [{ pathname: '/entrar', state: { origen: '/pedidos' } }] },
   );
   render(
-    <ContextoSesion value={sesion}>
-      <RouterProvider router={enrutador} />
-    </ContextoSesion>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ContextoSesion value={sesion}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
+    </QueryClientProvider>,
   );
 }
 
@@ -52,6 +58,10 @@ async function completarYEnviar() {
 }
 
 describe('PaginaEntrar', function () {
+  beforeEach(function () {
+    vi.mocked(consultarDisponibilidadGoogle).mockResolvedValue({ disponible: false });
+  });
+
   it('pide código de empresa, correo y contraseña, sin teléfono, y vuelve al origen', async function () {
     const iniciarSesionCentral = vi.fn().mockResolvedValue(undefined);
     renderizar(crearSesion({ iniciarSesionCentral }));

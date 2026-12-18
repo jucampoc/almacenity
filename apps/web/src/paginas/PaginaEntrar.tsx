@@ -1,12 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
-import {
-  CODIGO_MAXIMO_SESIONES,
-  type AceptacionesAcceso,
-  type TextoLegal,
-} from '@almacenity/tipos';
-import { ErrorApi } from '../api/cliente';
+import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
+import { EntrarConGoogle } from '../componentes/cuentas/EntrarConGoogle';
 import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
@@ -14,23 +10,12 @@ import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../rutas/navegacion';
 import { textosPendientesDe } from '../sesion/aceptaciones';
 import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
+import { esMaximoSesiones } from '../sesion/maximoSesiones';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 
 export const AYUDA_MAXIMO_SESIONES =
   'Para cerrar una sesión, abre «Mis sesiones» en un dispositivo donde sigas conectado y elige «Cerrar» en la que ya no uses, o «Cerrar las demás».';
-
-function esMaximoSesiones(error: unknown): boolean {
-  if (!(error instanceof ErrorApi) || error.estado !== 409) {
-    return false;
-  }
-  const datos = error.datos;
-  return (
-    datos !== null &&
-    typeof datos === 'object' &&
-    (datos as Record<string, unknown>).codigo === CODIGO_MAXIMO_SESIONES
-  );
-}
 
 export function PaginaEntrar() {
   useTituloDocumento('Entrar');
@@ -166,6 +151,13 @@ export function PaginaEntrar() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+        <div className="mt-4">
+          <EntrarConGoogle
+            codigoEmpresa={codigoEmpresa}
+            origen={estado?.origen ?? '/'}
+            deshabilitado={enviando}
+          />
+        </div>
         <Link
           to={RUTA_OLVIDE_CONTRASENA}
           className="mt-4 flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"

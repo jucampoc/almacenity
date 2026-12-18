@@ -1,0 +1,355 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import {
+  requiereMfa,
+  RUTA_RETORNO_GOOGLE_WEB,
+  type DisponibilidadGoogle,
+  type EstadoVinculoGoogle,
+  type InicioGoogle,
+  type ResultadoEntradaCentral,
+  type SolicitudCompletarEntradaGoogle,
+  type SolicitudEntradaGoogle,
+  type SolicitudVinculoGoogle,
+} from '@almacenity/tipos';
+import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
+import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
+import type { SesionDeCuenta } from '../../comun/tipos/solicitud-autenticada';
+import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
+import { avisarDirecciones } from '../correos-recuperacion/avisar-direcciones';
+import { direccionesDeAviso } from '../correos-recuperacion/correos-recuperacion.repository';
+import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
+import { CentralCuentasService, type ContextoCentral } from '../cuentas/central-cuentas.service';
+import { ReautenticacionCuentaService } from '../cuentas/reautenticacion-cuenta.service';
+import { TareasCuentasService } from '../cuentas/tareas-cuentas';
+import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
+import { normalizarCodigoEmpresa } from '../entrada/entrada-central.service';
+import {
+  LimitesCuentasService,
+  type IntentoCuenta,
+} from '../limites-cuentas/limites-cuentas.service';
+import type { SesionMfaActual } from '../mfa/gestion-mfa.service';
+import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
+import { SeguridadService } from '../seguridad.service';
+import { OrigenCentralService } from '../sesiones/origen-central.service';
+import { cookieDeSesionCuenta, nombreCookieSesionCuenta } from '../sesiones/reglas-sesiones';
+import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
+import { hashSha256 } from '../mfa/reglas-mfa';
+import {
+  GoogleRepository,
+  type DatosNuevoIntento,
+  type IntentoDelNavegador,
+} from './google.repository';
+import { ProveedorGoogleService } from './proveedor-google.service';
+import {
+  cookieDeIntento,
+  generarSecretosIntento,
+  hashDeEstado,
+  leerNavegador,
+  MENSAJE_ENTRADA_GOOGLE_INVALIDA,
+  MENSAJE_VINCULO_GOOGLE_EXISTENTE,
+  MENSAJE_VINCULO_GOOGLE_INVALIDO,
+  MENSAJE_VINCULO_GOOGLE_SESION,
+  MENSAJE_VINCULO_GOOGLE_SIN_FACTOR,
+  nombreCookieGoogle,
+  referenciaDeIntento,
+} from './reglas-google';
+
+export interface InicioRealizado {
+  respuesta: InicioGoogle;
+  cookie: string;
+}
+
+export interface RetornoGoogle {
+  hostname: string;
+  consulta: string;
+  cookies: string | undefined;
+}
+
+export interface EntradaGoogleRealizada {
+  respuesta: ResultadoEntradaCentral;
+  cookies: string[];
+}
+
+function entradaInvalida(): UnauthorizedException {
+  return new UnauthorizedException(MENSAJE_ENTRADA_GOOGLE_INVALIDA);
+}
+
+function vinculoInvalido(): BadRequestException {
+  return new BadRequestException(MENSAJE_VINCULO_GOOGLE_INVALIDO);
+}
+
+@Injectable()
+export class GoogleService {
+  constructor(
+    private readonly proveedor: ProveedorGoogleService,
+    private readonly repositorio: GoogleRepository,
+    private readonly central: CentralCuentasService,
+    private readonly origenes: OrigenCentralService,
+    private readonly limites: LimitesCuentasService,
+    private readonly aceptaciones: AceptacionesAccesoService,
+    private readonly seguridad: SeguridadService,
+    private readonly sesiones: SesionesCuentaService,
+    private readonly ingresosMfa: IngresosMfaService,
+    private readonly reautenticacion: ReautenticacionCuentaService,
+    private readonly envio: EnvioEnlacesService,
+    private readonly tareas: TareasCuentasService,
+  ) {}
+
+  private exigirHost(hostname: string): { origen: string; seguro: boolean } {
+    const origen = this.origenes.origen;
+    if (!origen || !this.origenes.esHostCentral(hostname)) {
+      throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
+    }
+    return origen;
+  }
+
+  private exigirSesion({ sesionCuenta }: SesionMfaActual): SesionDeCuenta {
+    if (!sesionCuenta) {
+      throw new ForbiddenException(MENSAJE_VINCULO_GOOGLE_SESION);
+    }
+    return sesionCuenta;
+  }
+
+  private intentoDe(
+    referencia: string,
+    cookies: string | undefined,
+    seguro: boolean,
+  ): IntentoDelNavegador | null {
+    const navegador = leerNavegador(leerCookie(cookies, nombreCookieGoogle(referencia, seguro)));
+    return navegador
+      ? { empresaId: navegador.empresaId, navegadorHash: navegador.hash, referencia }
+      : null;
+  }
+
+  private async empezar(
+    datos: Pick<DatosNuevoIntento, 'empresaId' | 'proposito' | 'cuenta'>,
+    seguro: boolean,
+  ): Promise<InicioRealizado> {
+    const secretos = generarSecretosIntento(datos.empresaId);
+    const url = await this.proveedor.urlDeAutorizacion(secretos);
+    const estadoHash = hashSha256(secretos.estado);
+    await this.repositorio.crearIntento({
+      ...datos,
+      estadoHash,
+      navegadorHash: hashSha256(secretos.navegador),
+    });
+    const intento = referenciaDeIntento(estadoHash);
+    return {
+      respuesta: { url, intento },
+      cookie: cookieDeIntento(intento, seguro, secretos.navegador),
+    };
+  }
+
+  disponibilidad(hostname: string): DisponibilidadGoogle {
+    this.exigirHost(hostname);
+    return { disponible: this.proveedor.disponible() };
+  }
+
+  async iniciarEntrada(
+    solicitud: SolicitudEntradaGoogle,
+    contexto: ContextoCentral,
+  ): Promise<InicioRealizado> {
+    const seguro = this.central.exigir(contexto);
+    this.proveedor.exigir();
+    this.aceptaciones.exigirTextos();
+    const intento: IntentoCuenta = {
+      operacion: 'inicio_sesion',
+      ip: contexto.ip,
+      empresa: normalizarCodigoEmpresa(solicitud.codigoEmpresa),
+      correo: null,
+    };
+    await this.limites.exigir(intento);
+    const empresa = await this.central.empresa(solicitud.codigoEmpresa);
+    if (!empresa) {
+      await this.limites.registrarFallo(intento);
+      throw entradaInvalida();
+    }
+    return this.empezar({ empresaId: empresa.id, proposito: 'entrada' }, seguro);
+  }
+
+  async recibir(retorno: RetornoGoogle): Promise<string> {
+    const { origen, seguro } = this.exigirHost(retorno.hostname);
+    const destino = `${origen}${RUTA_RETORNO_GOOGLE_WEB}`;
+    const parametros = new URLSearchParams(retorno.consulta);
+    const estado = parametros.get('state');
+    const estadoHash = hashDeEstado(estado);
+    if (!this.proveedor.disponible() || !estado || !estadoHash) {
+      return destino;
+    }
+    const navegador = leerNavegador(
+      leerCookie(retorno.cookies, nombreCookieGoogle(referenciaDeIntento(estadoHash), seguro)),
+    );
+    if (!navegador) {
+      return destino;
+    }
+    const { empresaId } = navegador;
+    const intentoId = await this.repositorio.recibir(empresaId, estadoHash, navegador.hash);
+    if (intentoId === null || parametros.has('error')) {
+      return destino;
+    }
+    const sujeto = await this.proveedor.sujetoDe(parametros, {
+      estado,
+      navegador: navegador.secreto,
+    });
+    if (sujeto) {
+      await this.repositorio.guardarSujeto(empresaId, intentoId, sujeto);
+    }
+    return destino;
+  }
+
+  async completarEntrada(
+    solicitud: SolicitudCompletarEntradaGoogle,
+    contexto: ContextoCentral,
+  ): Promise<EntradaGoogleRealizada> {
+    const seguro = this.central.exigir(contexto);
+    this.proveedor.exigir();
+    this.aceptaciones.exigirTextos();
+    const codigoEmpresa = normalizarCodigoEmpresa(solicitud.codigoEmpresa);
+    const limite: IntentoCuenta = {
+      operacion: 'inicio_sesion',
+      ip: contexto.ip,
+      empresa: codigoEmpresa,
+      correo: null,
+    };
+    await this.limites.exigir(limite);
+    const intento = this.intentoDe(solicitud.intento, contexto.cookies, seguro);
+    const empresa = intento ? await this.central.empresa(codigoEmpresa) : null;
+    const cuenta =
+      intento && empresa?.id === intento.empresaId
+        ? await this.repositorio.cuentaDelIntento(intento)
+        : null;
+    const vigente =
+      intento && cuenta
+        ? await this.seguridad.obtenerUsuarioVigente(cuenta.id, intento.empresaId)
+        : null;
+    if (!intento || !cuenta || !vigente) {
+      if (intento) {
+        await this.repositorio.descartar(intento);
+      }
+      await this.limites.registrarFallo(limite);
+      throw entradaInvalida();
+    }
+    await this.limites.exigir({ ...limite, correo: cuenta.correo });
+    const datos = { empresaId: intento.empresaId, usuarioId: cuenta.id };
+    const { repositorio, sesiones, ingresosMfa } = this;
+    const conMfa = requiereMfa(vigente.clase, vigente.permisos);
+    const cierre = cookieDeIntento(solicitud.intento, seguro, '');
+    const realizada = await repositorio.enEmpresa(
+      datos.empresaId,
+      async function (tx): Promise<EntradaGoogleRealizada | null> {
+        if (
+          !(await repositorio.bloquearCuentaVigente(tx, datos.empresaId, datos.usuarioId)) ||
+          !(await repositorio.consumirEntrada(tx, intento, datos.usuarioId))
+        ) {
+          return null;
+        }
+        if (conMfa) {
+          const mfa = await ingresosMfa.crear({ ...datos, metodo: 'central' }, tx);
+          return mfa && { respuesta: { codigoEmpresa, mfa }, cookies: [cierre] };
+        }
+        await sesiones.cerrarPorIdentificador(
+          datos.empresaId,
+          leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoEmpresa, seguro)),
+          tx,
+        );
+        const creada = await sesiones.crear(
+          { ...datos, agente: contexto.agente, aceptaciones: solicitud.aceptaciones },
+          tx,
+        );
+        return (
+          creada && {
+            respuesta: { codigoEmpresa, venceEn: creada.venceEn.toISOString() },
+            cookies: [
+              cookieDeSesionCuenta(codigoEmpresa, seguro, creada.identificador, creada.venceEn),
+              cierre,
+            ],
+          }
+        );
+      },
+    );
+    if (!realizada) {
+      throw entradaInvalida();
+    }
+    return realizada;
+  }
+
+  async estado(actual: SesionMfaActual): Promise<EstadoVinculoGoogle> {
+    const { empresaId, usuarioId } = this.exigirSesion(actual);
+    const vinculadaEn = await this.repositorio.vinculadaEn(empresaId, usuarioId);
+    return {
+      disponible: this.proveedor.disponible(),
+      vinculadaEn: vinculadaEn?.toISOString() ?? null,
+      factores: await this.reautenticacion.factores(actual),
+    };
+  }
+
+  async iniciarVinculo(
+    actual: SesionMfaActual,
+    solicitud: SolicitudVinculoGoogle,
+  ): Promise<InicioRealizado> {
+    const { empresaId, usuarioId, seguro } = this.exigirSesion(actual);
+    this.proveedor.exigir();
+    if (solicitud.reautenticacion?.tipo === 'recuperacion') {
+      throw new BadRequestException(MENSAJE_VINCULO_GOOGLE_SIN_FACTOR);
+    }
+    const { conFactor } = await this.reautenticacion.verificar(actual, solicitud);
+    if (requiereMfa(actual.usuario.clase, actual.usuario.permisos) && !conFactor) {
+      throw new ForbiddenException(MENSAJE_VINCULO_GOOGLE_SIN_FACTOR);
+    }
+    const vigente = await this.seguridad.obtenerUsuarioVigente(usuarioId, empresaId);
+    if (!vigente?.versionCredencial) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+    }
+    if (await this.repositorio.vinculadaEn(empresaId, usuarioId)) {
+      throw new ConflictException(MENSAJE_VINCULO_GOOGLE_EXISTENTE);
+    }
+    return this.empezar(
+      {
+        empresaId,
+        proposito: 'vinculo',
+        cuenta: { usuarioId, version: vigente.versionCredencial },
+      },
+      seguro,
+    );
+  }
+
+  async completarVinculo(actual: SesionMfaActual, referencia: string): Promise<string[]> {
+    const { empresaId, usuarioId, codigoEmpresa, seguro } = this.exigirSesion(actual);
+    this.proveedor.exigir();
+    const { cookies, agente } = actual.peticion;
+    const intento = this.intentoDe(referencia, cookies, seguro);
+    if (!intento || intento.empresaId !== empresaId) {
+      throw vinculoInvalido();
+    }
+    const { repositorio, sesiones } = this;
+    const conMfa = requiereMfa(actual.usuario.clase, actual.usuario.permisos);
+    const vinculada = await repositorio.enEmpresa(empresaId, async function (tx) {
+      const cuenta = await repositorio.bloquearCuentaVigente(tx, empresaId, usuarioId);
+      const sujeto = cuenta
+        ? await repositorio.consumirVinculo(tx, intento, usuarioId, cuenta.version)
+        : null;
+      if (!sujeto || !(await repositorio.vincular(tx, empresaId, usuarioId, sujeto))) {
+        return null;
+      }
+      const avisados = await direccionesDeAviso(tx, { empresaId, usuarioId });
+      await sesiones.revocarCuenta(empresaId, usuarioId, tx);
+      const creada = await sesiones.crear({ empresaId, usuarioId, agente, mfa: conMfa }, tx);
+      return creada && { creada, avisados };
+    });
+    if (!vinculada) {
+      throw vinculoInvalido();
+    }
+    avisarDirecciones(this.tareas, this.envio, 'google_vinculado', vinculada.avisados);
+    const { creada } = vinculada;
+    return [
+      cookieDeSesionCuenta(codigoEmpresa, seguro, creada.identificador, creada.venceEn),
+      cookieDeIntento(referencia, seguro, ''),
+    ];
+  }
+}

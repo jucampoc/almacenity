@@ -11,3 +11,4 @@ export * from './cuentas.js';
 export * from './compra.js';
 export * from './soporte.js';
 export * from './salud.js';
+export * from './google.js';

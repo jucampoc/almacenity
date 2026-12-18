@@ -10,6 +10,7 @@ import {
 import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
 import { FormularioCorreo } from '../componentes/cuentas/FormularioCorreo';
+import { TarjetaGoogle } from '../componentes/cuentas/TarjetaGoogle';
 import { TarjetaPromociones } from '../componentes/cuentas/TarjetaPromociones';
 import { TarjetaSeparacion } from '../componentes/cuentas/TarjetaSeparacion';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
@@ -220,6 +221,7 @@ export function PaginaPerfil() {
         <FormularioContacto perfil={consulta.data} />
         <FormularioCorreo perfil={consulta.data} className={CLASES_TARJETA} />
         <FormularioContrasena />
+        <TarjetaGoogle className={CLASES_TARJETA} />
         <TarjetaPromociones className={CLASES_TARJETA} />
         <TarjetaSeparacion className={CLASES_TARJETA} />
       </div>

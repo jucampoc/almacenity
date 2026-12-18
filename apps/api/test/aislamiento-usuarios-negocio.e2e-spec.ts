@@ -606,6 +606,33 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
     },
   },
   {
+    tabla: 'vinculos_google_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return { empresa_id: cadena.empresaId, usuario_id: valor, sujeto: `sujeto-${numero}` };
+    },
+  },
+  {
+    tabla: 'intentos_google_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    alBorrar: 'CASCADE',
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        proposito: 'vinculo',
+        estado_hash: String(numero).padStart(64, 'a'),
+        navegador_hash: String(numero).padStart(64, 'b'),
+        usuario_id: valor,
+        version_credencial: 1,
+        creado_en: CREACION_ENLACE,
+        vence_en: new Date(CREACION_ENLACE.getTime() + 10 * 60_000),
+      };
+    },
+  },
+  {
     tabla: 'correos_recuperacion_cuenta',
     columna: 'usuario_id',
     opcional: false,
@@ -739,7 +766,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 41 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las 43 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
@@ -753,6 +780,9 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
           TODOS_LOS_CASOS.map(function (caso) {
             if (caso.tabla === 'clientes') {
               return 'clientes_empresa_id_usuario_id_key';
+            }
+            if (caso.tabla === 'vinculos_google_cuenta') {
+              return 'vinculos_google_cuenta_empresa_id_usuario_id_key';
             }
             return caso.tabla === 'solicitudes_invitacion' && caso.columna === 'usuario_id'
               ? 'solicitudes_invitacion_empresa_id_usuario_id_key'
