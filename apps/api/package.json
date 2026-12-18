@@ -24,6 +24,7 @@
     "prisma:validate": "prisma validate",
     "postinstall": "prisma generate",
     "prisma:seed": "prisma db seed",
+    "prisma:seed:demo": "ts-node prisma/semilla-demo-local.ts",
     "prisma:reset": "prisma migrate reset --force",
     "prisma:deploy": "prisma migrate deploy",
     "archivos:copiar": "ts-node prisma/copiar-archivos-empresa.ts",

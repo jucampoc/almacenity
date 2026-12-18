@@ -5,11 +5,18 @@ import { defineConfig } from 'vitest/config';
 import { OPCIONES_PWA } from './src/pwa/opcionesPwa.ts';
 import { CABECERAS_WEB, pluginPoliticaScripts } from './src/servidor/privacidad.ts';
 import { crearProxyApi } from './src/servidor/proxyApi.ts';
+import { pluginTextosDesarrollo } from './src/servidor/textosDesarrollo.ts';
 
 const PROXY_API = crearProxyApi();
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), VitePWA(OPCIONES_PWA), pluginPoliticaScripts()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA(OPCIONES_PWA),
+    pluginPoliticaScripts(),
+    pluginTextosDesarrollo(),
+  ],
   server: {
     port: 5173,
     strictPort: true,
