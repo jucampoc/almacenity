@@ -15,6 +15,7 @@ import type {
   InicioGoogle,
   RespuestaVinculoGoogle,
   ResultadoEntradaCentral,
+  SolicitudVinculoGoogle,
 } from '@almacenity/tipos';
 import {
   IdentificadorLimite,
@@ -35,7 +36,10 @@ import {
   VinculoGoogleDto,
 } from './dto/google.dto';
 import { GoogleService, type InicioRealizado } from './google.service';
-import { MENSAJE_VINCULO_GOOGLE_COMPLETO } from './reglas-google';
+import {
+  MENSAJE_DESVINCULO_GOOGLE_COMPLETO,
+  MENSAJE_VINCULO_GOOGLE_COMPLETO,
+} from './reglas-google';
 
 function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
   if (!peticion.usuario) {
@@ -45,6 +49,13 @@ function actualDe(peticion: SolicitudAutenticada): SesionMfaActual {
     usuario: peticion.usuario,
     sesionCuenta: peticion.sesionCuenta,
     peticion: peticionMfaDe(peticion),
+  };
+}
+
+function credencialesDe({ contrasena, reautenticacion }: VinculoGoogleDto): SolicitudVinculoGoogle {
+  return {
+    contrasena,
+    reautenticacion: reautenticacion ? reautenticacionDe(reautenticacion) : undefined,
   };
 }
 
@@ -128,12 +139,10 @@ export class GoogleController {
     @Req() peticion: SolicitudAutenticada,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<InicioGoogle> {
-    const inicio = await this.servicio.iniciarVinculo(actualDe(peticion), {
-      contrasena: solicitud.contrasena,
-      reautenticacion: solicitud.reautenticacion
-        ? reautenticacionDe(solicitud.reautenticacion)
-        : undefined,
-    });
+    const inicio = await this.servicio.iniciarVinculo(
+      actualDe(peticion),
+      credencialesDe(solicitud),
+    );
     return responderInicio(respuesta, inicio);
   }
 
@@ -151,5 +160,21 @@ export class GoogleController {
     respuesta.setHeader('Cache-Control', 'no-store');
     respuesta.setHeader('Set-Cookie', cookies);
     return { mensaje: MENSAJE_VINCULO_GOOGLE_COMPLETO };
+  }
+
+  @SoloSesion()
+  @LimiteOperacion('credenciales_propias')
+  @IdentificadorLimite('cuenta')
+  @Post('desvinculo')
+  @HttpCode(200)
+  async desvincular(
+    @Body() solicitud: VinculoGoogleDto,
+    @Req() peticion: SolicitudAutenticada,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<RespuestaVinculoGoogle> {
+    const cookie = await this.servicio.desvincular(actualDe(peticion), credencialesDe(solicitud));
+    respuesta.setHeader('Cache-Control', 'no-store');
+    respuesta.setHeader('Set-Cookie', cookie);
+    return { mensaje: MENSAJE_DESVINCULO_GOOGLE_COMPLETO };
   }
 }

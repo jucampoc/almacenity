@@ -320,6 +320,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/seguridad/google/retorno': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/entrada': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/entrada/completar': { caso: 'google-cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/google/desvinculo': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/vinculo': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/vinculo/completar': { caso: 'google-cuentas.e2e-spec.ts' },
   'GET /api/seguridad/mfa': { caso: 'mfa-cuentas.e2e-spec.ts' },

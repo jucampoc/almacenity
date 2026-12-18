@@ -75,6 +75,20 @@ describe('SeguridadService: sesión con empresa', function () {
     expect(repositorio.buscarUsuarioVigente).not.toHaveBeenCalled();
   });
 
+  it('rechaza los tokens anteriores a la versión mínima y no por un simple cambio de versión (D252)', async function () {
+    repositorio.buscarUsuarioVigente.mockResolvedValue({
+      ...usuarioVigente(7, 3),
+      versionCredencial: 6,
+      versionMinimaToken: 4,
+    });
+    const token = { sub: 7, nombre: 'Usuario 7', empresaId: 3 };
+    await expect(servicio.validarSesion(await firmar(token))).resolves.toBeNull();
+    await expect(servicio.validarSesion(await firmar({ ...token, vc: 3 }))).resolves.toBeNull();
+    await expect(servicio.validarSesion(await firmar({ ...token, vc: 4 }))).resolves.toMatchObject({
+      sub: 7,
+    });
+  });
+
   it('rechaza un token cuya empresa no coincide con la del usuario en la base', async function () {
     repositorio.buscarUsuarioVigente.mockResolvedValue(usuarioVigente(7, 1));
 

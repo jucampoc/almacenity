@@ -8,6 +8,8 @@ import {
 } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { esFormatoDeToken } from '../../plataforma/verificacion-correo/token-verificacion';
+import { avisarDirecciones } from '../correos-recuperacion/avisar-direcciones';
+import { direccionesDeAviso } from '../correos-recuperacion/correos-recuperacion.repository';
 import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlaceNoEmitido, EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
@@ -40,6 +42,7 @@ interface Restablecida {
   usuarioId: number;
   correo: string;
   requiereMfa: boolean;
+  avisados: string[];
 }
 
 @Injectable()
@@ -153,6 +156,11 @@ export class RestablecimientoService {
           return null;
         }
         await repositorio.fijarContrasena(tx, empresa.id, consumido.usuarioId, hash);
+        const teniaGoogle = await repositorio.quitarVinculoGoogle(
+          tx,
+          empresa.id,
+          consumido.usuarioId,
+        );
         await repositorio.invalidarPendientes(
           tx,
           empresa.id,
@@ -167,6 +175,12 @@ export class RestablecimientoService {
           usuarioId: consumido.usuarioId,
           correo: consumido.correo,
           requiereMfa: exigeMfa(requisitos),
+          avisados: teniaGoogle
+            ? await direccionesDeAviso(tx, {
+                empresaId: empresa.id,
+                usuarioId: consumido.usuarioId,
+              })
+            : [],
         };
       },
     );
@@ -174,6 +188,7 @@ export class RestablecimientoService {
       await this.limites.registrarFalloConsumo(limite);
       throw enlaceNoValido();
     }
+    avisarDirecciones(this.tareas, this.envio, 'google_retirado', completado.avisados);
     if (completado.requiereMfa) {
       const mfa = await this.ingresosMfa.crear({
         empresaId: empresa.id,

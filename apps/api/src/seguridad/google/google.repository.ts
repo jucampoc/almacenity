@@ -156,6 +156,13 @@ export class GoogleRepository {
     return filas === 1;
   }
 
+  async desvincular(tx: Transaccion, empresaId: number, usuarioId: number): Promise<boolean> {
+    const filas = await tx.$executeRaw`
+      DELETE FROM vinculos_google_cuenta
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    return filas === 1;
+  }
+
   async vinculadaEn(empresaId: number, usuarioId: number): Promise<Date | null> {
     const filas = await this.enEmpresa(empresaId, function (tx) {
       return tx.$queryRaw<{ creadoEn: Date }[]>`

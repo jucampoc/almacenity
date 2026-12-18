@@ -26,11 +26,16 @@ export const MENSAJE_ENTRADA_GOOGLE_INVALIDA =
   'No se pudo entrar con Google. Revisa el código de empresa o entra con tu correo y tu contraseña.';
 export const MENSAJE_VINCULO_GOOGLE_INVALIDO =
   'No se pudo vincular esa cuenta de Google. Inténtalo de nuevo o usa otra.';
+export const MENSAJE_GOOGLE_SIN_VINCULO = 'Tu cuenta no tiene Google vinculado.';
+export const MENSAJE_DESVINCULO_GOOGLE_INVALIDO =
+  'No se pudo quitar Google. Recarga la página e inténtalo de nuevo.';
+export const MENSAJE_DESVINCULO_GOOGLE_COMPLETO =
+  'Quitaste Google. Cerramos tus demás sesiones por seguridad.';
 export const MENSAJE_VINCULO_GOOGLE_EXISTENTE = 'Tu cuenta ya tiene Google vinculado.';
 export const MENSAJE_VINCULO_GOOGLE_SESION =
-  'Para vincular Google, entra con tu código de empresa y tu correo.';
+  'Para administrar Google, entra con tu código de empresa y tu correo.';
 export const MENSAJE_VINCULO_GOOGLE_SIN_FACTOR =
-  'Para vincular Google, confirma con tu llave de acceso o tu app de autenticación.';
+  'Para administrar Google, confirma con tu llave de acceso o tu app de autenticación.';
 export const MENSAJE_VINCULO_GOOGLE_COMPLETO =
   'Vinculaste Google. Cerramos tus demás sesiones por seguridad.';
 

@@ -51,7 +51,9 @@ import {
   generarSecretosIntento,
   hashDeEstado,
   leerNavegador,
+  MENSAJE_DESVINCULO_GOOGLE_INVALIDO,
   MENSAJE_ENTRADA_GOOGLE_INVALIDA,
+  MENSAJE_GOOGLE_SIN_VINCULO,
   MENSAJE_VINCULO_GOOGLE_EXISTENTE,
   MENSAJE_VINCULO_GOOGLE_INVALIDO,
   MENSAJE_VINCULO_GOOGLE_SESION,
@@ -289,23 +291,33 @@ export class GoogleService {
     };
   }
 
-  async iniciarVinculo(
+  private async confirmarTitular(
     actual: SesionMfaActual,
+    { usuarioId, empresaId }: SesionDeCuenta,
     solicitud: SolicitudVinculoGoogle,
-  ): Promise<InicioRealizado> {
-    const { empresaId, usuarioId, seguro } = this.exigirSesion(actual);
-    this.proveedor.exigir();
+  ): Promise<number> {
     if (solicitud.reautenticacion?.tipo === 'recuperacion') {
       throw new BadRequestException(MENSAJE_VINCULO_GOOGLE_SIN_FACTOR);
-    }
-    const { conFactor } = await this.reautenticacion.verificar(actual, solicitud);
-    if (requiereMfa(actual.usuario.clase, actual.usuario.permisos) && !conFactor) {
-      throw new ForbiddenException(MENSAJE_VINCULO_GOOGLE_SIN_FACTOR);
     }
     const vigente = await this.seguridad.obtenerUsuarioVigente(usuarioId, empresaId);
     if (!vigente?.versionCredencial) {
       throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
+    const { conFactor } = await this.reautenticacion.verificar(actual, solicitud);
+    if (requiereMfa(vigente.clase, vigente.permisos) && !conFactor) {
+      throw new ForbiddenException(MENSAJE_VINCULO_GOOGLE_SIN_FACTOR);
+    }
+    return vigente.versionCredencial;
+  }
+
+  async iniciarVinculo(
+    actual: SesionMfaActual,
+    solicitud: SolicitudVinculoGoogle,
+  ): Promise<InicioRealizado> {
+    const sesion = this.exigirSesion(actual);
+    const { empresaId, usuarioId, seguro } = sesion;
+    this.proveedor.exigir();
+    const version = await this.confirmarTitular(actual, sesion, solicitud);
     if (await this.repositorio.vinculadaEn(empresaId, usuarioId)) {
       throw new ConflictException(MENSAJE_VINCULO_GOOGLE_EXISTENTE);
     }
@@ -313,7 +325,7 @@ export class GoogleService {
       {
         empresaId,
         proposito: 'vinculo',
-        cuenta: { usuarioId, version: vigente.versionCredencial },
+        cuenta: { usuarioId, version },
       },
       seguro,
     );
@@ -351,5 +363,36 @@ export class GoogleService {
       cookieDeSesionCuenta(codigoEmpresa, seguro, creada.identificador, creada.venceEn),
       cookieDeIntento(referencia, seguro, ''),
     ];
+  }
+
+  async desvincular(actual: SesionMfaActual, solicitud: SolicitudVinculoGoogle): Promise<string> {
+    const sesion = this.exigirSesion(actual);
+    const { empresaId, usuarioId, codigoEmpresa, seguro } = sesion;
+    const version = await this.confirmarTitular(actual, sesion, solicitud);
+    if (!(await this.repositorio.vinculadaEn(empresaId, usuarioId))) {
+      throw new ConflictException(MENSAJE_GOOGLE_SIN_VINCULO);
+    }
+    const { repositorio, sesiones } = this;
+    const { agente } = actual.peticion;
+    const conMfa = requiereMfa(actual.usuario.clase, actual.usuario.permisos);
+    const quitada = await repositorio.enEmpresa(empresaId, async function (tx) {
+      const cuenta = await repositorio.bloquearCuentaVigente(tx, empresaId, usuarioId);
+      if (
+        cuenta?.version !== version ||
+        !(await repositorio.desvincular(tx, empresaId, usuarioId))
+      ) {
+        return null;
+      }
+      const avisados = await direccionesDeAviso(tx, { empresaId, usuarioId });
+      await sesiones.revocarCuenta(empresaId, usuarioId, tx);
+      const creada = await sesiones.crear({ empresaId, usuarioId, agente, mfa: conMfa }, tx);
+      return creada && { creada, avisados };
+    });
+    if (!quitada) {
+      throw new ConflictException(MENSAJE_DESVINCULO_GOOGLE_INVALIDO);
+    }
+    avisarDirecciones(this.tareas, this.envio, 'google_desvinculado', quitada.avisados);
+    const { creada } = quitada;
+    return cookieDeSesionCuenta(codigoEmpresa, seguro, creada.identificador, creada.venceEn);
   }
 }

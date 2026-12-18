@@ -18,7 +18,11 @@ import { MENSAJE_RESTABLECIMIENTO_SOLICITADO } from './mensajes-cuentas';
 import { RestablecimientoService } from './restablecimiento.service';
 import { TareasCuentasService } from './tareas-cuentas';
 
-const TX = { soy: 'tx' } as unknown as Transaccion;
+const TX = {
+  $queryRaw: function () {
+    return Promise.resolve([{ correo: 'ana@bodega.test' }, { correo: 'respaldo@bodega.test' }]);
+  },
+} as unknown as Transaccion;
 const VENCE = new Date('2027-01-01T00:00:00Z');
 const CONTEXTO: ContextoCentral = {
   hostname: 'app.ejemplo.test',
@@ -35,11 +39,12 @@ describe('RestablecimientoService', function () {
     cuentaParaRestablecer: jest.fn(),
     enEmpresa: jest.fn(),
     fijarContrasena: jest.fn(),
+    quitarVinculoGoogle: jest.fn(),
     invalidarPendientes: jest.fn(),
     requisitos: jest.fn(),
   };
   const enlaces = { emitir: jest.fn(), consumir: jest.fn() };
-  const envio = { enviar: jest.fn(), exigirSinPausa: jest.fn() };
+  const envio = { enviar: jest.fn(), avisar: jest.fn(), exigirSinPausa: jest.fn() };
   const limites = {
     registrarSolicitud: jest.fn(),
     registrarCapacidad: jest.fn(),
@@ -249,6 +254,26 @@ describe('RestablecimientoService', function () {
       ]);
       expect(ingresosMfa.crear).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [true, ['ana@bodega.test', 'respaldo@bodega.test']],
+      [false, []],
+    ])(
+      'quita el vínculo de Google en la misma transacción y avisa solo si lo había (%s)',
+      async function (teniaGoogle, avisados) {
+        repositorio.quitarVinculoGoogle.mockResolvedValue(teniaGoogle);
+        envio.avisar.mockRejectedValue(new Error('sin proveedor'));
+        await expect(servicio.completar(solicitud, CONTEXTO)).resolves.toMatchObject({ mfa: null });
+        await tareas.esperar();
+        expect(repositorio.quitarVinculoGoogle).toHaveBeenCalledWith(TX, 4, 9);
+        expect(
+          envio.avisar.mock.calls.map(function ([aviso, direccion]: unknown[]) {
+            expect(aviso).toBe('google_retirado');
+            return direccion;
+          }),
+        ).toEqual(avisados);
+      },
+    );
 
     it('con MFA exigido pide el factor y conserva el bloqueo hasta completarlo (D225)', async function () {
       const mfa = { token: '4.x', venceEn: VENCE.toISOString(), requiere: 'verificacion' };

@@ -534,6 +534,7 @@ model Usuario {
   rolId                     Int?         @map("rol_id")
   activo                    Boolean      @default(true)
   versionCredencial         Int          @default(1) @map("version_credencial")
+  versionMinimaToken        Int          @default(1) @map("version_minima_token")
   codigosRecuperacionFallos Int          @default(0) @map("codigos_recuperacion_fallos")
   activadaEn                DateTime?    @default(now()) @map("activada_en") @db.Timestamptz(3)
   creadoEn                  DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)

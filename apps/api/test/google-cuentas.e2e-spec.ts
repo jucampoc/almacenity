@@ -8,13 +8,19 @@ import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
-import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
+import { AlertasService } from './../src/comun/alertas/alertas.service';
+import {
+  CORREO_TRANSACCIONAL,
+  ErrorCorreoTransaccional,
+} from './../src/comun/correo/correo-transaccional';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { FETCH_GOOGLE } from './../src/seguridad/google/proveedor-google.service';
 import {
+  MENSAJE_DESVINCULO_GOOGLE_COMPLETO,
   MENSAJE_ENTRADA_GOOGLE_INVALIDA,
+  MENSAJE_GOOGLE_SIN_VINCULO,
   MENSAJE_VINCULO_GOOGLE_INVALIDO,
 } from './../src/seguridad/google/reglas-google';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
@@ -22,12 +28,14 @@ import {
   ACEPTACIONES_E2E,
   aceptarTextosE2e,
   cookieDeSesionCentral,
+  enlaceRecibido,
   ENCABEZADO_MFA,
   enrolarTotp,
   entrarCentral,
   mensajesPara,
   peticionCentral,
   type SesionCentral,
+  verificarRecuperacionSinApi,
 } from './cuentas-e2e';
 import { HOST_CENTRAL_E2E, hostDeEmpresa, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import {
@@ -36,11 +44,16 @@ import {
   SECRETO_GOOGLE_PRUEBA,
   type OpcionesAutorizacion,
 } from './google-simulado';
+import { tomarIntentosExternos } from './sin-red-externa';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
 const CLAVE = 'clave-google-e2e-1';
+const CLAVE_NUEVA = 'clave-nueva-e2e-2';
 const RUTA = '/api/seguridad/google';
+const ASUNTO_DESVINCULO = 'Se desvinculó Google de tu cuenta de Almacenity';
+const ASUNTO_RETIRO =
+  'Se restableció tu contraseña y se desvinculó Google de tu cuenta de Almacenity';
 const VARIABLES: Record<string, string> = {
   LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
   GOOGLE_CLIENTE_ID: CLIENTE_GOOGLE_PRUEBA,
@@ -217,6 +230,76 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
     const respuesta = await completarVinculo(cuenta, ida).expect(200);
     cuenta.sesion.cookie = cookieDeSesionCentral(respuesta) as string;
     await app.get(TareasCuentasService).esperar();
+  }
+
+  async function pedirDesvinculo(cuenta: Abierta, cambios: object = {}) {
+    return peticionCentral(app, 'post', `${RUTA}/desvinculo`, cuenta.sesion).send({
+      contrasena: CLAVE,
+      ...(cuenta.secreto && {
+        reautenticacion: { tipo: 'totp', codigo: await codigoDe(cuenta) },
+      }),
+      ...cambios,
+    });
+  }
+
+  async function tokenHeredado(cuenta: Cuenta): Promise<string> {
+    const { rows } = await poolPropietario().query<{ telefono: string }>(
+      'SELECT telefono FROM usuarios WHERE id = $1',
+      [cuenta.id],
+    );
+    const respuesta = await request(app.getHttpServer())
+      .post('/api/seguridad/iniciar-sesion')
+      .set('Host', hostDeEmpresa(cuenta.empresa.codigo))
+      .send({ telefono: rows[0].telefono, contrasena: CLAVE })
+      .expect(200);
+    return (respuesta.body as { tokenAcceso: string }).tokenAcceso;
+  }
+
+  function perfilHeredado(cuenta: Cuenta, token: string) {
+    return request(app.getHttpServer())
+      .get('/api/seguridad/perfil')
+      .set('Host', hostDeEmpresa(cuenta.empresa.codigo))
+      .set('Authorization', `Bearer ${token}`);
+  }
+
+  async function pedirRestablecimiento(cuenta: Cuenta): Promise<string> {
+    buzon.vaciar();
+    await peticionCentral(app, 'post', '/api/seguridad/restablecimiento')
+      .send({ codigoEmpresa: cuenta.empresa.codigo, correo: cuenta.correo })
+      .expect(202);
+    await app.get(TareasCuentasService).esperar();
+    return enlaceRecibido(buzon, cuenta.correo).token;
+  }
+
+  function restablecer(cuenta: Cuenta, token: string, contrasena = CLAVE_NUEVA) {
+    return peticionCentral(app, 'post', '/api/seguridad/restablecimiento/completar').send({
+      codigoEmpresa: cuenta.empresa.codigo,
+      token,
+      contrasena,
+    });
+  }
+
+  async function agregarRespaldo(cuenta: Cuenta, correo: string): Promise<void> {
+    const tx = await poolPropietario().connect();
+    try {
+      await tx.query('BEGIN');
+      await verificarRecuperacionSinApi(tx, cuenta.empresa.id, cuenta.id, correo);
+      await tx.query('COMMIT');
+    } finally {
+      tx.release();
+    }
+  }
+
+  async function estaVinculada(cuenta: Cuenta): Promise<boolean> {
+    return (await vinculos(cuenta.empresa.id)).some(function (vinculo) {
+      return vinculo.usuario_id === cuenta.id;
+    });
+  }
+
+  function asuntosPara(correo: string): string[] {
+    return mensajesPara(buzon, correo).map(function (mensaje) {
+      return mensaje.asunto;
+    });
   }
 
   async function entrarConGoogle(
@@ -749,8 +832,304 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
     });
   });
 
+  describe('desvínculo (D252)', function () {
+    it('quita Google, cierra las demás sesiones y el JWT anterior, avisa a los correos verificados y permite volver a vincular', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const respaldo = `respaldo.${sufijo()}@prueba.co`;
+      await agregarRespaldo(cuenta, respaldo);
+      const sub = nuevoSub();
+      const anteriorAlVinculo = await tokenHeredado(cuenta);
+      await vincular(cuenta, sub);
+      await perfilHeredado(cuenta, anteriorAlVinculo).expect(401);
+      const token = await tokenHeredado(cuenta);
+      await perfilHeredado(cuenta, token).expect(200);
+      const conGoogle = cookieDeSesionCentral(await entrarConGoogle(sub)) as string;
+      const anterior = { ...cuenta.sesion };
+      buzon.vaciar();
+
+      const respuesta = await pedirDesvinculo(cuenta);
+      expect(respuesta.status).toBe(200);
+      expect(respuesta.body).toEqual({ mensaje: MENSAJE_DESVINCULO_GOOGLE_COMPLETO });
+      expect(respuesta.headers['cache-control']).toBe('no-store');
+      cuenta.sesion.cookie = cookieDeSesionCentral(respuesta) as string;
+      expect(await estaVinculada(cuenta)).toBe(false);
+      for (const revocada of [anterior, { ...anterior, cookie: conGoogle }]) {
+        await peticionCentral(app, 'get', '/api/seguridad/perfil', revocada).expect(401);
+      }
+      await perfilHeredado(cuenta, token).expect(401);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(200);
+      esperarRechazo(await entrarConGoogle(sub));
+      await app.get(TareasCuentasService).esperar();
+      for (const correo of [cuenta.correo, respaldo]) {
+        expect(asuntosPara(correo)).toEqual([ASUNTO_DESVINCULO]);
+        expect(mensajesPara(buzon, correo)[0].texto).not.toContain(sub);
+      }
+      const repetida = await pedirDesvinculo(cuenta);
+      expect(repetida.status).toBe(409);
+      expect((repetida.body as { message: string }).message).toBe(MENSAJE_GOOGLE_SIN_VINCULO);
+
+      await vincular(cuenta, sub);
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+      await perfilHeredado(cuenta, await tokenHeredado(cuenta)).expect(200);
+    });
+
+    it.each<RolDeSemilla>(['dueno', 'administrador_tienda', 'desarrollador'])(
+      'la cuenta %s necesita contraseña y factor; un código guardado no sirve',
+      async function (rol) {
+        const cuenta = await abrir(await crearCuenta(rol));
+        await vincular(cuenta, nuevoSub());
+        const antes = await fotoDe(empresa.id);
+        for (const cambios of [
+          { reautenticacion: undefined },
+          { reautenticacion: { tipo: 'recuperacion', codigo: cuenta.codigos[0] } },
+          { reautenticacion: { tipo: 'totp', codigo: '000000' } },
+          { contrasena: 'otra-clave' },
+          { contrasena: undefined },
+        ]) {
+          const rechazada = await pedirDesvinculo(cuenta, cambios);
+          expect(rechazada.status).toBe(400);
+          expect(cookiesDe(rechazada)).toEqual([]);
+        }
+        expect(await fotoDe(empresa.id)).toBe(antes);
+        await poolPropietario().query('DELETE FROM limites_plataforma');
+        const quitada = await pedirDesvinculo(cuenta);
+        expect(quitada.status).toBe(200);
+        expect(await estaVinculada(cuenta)).toBe(false);
+        await peticionCentral(app, 'get', '/api/seguridad/perfil', {
+          ...cuenta.sesion,
+          cookie: cookieDeSesionCentral(quitada) as string,
+        }).expect(200);
+      },
+    );
+
+    it('nadie quita el vínculo de otra cuenta ni el de la misma identidad en otra empresa', async function () {
+      const sub = nuevoSub();
+      const propia = await abrir(await crearCuenta());
+      const ajena = await abrir(await crearCuenta('encargada', vecina, propia.correo));
+      const otra = await abrir(await crearCuenta('dueno'));
+      await vincular(propia, sub);
+      await vincular(ajena, sub);
+      expect((await pedirDesvinculo(otra)).status).toBe(409);
+      expect((await pedirDesvinculo(otra, { usuarioId: propia.id })).status).toBe(400);
+      await peticionCentral(app, 'post', `${RUTA}/desvinculo`)
+        .send({ contrasena: CLAVE })
+        .expect(401);
+      const heredado = await tokenHeredado(propia);
+      await request(app.getHttpServer())
+        .post(`${RUTA}/desvinculo`)
+        .set('Host', hostDeEmpresa(empresa.codigo))
+        .set('Authorization', `Bearer ${heredado}`)
+        .send({ contrasena: CLAVE })
+        .expect(403);
+      expect(await estaVinculada(propia)).toBe(true);
+
+      expect((await pedirDesvinculo(propia)).status).toBe(200);
+      expect(await estaVinculada(ajena)).toBe(true);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', ajena.sesion).expect(200);
+      expect((await entrarConGoogle(sub, vecina)).status).toBe(200);
+    });
+
+    it('si el aviso falla, el vínculo queda quitado y sale la alerta vigente sin datos', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      await vincular(cuenta, nuevoSub());
+      const emitir = jest.spyOn(app.get(AlertasService), 'emitirAgrupada').mockReturnValue();
+      const enviar = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValueOnce(new ErrorCorreoTransaccional('proveedor caído'));
+      try {
+        expect((await pedirDesvinculo(cuenta)).status).toBe(200);
+        await app.get(TareasCuentasService).esperar();
+        expect(await estaVinculada(cuenta)).toBe(false);
+        expect(emitir.mock.calls).toEqual([
+          [
+            'tarea_cuentas_fallida',
+            { tarea: 'aviso google_desvinculado', causa: expect.any(String) as string },
+          ],
+        ]);
+      } finally {
+        emitir.mockRestore();
+        enviar.mockRestore();
+      }
+    });
+
+    it('dos desvínculos a la vez, o uno junto a una entrada con Google, no dejan acceso', async function () {
+      const doble = await abrir(await crearCuenta());
+      await vincular(doble, nuevoSub());
+      const respuestas = await Promise.all([pedirDesvinculo(doble), pedirDesvinculo(doble)]);
+      const aceptadas = respuestas.filter(function (respuesta) {
+        return respuesta.status === 200;
+      });
+      expect(aceptadas).toHaveLength(1);
+      for (const { status } of respuestas) {
+        expect([200, 400, 401, 409]).toContain(status);
+      }
+
+      const cuenta = await abrir(await crearCuenta());
+      const sub = nuevoSub();
+      await vincular(cuenta, sub);
+      const ida = await idaEntrada();
+      await volverDeGoogle(ida, sub);
+      const [entrada, quitada] = await Promise.all([
+        completarEntrada(ida),
+        pedirDesvinculo(cuenta),
+      ]);
+      expect(quitada.status).toBe(200);
+      expect([200, 401]).toContain(entrada.status);
+      if (entrada.status === 200) {
+        await peticionCentral(app, 'get', '/api/seguridad/perfil', {
+          cookie: cookieDeSesionCentral(entrada) as string,
+          codigoEmpresa: empresa.codigo,
+        }).expect(401);
+      }
+    });
+  });
+
+  describe('restablecimiento de la contraseña (D252)', function () {
+    it('quita el vínculo, revoca las sesiones y el JWT, avisa y deja volver a vincular', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const sub = nuevoSub();
+      await vincular(cuenta, sub);
+      const heredado = await tokenHeredado(cuenta);
+      const token = await pedirRestablecimiento(cuenta);
+      const ajenas = await fotoDe(vecina.id);
+      await restablecer(cuenta, token).expect(200);
+
+      expect(await estaVinculada(cuenta)).toBe(false);
+      expect(await fotoDe(vecina.id)).toBe(ajenas);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(401);
+      await perfilHeredado(cuenta, heredado).expect(401);
+      esperarRechazo(await entrarConGoogle(sub));
+      await app.get(TareasCuentasService).esperar();
+      expect(asuntosPara(cuenta.correo)).toContain(ASUNTO_RETIRO);
+
+      const entrada = await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE_NUEVA).expect(
+        200,
+      );
+      cuenta.sesion.cookie = cookieDeSesionCentral(entrada) as string;
+      const pedida = await pedirVinculo(cuenta, { contrasena: CLAVE_NUEVA });
+      const ida = idaDe(pedida);
+      await volverDeGoogle(ida, sub);
+      await completarVinculo(cuenta, ida).expect(200);
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+    });
+
+    it('con MFA quita el vínculo al cambiar la contraseña y sigue sin dar sesión hasta el factor', async function () {
+      const cuenta = await abrir(await crearCuenta('dueno'));
+      await vincular(cuenta, nuevoSub());
+      const token = await pedirRestablecimiento(cuenta);
+      const respuesta = await restablecer(cuenta, token).expect(200);
+      expect((respuesta.body as { mfa: IngresoMfaPendiente }).mfa.requiere).toBe('verificacion');
+      expect(cookieDeSesionCentral(respuesta)).toBeNull();
+      expect(await estaVinculada(cuenta)).toBe(false);
+    });
+
+    it('pedirlo o fallarlo no cambia el vínculo ni las sesiones, y sin vínculo no avisa', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const sub = nuevoSub();
+      await vincular(cuenta, sub);
+      const token = await pedirRestablecimiento(cuenta);
+      const antes = await fotoDe(empresa.id);
+      const ajeno = `${token.slice(0, -4)}AAAA`;
+      await restablecer(cuenta, ajeno).expect(400);
+      await restablecer(cuenta, token, 'x').expect(400);
+      await restablecer({ ...cuenta, empresa: vecina }, token).expect(400);
+      expect(await fotoDe(empresa.id)).toBe(antes);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(200);
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+
+      const sinVinculo = await abrir(await crearCuenta());
+      await restablecer(sinVinculo, await pedirRestablecimiento(sinVinculo)).expect(200);
+      await app.get(TareasCuentasService).esperar();
+      expect(asuntosPara(sinVinculo.correo)).not.toContain(ASUNTO_RETIRO);
+    });
+
+    it('un vínculo empezado antes no se completa después, tampoco con una sesión nueva', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const ida = idaDe(await pedirVinculo(cuenta));
+      await volverDeGoogle(ida, nuevoSub());
+      await restablecer(cuenta, await pedirRestablecimiento(cuenta)).expect(200);
+      expect((await completarVinculo(cuenta, ida)).status).toBe(401);
+      const entrada = await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE_NUEVA).expect(
+        200,
+      );
+      cuenta.sesion.cookie = cookieDeSesionCentral(entrada) as string;
+      expect((await completarVinculo(cuenta, ida)).status).toBe(400);
+      expect(await estaVinculada(cuenta)).toBe(false);
+    });
+
+    it.each(['vinculo', 'restablecimiento'])(
+      'a la vez que un vínculo, si %s obtiene primero la cuenta, nunca queda vinculada',
+      async function (primero) {
+        const cuenta = await abrir(await crearCuenta());
+        const ida = idaDe(await pedirVinculo(cuenta));
+        await volverDeGoogle(ida, nuevoSub());
+        const token = await pedirRestablecimiento(cuenta);
+        const bloqueo = await poolPropietario().connect();
+        async function esperarBloqueadas(total: number): Promise<void> {
+          for (let vuelta = 0; vuelta < 400; vuelta += 1) {
+            const { rows } = await poolPropietario().query<{ total: number }>(
+              'SELECT count(*)::int AS total FROM pg_locks WHERE NOT granted',
+            );
+            if (rows[0].total >= total) {
+              return;
+            }
+            await new Promise(function (resolver) {
+              setTimeout(resolver, 10);
+            });
+          }
+          throw new Error('Las operaciones no llegaron a esperar el bloqueo de la cuenta.');
+        }
+        const operaciones = {
+          vinculo: function () {
+            return completarVinculo(cuenta, ida).then(function (respuesta) {
+              return respuesta.status;
+            });
+          },
+          restablecimiento: function () {
+            return restablecer(cuenta, token).then(function (respuesta) {
+              return respuesta.status;
+            });
+          },
+        };
+        const segundo = primero === 'vinculo' ? 'restablecimiento' : 'vinculo';
+        const enCurso: Promise<[string, number]>[] = [];
+        try {
+          await bloqueo.query('BEGIN');
+          await bloqueo.query('SELECT 1 FROM usuarios WHERE id = $1 FOR UPDATE', [cuenta.id]);
+          for (const nombre of [primero, segundo] as (keyof typeof operaciones)[]) {
+            enCurso.push(
+              operaciones[nombre]().then(function (estado): [string, number] {
+                return [nombre, estado];
+              }),
+            );
+            await esperarBloqueadas(enCurso.length);
+          }
+        } finally {
+          await bloqueo.query('COMMIT');
+          bloqueo.release();
+        }
+        const estados = Object.fromEntries(await Promise.all(enCurso));
+        expect(estados.restablecimiento).toBe(200);
+        expect(estados.vinculo).toBe(primero === 'vinculo' ? 200 : 400);
+        expect(await estaVinculada(cuenta)).toBe(false);
+        const { rows } = await poolPropietario().query<{ abiertas: number }>(
+          `SELECT count(*)::int AS abiertas FROM sesiones_cuenta
+           WHERE usuario_id = $1 AND cerrada_en IS NULL`,
+          [cuenta.id],
+        );
+        expect(rows[0].abiertas).toBe(0);
+      },
+    );
+  });
+
+  it('la api de pruebas no puede salir a la red, y un intento queda registrado para hacer fallar la prueba', async function () {
+    await expect(fetch('https://accounts.google.com/')).rejects.toThrow();
+    expect(tomarIntentosExternos()).toEqual(['accounts.google.com']);
+  });
+
   it('sin configuración o con una inválida, Google queda cerrado y la contraseña sigue funcionando', async function () {
     const cuenta = await crearCuenta();
+    await vincular(await abrir(cuenta), nuevoSub());
     for (const retorno of ['', 'https://otro.prueba/retorno']) {
       process.env.GOOGLE_RETORNO = retorno;
       const cerrada = await abrirApp();
@@ -769,6 +1148,12 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
         })
           .send({ contrasena: CLAVE })
           .expect(503);
+        await peticionCentral(cerrada, 'post', `${RUTA}/desvinculo`, {
+          cookie: cookieDeSesionCentral(entrada) as string,
+          codigoEmpresa: empresa.codigo,
+        })
+          .send({ contrasena: CLAVE })
+          .expect(retorno ? 409 : 200);
       } finally {
         await cerrada.close();
       }

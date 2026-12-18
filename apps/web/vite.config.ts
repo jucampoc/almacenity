@@ -27,6 +27,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/pruebas/configuracion.ts'],
+    setupFiles: ['../api/test/sin-red-externa.ts', './src/pruebas/configuracion.ts'],
   },
 });

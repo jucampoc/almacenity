@@ -227,7 +227,8 @@ export class SesionesCuentaRepository {
   async revocarCuenta(empresaId: number, usuarioId: number, tx?: Transaccion): Promise<boolean> {
     async function revocar(cliente: Transaccion): Promise<boolean> {
       const filas = await cliente.$executeRaw`
-        UPDATE usuarios SET version_credencial = version_credencial + 1
+        UPDATE usuarios SET version_credencial = version_credencial + 1,
+          version_minima_token = version_credencial + 1
         WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
       return filas === 1;
     }

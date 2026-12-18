@@ -9,5 +9,5 @@
   "maxWorkers": 1,
   "workerIdleMemoryLimit": "1GB",
   "setupFiles": ["<rootDir>/entorno-e2e.ts"],
-  "setupFilesAfterEnv": ["<rootDir>/cierre-e2e.ts"]
+  "setupFilesAfterEnv": ["<rootDir>/sin-red-externa.ts", "<rootDir>/cierre-e2e.ts"]
 }

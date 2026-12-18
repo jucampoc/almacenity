@@ -25,6 +25,7 @@ vi.mock('../../api/google', async function (importarOriginal) {
     completarEntradaGoogle: vi.fn(),
     obtenerVinculoGoogle: vi.fn(),
     iniciarVinculoGoogle: vi.fn(),
+    desvincularGoogle: vi.fn(),
     completarVinculoGoogle: vi.fn(),
   };
 });
@@ -135,12 +136,12 @@ describe('Google en las cuentas', function () {
   describe('tarjeta de la cuenta', function () {
     const CENTRAL = crearSesion({ sesionCentral: true });
 
-    it('pide la contraseña, va a Google y no ofrece quitar el vínculo', async function () {
+    it('pide la contraseña, va a Google y explica cómo se quita', async function () {
       vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue(SIN_VINCULO);
       vi.mocked(google.iniciarVinculoGoogle).mockResolvedValue(INICIO);
       const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
       await usuario.type(await screen.findByLabelText(/Confirma tu contraseña/), 'clave-actual');
-      expect(screen.getByText(/no podrás quitar ni cambiar el vínculo/)).toBeVisible();
+      expect(screen.getByText(/se quita sola si restableces tu contraseña/)).toBeVisible();
       await usuario.click(screen.getByRole('button', { name: 'Vincular Google' }));
       await waitFor(function () {
         expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);
@@ -175,14 +176,64 @@ describe('Google en las cuentas', function () {
       expect(asignar).not.toHaveBeenCalled();
     });
 
-    it('vinculada muestra desde cuándo, sin acciones', async function () {
+    const VINCULADA: EstadoVinculoGoogle = {
+      ...SIN_VINCULO,
+      vinculadaEn: '2026-12-18T15:00:00.000Z',
+    };
+    const QUITAR = 'Quitar Google y cerrar las demás sesiones';
+
+    it('quitar explica que cierra las demás sesiones y solo envía al confirmar', async function () {
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({
+        ...VINCULADA,
+        disponible: false,
+      });
+      vi.mocked(google.desvincularGoogle).mockResolvedValue({ mensaje: 'Quitaste Google.' });
+      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      await usuario.click(await screen.findByRole('button', { name: 'Quitar Google' }));
+      expect(screen.getByText(/cerraremos tus demás sesiones/)).toBeVisible();
+      await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByLabelText(/Confirma tu contraseña/)).not.toBeInTheDocument();
+
+      await usuario.click(screen.getByRole('button', { name: 'Quitar Google' }));
+      await usuario.click(screen.getByRole('button', { name: QUITAR }));
+      expect(google.desvincularGoogle).not.toHaveBeenCalled();
+      await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
       vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({
         ...SIN_VINCULO,
-        vinculadaEn: '2026-12-18T15:00:00.000Z',
+        disponible: false,
       });
-      renderizar(<TarjetaGoogle className="" />, CENTRAL);
-      expect(await screen.findByText(/Vinculado desde el/)).toBeVisible();
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      await usuario.click(screen.getByRole('button', { name: QUITAR }));
+      expect(await screen.findByText('Quitaste Google.')).toBeVisible();
+      await waitFor(function () {
+        expect(screen.queryByText(/Vinculado desde el/)).not.toBeInTheDocument();
+      });
+      expect(google.desvincularGoogle).toHaveBeenCalledExactlyOnceWith({
+        contrasena: 'clave-actual',
+      });
+    });
+
+    it('quitar con MFA pide un factor, y un rechazo conserva el vínculo', async function () {
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({ ...VINCULADA, factores: TOTP });
+      vi.mocked(google.desvincularGoogle).mockRejectedValue(
+        new ErrorApi(400, ['No se pudo confirmar.']),
+      );
+      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      await usuario.click(await screen.findByRole('button', { name: 'Quitar Google' }));
+      await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
+      await usuario.click(screen.getByRole('button', { name: QUITAR }));
+      expect(google.desvincularGoogle).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: 'Usar un código de recuperación' }),
+      ).not.toBeInTheDocument();
+      await usuario.type(screen.getByLabelText('Código de tu app de autenticación'), '654321');
+      await usuario.click(screen.getByRole('button', { name: 'Confirmar' }));
+      expect(await screen.findByText('No se pudo confirmar.')).toBeVisible();
+      expect(google.desvincularGoogle).toHaveBeenCalledExactlyOnceWith({
+        contrasena: 'clave-actual',
+        reautenticacion: { tipo: 'totp', codigo: '654321' },
+      });
+      expect(screen.getByLabelText(/Confirma tu contraseña/)).toHaveValue('');
+      expect(screen.getByText(/Vinculado desde el/)).toBeVisible();
     });
 
     it('sin sesión central no consulta ni muestra nada', function () {

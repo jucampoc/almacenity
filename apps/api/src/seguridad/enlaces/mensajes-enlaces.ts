@@ -108,6 +108,8 @@ export type AvisoCuenta =
   | 'correo_recuperacion_agregado'
   | 'correo_recuperacion_cambiado'
   | 'google_vinculado'
+  | 'google_desvinculado'
+  | 'google_retirado'
   | 'direccion_no_disponible';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
@@ -164,7 +166,17 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   google_vinculado: {
     asunto: 'Se vinculó Google a tu cuenta de Almacenity',
     texto:
-      'Se vinculó una cuenta de Google como otra forma de entrar a tu cuenta y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, cambia tu contraseña y avisa de inmediato al Administrador de tu empresa: el vínculo con Google no se quita al cambiar la contraseña.',
+      'Se vinculó una cuenta de Google como otra forma de entrar a tu cuenta y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña», que también quita el vínculo, y avisa al Administrador de tu empresa. Cambiarla desde tu perfil no lo quita.',
+  },
+  google_desvinculado: {
+    asunto: 'Se desvinculó Google de tu cuenta de Almacenity',
+    texto:
+      'Ya no se puede entrar a tu cuenta con Google y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña» y avisa al Administrador de tu empresa.',
+  },
+  google_retirado: {
+    asunto: 'Se restableció tu contraseña y se desvinculó Google de tu cuenta de Almacenity',
+    texto:
+      'Al restablecer tu contraseña quitamos el vínculo con Google y cerramos las sesiones abiertas. Entra con tu correo y tu contraseña nueva; después puedes volver a vincular Google. Si no fuiste tú, avisa de inmediato al Administrador de tu empresa.',
   },
   direccion_no_disponible: {
     asunto: 'No se pudo usar tu correo en Almacenity',

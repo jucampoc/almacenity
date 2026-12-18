@@ -211,8 +211,20 @@ export class CuentasRepository {
     contrasenaHash: string,
   ): Promise<void> {
     await tx.$executeRaw`
-      UPDATE usuarios SET contrasena_hash = ${contrasenaHash}, actualizado_en = now()
+      UPDATE usuarios SET contrasena_hash = ${contrasenaHash},
+        version_minima_token = version_credencial + 1, actualizado_en = now()
       WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
+  }
+
+  async quitarVinculoGoogle(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+  ): Promise<boolean> {
+    const filas = await tx.$executeRaw`
+      DELETE FROM vinculos_google_cuenta
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    return filas === 1;
   }
 
   async invalidarPendientes(

@@ -11,6 +11,7 @@ const config: Config = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   rootDir: '.',
   testRegex: '.*\\.spec\\.ts$',
+  setupFilesAfterEnv: ['<rootDir>/test/sin-red-externa.ts'],
   transform: {
     '^.+\\.(t|j)s$': 'ts-jest',
   },

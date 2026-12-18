@@ -57,6 +57,8 @@ export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollad
 
 const MAXIMO_ID_TOKEN = 2147483647;
 
+const VERSION_INICIAL = 1;
+
 export interface SesionDelToken {
   sub: number;
   empresaId: number;
@@ -297,6 +299,7 @@ export class SeguridadService {
           permisos: calcularPermisosDeRol(usuario.clase, usuario.permisos),
           empresaSuspendida: usuario.empresaSuspendida,
           versionCredencial: usuario.versionCredencial,
+          versionMinimaToken: usuario.versionMinimaToken,
         }
       : null;
   }
@@ -314,6 +317,9 @@ export class SeguridadService {
     }
     const vigente = await this.obtenerUsuarioVigente(sesion.sub, sesion.empresaId);
     if (!vigente || vigente.empresaId !== sesion.empresaId) {
+      return null;
+    }
+    if ((sesion.vc ?? VERSION_INICIAL) < (vigente.versionMinimaToken ?? VERSION_INICIAL)) {
       return null;
     }
     if (

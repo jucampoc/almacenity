@@ -7,6 +7,7 @@ export interface UsuarioAutenticado extends CargaToken {
   permisos: Permiso[];
   empresaSuspendida?: boolean;
   versionCredencial?: number;
+  versionMinimaToken?: number;
 }
 
 export interface SesionDeCuenta {

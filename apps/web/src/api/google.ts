@@ -46,6 +46,15 @@ export function iniciarVinculoGoogle(solicitud: SolicitudVinculoGoogle): Promise
   return solicitar<InicioGoogle>(`${RUTA_GOOGLE}/vinculo`, { metodo: 'POST', cuerpo: solicitud });
 }
 
+export function desvincularGoogle(
+  solicitud: SolicitudVinculoGoogle,
+): Promise<RespuestaVinculoGoogle> {
+  return solicitar<RespuestaVinculoGoogle>(`${RUTA_GOOGLE}/desvinculo`, {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
 export function completarVinculoGoogle(intento: string): Promise<RespuestaVinculoGoogle> {
   return solicitar<RespuestaVinculoGoogle>(`${RUTA_GOOGLE}/vinculo/completar`, {
     metodo: 'POST',
