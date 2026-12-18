@@ -14,6 +14,10 @@ export const MENSAJE_RESTABLECIMIENTO_SOLICITADO =
   'Si los datos corresponden a una cuenta con un correo verificado, enviamos un enlace para elegir una contraseña nueva. El enlace vence en una hora.';
 export const MENSAJE_RESTABLECIMIENTO_INICIADO =
   'Si la cuenta tiene un correo verificado, le enviamos un enlace para elegir una contraseña nueva. El enlace vence en una hora.';
+export const MENSAJE_CONTRASENA_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
+export const MENSAJE_CONTRASENA_SIN_CAMBIO = 'La contraseña nueva debe ser distinta de la actual';
+export const MENSAJE_CONTRASENA_CAMBIO_SIMULTANEO =
+  'La cuenta cambió mientras confirmabas y no se cambió la contraseña. Vuelve a intentarlo.';
 export const MENSAJE_CAMBIO_CORREO_SOLICITADO =
   'Si el correo nuevo puede usarse, te enviamos un enlace para confirmarlo. Tu correo actual sigue siendo el de acceso hasta que lo confirmes. El enlace vence en una hora.';
 export const MENSAJE_CORREO_CAMBIADO =

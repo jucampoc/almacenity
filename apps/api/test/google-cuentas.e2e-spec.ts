@@ -15,6 +15,7 @@ import {
 } from './../src/comun/correo/correo-transaccional';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
+import { CuentasRepository } from './../src/seguridad/cuentas/cuentas.repository';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { FETCH_GOOGLE } from './../src/seguridad/google/proveedor-google.service';
 import {
@@ -54,6 +55,10 @@ const RUTA = '/api/seguridad/google';
 const ASUNTO_DESVINCULO = 'Se desvinculó Google de tu cuenta de Almacenity';
 const ASUNTO_RETIRO =
   'Se restableció tu contraseña y se desvinculó Google de tu cuenta de Almacenity';
+const ASUNTO_CAMBIO = 'La contraseña de tu cuenta de Almacenity cambió';
+const ASUNTO_CAMBIO_SIN_GOOGLE =
+  'La contraseña de tu cuenta de Almacenity cambió y se desvinculó Google';
+const RUTA_CONTRASENA = '/api/seguridad/perfil/contrasena';
 const VARIABLES: Record<string, string> = {
   LIMITES_PLATAFORMA_ALMACEN: 'postgresql',
   GOOGLE_CLIENTE_ID: CLIENTE_GOOGLE_PRUEBA,
@@ -277,6 +282,58 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
       token,
       contrasena,
     });
+  }
+
+  function cambiarContrasena(cuenta: Abierta, cambios: object = {}) {
+    return peticionCentral(app, 'put', RUTA_CONTRASENA, cuenta.sesion).send({
+      contrasenaActual: CLAVE,
+      contrasenaNueva: CLAVE_NUEVA,
+      ...cambios,
+    });
+  }
+
+  async function sesionesAbiertas(cuenta: Cuenta): Promise<number> {
+    const { rows } = await poolPropietario().query<{ abiertas: number }>(
+      `SELECT count(*)::int AS abiertas FROM sesiones_cuenta
+       WHERE usuario_id = $1 AND cerrada_en IS NULL`,
+      [cuenta.id],
+    );
+    return rows[0].abiertas;
+  }
+
+  async function esperarBloqueadas(total: number): Promise<void> {
+    for (let vuelta = 0; vuelta < 400; vuelta += 1) {
+      const { rows } = await poolPropietario().query<{ total: number }>(
+        'SELECT count(*)::int AS total FROM pg_locks WHERE NOT granted',
+      );
+      if (rows[0].total >= total) {
+        return;
+      }
+      await new Promise(function (resolver) {
+        setTimeout(resolver, 10);
+      });
+    }
+    throw new Error('Las operaciones no llegaron a esperar el bloqueo de la cuenta.');
+  }
+
+  async function enOrden(
+    cuenta: Cuenta,
+    operaciones: (() => Promise<request.Response>)[],
+  ): Promise<request.Response[]> {
+    const bloqueo = await poolPropietario().connect();
+    const enCurso: Promise<request.Response>[] = [];
+    try {
+      await bloqueo.query('BEGIN');
+      await bloqueo.query('SELECT 1 FROM usuarios WHERE id = $1 FOR UPDATE', [cuenta.id]);
+      for (const operacion of operaciones) {
+        enCurso.push(operacion());
+        await esperarBloqueadas(enCurso.length);
+      }
+    } finally {
+      await bloqueo.query('COMMIT');
+      bloqueo.release();
+    }
+    return Promise.all(enCurso);
   }
 
   async function agregarRespaldo(cuenta: Cuenta, correo: string): Promise<void> {
@@ -1064,60 +1121,236 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
         const ida = idaDe(await pedirVinculo(cuenta));
         await volverDeGoogle(ida, nuevoSub());
         const token = await pedirRestablecimiento(cuenta);
-        const bloqueo = await poolPropietario().connect();
-        async function esperarBloqueadas(total: number): Promise<void> {
-          for (let vuelta = 0; vuelta < 400; vuelta += 1) {
-            const { rows } = await poolPropietario().query<{ total: number }>(
-              'SELECT count(*)::int AS total FROM pg_locks WHERE NOT granted',
-            );
-            if (rows[0].total >= total) {
-              return;
-            }
-            await new Promise(function (resolver) {
-              setTimeout(resolver, 10);
-            });
-          }
-          throw new Error('Las operaciones no llegaron a esperar el bloqueo de la cuenta.');
-        }
-        const operaciones = {
-          vinculo: function () {
-            return completarVinculo(cuenta, ida).then(function (respuesta) {
-              return respuesta.status;
-            });
+        const operaciones = [
+          async function () {
+            return completarVinculo(cuenta, ida);
           },
-          restablecimiento: function () {
-            return restablecer(cuenta, token).then(function (respuesta) {
-              return respuesta.status;
-            });
+          async function () {
+            return restablecer(cuenta, token);
           },
-        };
-        const segundo = primero === 'vinculo' ? 'restablecimiento' : 'vinculo';
-        const enCurso: Promise<[string, number]>[] = [];
-        try {
-          await bloqueo.query('BEGIN');
-          await bloqueo.query('SELECT 1 FROM usuarios WHERE id = $1 FOR UPDATE', [cuenta.id]);
-          for (const nombre of [primero, segundo] as (keyof typeof operaciones)[]) {
-            enCurso.push(
-              operaciones[nombre]().then(function (estado): [string, number] {
-                return [nombre, estado];
-              }),
-            );
-            await esperarBloqueadas(enCurso.length);
-          }
-        } finally {
-          await bloqueo.query('COMMIT');
-          bloqueo.release();
-        }
-        const estados = Object.fromEntries(await Promise.all(enCurso));
-        expect(estados.restablecimiento).toBe(200);
-        expect(estados.vinculo).toBe(primero === 'vinculo' ? 200 : 400);
-        expect(await estaVinculada(cuenta)).toBe(false);
-        const { rows } = await poolPropietario().query<{ abiertas: number }>(
-          `SELECT count(*)::int AS abiertas FROM sesiones_cuenta
-           WHERE usuario_id = $1 AND cerrada_en IS NULL`,
-          [cuenta.id],
+        ];
+        const respuestas = await enOrden(
+          cuenta,
+          primero === 'vinculo' ? operaciones : operaciones.reverse(),
         );
-        expect(rows[0].abiertas).toBe(0);
+        const estados = respuestas.map(function (respuesta) {
+          return respuesta.status;
+        });
+        expect(estados).toEqual(primero === 'vinculo' ? [200, 200] : [200, 400]);
+        expect(await estaVinculada(cuenta)).toBe(false);
+        expect(await sesionesAbiertas(cuenta)).toBe(0);
+      },
+    );
+  });
+
+  describe('cambio de contraseña desde la cuenta (D253)', function () {
+    it('quita Google, cierra todas las sesiones y los JWT, avisa a los correos verificados y deja volver a vincular', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const respaldo = `respaldo.${sufijo()}@prueba.co`;
+      await agregarRespaldo(cuenta, respaldo);
+      const sub = nuevoSub();
+      await vincular(cuenta, sub);
+      const heredado = await tokenHeredado(cuenta);
+      const conGoogle = cookieDeSesionCentral(await entrarConGoogle(sub)) as string;
+      const ajenas = await fotoDe(vecina.id);
+      buzon.vaciar();
+
+      const respuesta = await cambiarContrasena(cuenta);
+      expect(respuesta.status).toBe(204);
+      expect(cookieDeSesionCentral(respuesta)).toBeNull();
+      expect(await estaVinculada(cuenta)).toBe(false);
+      expect(await sesionesAbiertas(cuenta)).toBe(0);
+      for (const cookie of [cuenta.sesion.cookie, conGoogle]) {
+        await peticionCentral(app, 'get', '/api/seguridad/perfil', {
+          ...cuenta.sesion,
+          cookie,
+        }).expect(401);
+      }
+      await perfilHeredado(cuenta, heredado).expect(401);
+      esperarRechazo(await entrarConGoogle(sub));
+      expect(await fotoDe(vecina.id)).toBe(ajenas);
+      await app.get(TareasCuentasService).esperar();
+      for (const correo of [cuenta.correo, respaldo]) {
+        expect(asuntosPara(correo)).toEqual([ASUNTO_CAMBIO_SIN_GOOGLE]);
+        const { texto } = mensajesPara(buzon, correo)[0];
+        for (const dato of [sub, CLAVE, CLAVE_NUEVA, 'http']) {
+          expect(texto).not.toContain(dato);
+        }
+      }
+
+      await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE).expect(401);
+      const entrada = await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE_NUEVA).expect(
+        200,
+      );
+      cuenta.sesion.cookie = cookieDeSesionCentral(entrada) as string;
+      const ida = idaDe(await pedirVinculo(cuenta, { contrasena: CLAVE_NUEVA }));
+      await volverDeGoogle(ida, sub);
+      await completarVinculo(cuenta, ida).expect(200);
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+    });
+
+    it('sin vínculo, y desde el acceso heredado, también revoca todo y avisa sin nombrar a Google', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const heredado = await tokenHeredado(cuenta);
+      const otro = await tokenHeredado(cuenta);
+      buzon.vaciar();
+      await request(app.getHttpServer())
+        .put(RUTA_CONTRASENA)
+        .set('Host', hostDeEmpresa(empresa.codigo))
+        .set('Authorization', `Bearer ${heredado}`)
+        .send({ contrasenaActual: CLAVE, contrasenaNueva: CLAVE_NUEVA })
+        .expect(204);
+
+      for (const token of [heredado, otro]) {
+        await perfilHeredado(cuenta, token).expect(401);
+      }
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(401);
+      await app.get(TareasCuentasService).esperar();
+      expect(asuntosPara(cuenta.correo)).toEqual([ASUNTO_CAMBIO]);
+      expect(mensajesPara(buzon, cuenta.correo)[0].texto).not.toContain('Google');
+    });
+
+    it('en una cuenta con MFA quita el vínculo y volver a entrar sigue exigiendo el factor', async function () {
+      const cuenta = await abrir(await crearCuenta('dueno'));
+      await vincular(cuenta, nuevoSub());
+      expect((await cambiarContrasena(cuenta)).status).toBe(204);
+      expect(await estaVinculada(cuenta)).toBe(false);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(401);
+      const entrada = await entrarCentral(app, empresa.codigo, cuenta.correo, CLAVE_NUEVA).expect(
+        200,
+      );
+      expect((entrada.body as { mfa: IngresoMfaPendiente }).mfa.requiere).toBe('verificacion');
+      expect(cookieDeSesionCentral(entrada)).toBeNull();
+    });
+
+    it('si se rechaza o no cambia la contraseña, conserva el vínculo, las sesiones y los JWT, y no avisa', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      const sub = nuevoSub();
+      await vincular(cuenta, sub);
+      const heredado = await tokenHeredado(cuenta);
+      const antes = await fotoDe(empresa.id);
+      buzon.vaciar();
+      for (const cambios of [
+        { contrasenaActual: 'otra-clave' },
+        { contrasenaNueva: CLAVE },
+        { contrasenaNueva: 'corta' },
+        { contrasenaActual: undefined },
+        { contrasenaNueva: undefined },
+      ]) {
+        expect((await cambiarContrasena(cuenta, cambios)).status).toBe(400);
+      }
+      await peticionCentral(app, 'put', RUTA_CONTRASENA)
+        .send({ contrasenaActual: CLAVE, contrasenaNueva: CLAVE_NUEVA })
+        .expect(401);
+      expect(await fotoDe(empresa.id)).toBe(antes);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(200);
+      await perfilHeredado(cuenta, heredado).expect(200);
+      await app.get(TareasCuentasService).esperar();
+      expect(asuntosPara(cuenta.correo)).toEqual([]);
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+    });
+
+    it('si la base falla al quitar el vínculo, tampoco cambia la contraseña ni cierra sesiones', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      await vincular(cuenta, nuevoSub());
+      const antes = await fotoDe(empresa.id);
+      const quitar = jest
+        .spyOn(app.get(CuentasRepository), 'quitarVinculoGoogle')
+        .mockRejectedValueOnce(new Error('falla simulada'));
+      try {
+        expect((await cambiarContrasena(cuenta)).status).toBe(500);
+      } finally {
+        quitar.mockRestore();
+      }
+      expect(await fotoDe(empresa.id)).toBe(antes);
+      await peticionCentral(app, 'get', '/api/seguridad/perfil', cuenta.sesion).expect(200);
+    });
+
+    it('si el aviso falla, el cambio se conserva y sale la alerta vigente sin datos', async function () {
+      const cuenta = await abrir(await crearCuenta());
+      await vincular(cuenta, nuevoSub());
+      const emitir = jest.spyOn(app.get(AlertasService), 'emitirAgrupada').mockReturnValue();
+      const enviar = jest
+        .spyOn(buzon, 'enviar')
+        .mockRejectedValueOnce(new ErrorCorreoTransaccional('proveedor caído'));
+      try {
+        expect((await cambiarContrasena(cuenta)).status).toBe(204);
+        await app.get(TareasCuentasService).esperar();
+        expect(await estaVinculada(cuenta)).toBe(false);
+        expect(emitir.mock.calls).toEqual([
+          [
+            'tarea_cuentas_fallida',
+            {
+              tarea: 'aviso contrasena_cambiada_sin_google',
+              causa: expect.any(String) as string,
+            },
+          ],
+        ]);
+      } finally {
+        emitir.mockRestore();
+        enviar.mockRestore();
+      }
+    });
+
+    it.each([
+      ['vínculo', 'primero', [200, 204]],
+      ['vínculo', 'después', [204, 400]],
+      ['desvínculo', 'primero', [200, 204]],
+      ['desvínculo', 'después', [204, 409]],
+      ['entrada con Google', 'primero', [200, 204]],
+      ['entrada con Google', 'después', [204, 401]],
+      ['restablecimiento', 'primero', [200, 409]],
+      ['restablecimiento', 'después', [204, 200]],
+      ['otro cambio', 'primero', [204, 409]],
+    ])(
+      'a la vez que un %s que obtiene la cuenta %s, no deja vínculo ni sesiones',
+      async function (operacion, turno, esperados) {
+        const cuenta = await abrir(await crearCuenta());
+        const sub = nuevoSub();
+        let otra: () => Promise<request.Response>;
+        if (operacion === 'vínculo') {
+          const ida = idaDe(await pedirVinculo(cuenta));
+          await volverDeGoogle(ida, sub);
+          otra = async function () {
+            return completarVinculo(cuenta, ida);
+          };
+        } else {
+          await vincular(cuenta, sub);
+          if (operacion === 'desvínculo') {
+            otra = function () {
+              return pedirDesvinculo(cuenta);
+            };
+          } else if (operacion === 'entrada con Google') {
+            const ida = await idaEntrada();
+            await volverDeGoogle(ida, sub);
+            otra = async function () {
+              return completarEntrada(ida);
+            };
+          } else if (operacion === 'restablecimiento') {
+            const token = await pedirRestablecimiento(cuenta);
+            otra = async function () {
+              return restablecer(cuenta, token, 'clave-restablecida-3');
+            };
+          } else {
+            otra = async function () {
+              return cambiarContrasena(cuenta, { contrasenaNueva: 'clave-de-otro-cambio-4' });
+            };
+          }
+        }
+        async function cambio() {
+          return cambiarContrasena(cuenta);
+        }
+        const respuestas = await enOrden(
+          cuenta,
+          turno === 'primero' ? [otra, cambio] : [cambio, otra],
+        );
+        expect(
+          respuestas.map(function (respuesta) {
+            return respuesta.status;
+          }),
+        ).toEqual(esperados);
+        expect(await estaVinculada(cuenta)).toBe(false);
+        expect(await sesionesAbiertas(cuenta)).toBe(0);
       },
     );
   });

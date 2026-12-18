@@ -1,6 +1,6 @@
 # Preparación para producción
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D252. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.28 de `autenticacion-centralizada.md`.
+Lista de lo que falta para usar el sistema con datos reales, a partir de D197 a D253. Parte del código revisado el 2026-12-16; el detalle técnico está en las secciones 8.17 a 8.28 de `autenticacion-centralizada.md`.
 
 **Una casilla se marca cuando alguien hizo la tarea y dejó evidencia, no porque esté documentada aquí.** Hoy ninguna está hecha.
 
@@ -261,12 +261,13 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 Las migraciones no tienen reversión: con datos reales, volver atrás es restaurar la copia.
 
-### Google (D109, D252)
+### Google (D109, D252 y D253)
 
 Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en la sección 8.28 de `autenticacion-centralizada.md`.
 
 - [ ] Aplicar `20270208120000_google_cuentas` antes de desplegar esta versión de la API, **aunque no se use Google**. Sin ella falla la consulta del vínculo en «Correo de acceso» y «Perfil». **Sin aplicar.**
 - [x] Decidir cómo se quita un vínculo y si restablecer la contraseña lo quita. **Resuelto por D252:** lo quita su titular con contraseña y, si la cuenta exige MFA, un factor; completar un restablecimiento también lo quita. Implementado y probado en una base desechable.
+- [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva.
 - [ ] Aplicar `20270209120000_version_minima_token` antes de desplegar esta versión de la API, **aunque no se use Google**. Sin ella la API falla al consultar usuarios. **Sin aplicar.**
 - [ ] Decidir si hace falta un historial de vínculos y desvínculos. **Sin decidir.** Hoy solo quedan los avisos por correo.
 - [ ] Crear en Google Cloud un cliente OAuth de aplicación web y su pantalla de consentimiento, con los alcances `openid` y `email`. Registrar como única dirección de retorno `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`. **Sin hacer.**

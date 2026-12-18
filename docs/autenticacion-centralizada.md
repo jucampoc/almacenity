@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D252, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D253, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D252)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D253)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D252).**
+**Decisiones aprobadas registradas después (D154 a D253).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -196,6 +196,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Solicitudes de invitación (D250).** Seguimiento de solicitudes de invitación sin revelar su resultado: el personal autorizado puede seguir, reintentar, anular y corregir sus solicitudes de invitación, sin que la presencia, ausencia, estado o resultado de entrega permita deducir si el correo ya pertenece a una cuenta fuera de su alcance. Toda solicitud válida muestra un estado genérico equivalente, se haya generado o no una invitación, sin el motivo interno, la ocupación, la cuenta propietaria ni los errores de entrega. La gestión usa identificadores opacos y las respuestas a anular, corregir o reintentar son genéricas. Solo se guardan los datos necesarios para ofrecer la función. Los errores técnicos de entrega siguen observables para la operación autorizada, sin correos completos ni el estado de ocupación para el personal de la empresa. Precisa D248, que había dejado sin seguimiento las invitaciones. Estado: implementada y probada en una base desechable; su migración no se ha aplicado en ninguna base real (sección 8.27).
 - **Rol de las invitaciones (D251).** Integridad del rol al reintentar invitaciones: un Administrador de tienda no puede modificar, degradar, reemplazar ni invalidar una invitación creada por un Administrador de la empresa con un rol de mayor acceso. Reintentar una invitación no cambia el rol ni otros permisos y respeta la autorización de quien actúa sobre esa invitación. Si no puede operar sobre ella, la respuesta es genérica, sin el motivo ni el rol existente. Precisa D248, con la que repetir una invitación desde la tienda la dejaba con el rol «Empleado». Estado: implementada y probada en una base desechable (sección 8.27).
 - **Administración del vínculo con Google (D252).** La persona titular puede vincular o desvincular Google desde su cuenta autenticada. Ambas acciones exigen reautenticación reciente con las credenciales de Almacenity y, si la cuenta requiere MFA, un factor MFA vigente; la sesión de Google que se vincula o se quita no sirve como única reautenticación. Cada vínculo o desvínculo invalida las sesiones existentes de esa cuenta y genera un aviso por los canales verificados disponibles. Al completar un restablecimiento de contraseña se elimina el vínculo de Google y se revocan las sesiones existentes; la persona puede volver a vincular Google después de recuperar el acceso. La contraseña se conserva como método de acceso y el vínculo con Google no sustituye las credenciales propias de la cuenta. La operación es atómica respecto a vínculos, versión de credenciales y sesiones: una vinculación concurrente con el restablecimiento no puede dejar un vínculo no autorizado activo. Precisa D109 y D225, cuyos textos se conservan.
+- **Google al cambiar la contraseña (D253).** Cuando la persona cambia y confirma correctamente su contraseña desde su perfil, también se desvincula Google. Ocurre únicamente al completar el cambio: si la solicitud falla, se rechaza o no cambia la contraseña, el vínculo se conserva. Al completarlo se elimina el vínculo, se revocan todas las sesiones y los JWT heredados de la cuenta y se envía un aviso a los correos verificados disponibles, sin datos de Google. Después, la persona puede vincular Google otra vez con el flujo aprobado. El restablecimiento de D252 no cambia. Amplía D252, cuyo texto se conserva.
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -207,7 +208,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 
 ## 1. Qué cambia
 
-> **Diseño histórico reemplazado en parte por D97 a D252.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
+> **Diseño histórico reemplazado en parte por D97 a D253.** Las secciones 1 a 6 describen la identidad global de D43 a D96. Lo que en ellas figura como aprobado vale solo si su decisión sigue vigente (sección 7.5). Los hechos comprobados del código siguen siendo válidos.
 
 Hoy (D1, opción 1, implementada con las fases 6b, 13 y 15f):
 
@@ -279,7 +280,7 @@ Las tablas globales (`identidades`, `identidad_proveedores`, sesiones, traspasos
 
 ## 3. Flujos
 
-Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D252 (sección 7.5).
+Lo que no está en D43 a D96 es recomendación. Lo aprobado vale solo si su decisión sigue vigente con D97 a D253 (sección 7.5).
 
 ### 3.1 Dominios y entrada
 
@@ -662,7 +663,7 @@ La auditoría del 2026-12-02 comparó este diseño con el código. Cada riesgo s
 
 ## 5. Lo que deja de valer al implementarlo
 
-> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D252 se define al replanificar la fase 28.*
+> *Diseño histórico: lista lo que retiraba la identidad global. Lo que retire D97 a D253 se define al replanificar la fase 28.*
 
 - La segunda parte de la fase 13 y la fase 6b (sección 6.1 de `arquitectura-multiempresa.md`): inicio de sesión y registro por subdominio y unicidad por empresa.
 - La comparación de la empresa del subdominio con la del token en `AutenticacionGuard` (fase 13) y la subfase 15f.
@@ -1003,6 +1004,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D250 | *Aprobada el 2026-12-17; implementada y probada en una base desechable, con la migración `20270207120000_solicitudes_invitacion` sin aplicar en ninguna base real (sección 8.27).* Seguimiento de solicitudes de invitación sin revelar su resultado: el personal autorizado puede seguir, reintentar, anular y corregir sus solicitudes de invitación, sin que la presencia, ausencia, estado o resultado de entrega permita deducir si el correo ya pertenece a una cuenta fuera de su alcance. Toda solicitud válida muestra un estado genérico equivalente, se haya generado o no una invitación, sin el motivo interno, la ocupación, la cuenta propietaria ni los errores de entrega. La gestión usa identificadores opacos y las respuestas a anular, corregir o reintentar son genéricas. Solo se guardan los datos necesarios para ofrecer la función. Los errores técnicos de entrega siguen observables para la operación autorizada, sin correos completos ni el estado de ocupación para el personal de la empresa. Precisa D248, que había dejado sin seguimiento las invitaciones |
 | D251 | *Aprobada el 2026-12-17; implementada y probada en una base desechable (sección 8.27).* Integridad del rol al reintentar invitaciones: un Administrador de tienda no puede modificar, degradar, reemplazar ni invalidar una invitación creada por un Administrador de la empresa con un rol de mayor acceso. Reintentar una invitación no cambia el rol ni otros permisos y respeta la autorización de quien actúa sobre esa invitación. Si no puede operar sobre ella, la respuesta es genérica, sin el motivo ni el rol existente. Precisa D248, con la que repetir una invitación desde la tienda la dejaba con el rol «Empleado» |
 | D252 | *Aprobada el 2026-12-18; implementada y probada en una base desechable con un Google simulado, con la migración `20270209120000_version_minima_token` sin aplicar en ninguna base real (sección 8.28).* Administración del vínculo con Google: la persona titular puede vincular o desvincular Google desde su cuenta autenticada. Ambas acciones exigen reautenticación reciente con las credenciales de Almacenity y, si la cuenta requiere MFA, un factor MFA vigente; la sesión de Google que se vincula o se quita no sirve como única reautenticación. Cada vínculo o desvínculo invalida las sesiones existentes de esa cuenta y genera un aviso por los canales verificados disponibles. Al completar un restablecimiento de contraseña se elimina el vínculo de Google y se revocan las sesiones existentes; la persona puede volver a vincular Google después de recuperar el acceso. La contraseña se conserva como método de acceso y el vínculo con Google no sustituye las credenciales propias de la cuenta. La operación es atómica respecto a vínculos, versión de credenciales y sesiones: una vinculación concurrente con el restablecimiento no puede dejar un vínculo no autorizado activo. Precisa D109 y D225, cuyos textos se conservan |
+| D253 | *Aprobada el 2026-12-18; implementada y probada en una base desechable con un Google simulado, sin migración nueva (sección 8.28).* Google al cambiar la contraseña: cuando la persona cambia y confirma correctamente su contraseña desde su perfil, también se desvincula Google. Ocurre únicamente al completar el cambio: si la solicitud falla, se rechaza o no cambia la contraseña, el vínculo se conserva. Al completarlo se elimina el vínculo, se revocan todas las sesiones y los JWT heredados de la cuenta y se envía un aviso a los correos verificados disponibles, sin datos de Google. Después, la persona puede vincular Google otra vez con el flujo aprobado. El restablecimiento de D252 no cambia. Amplía D252, cuyo texto se conserva |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1080,7 +1082,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Detalles de evidencia de la recuperación y designación del equipo central | Sin objeto con D97 y D101 (D86 y D95 reemplazadas) |
 | Duración de la sesión de identidad y del acceso limitado | Sin objeto con D97 y D98 (no hay sesión de identidad ni verificación del teléfono) |
 | Teléfono como dato de contacto opcional | D110, D111 (limpieza de los teléfonos existentes, aún pendiente) |
-| Google como método adicional | D109 (implementada, sección 8.28); desvincular, D252 |
+| Google como método adicional | D109 (implementada, sección 8.28); desvincular, D252 y D253 |
 | Qué es el «administrador» frente a D15 | D105, D106 y la nota de terminología (clase y permisos del administrador de tienda, aún pendientes) |
 | Si la revisión de 28a se conserva y con qué objeto | D112 (no se ejecuta para preparar fusiones) |
 | Autorización expresa de una copia concreta de auditoría y revisión jurídica de su procedimiento | Sin objeto con D112 mientras no se apruebe otro uso |
@@ -1140,7 +1142,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 | Repetición de un registro pendiente | D168 (no cambia contraseña ni datos) |
 | Compra local con el dominio central configurado | D169 (no existe; fallo cerrado) |
 
-### 7.5 Estado de D43 a D96 con D97 a D252
+### 7.5 Estado de D43 a D96 con D97 a D253
 
 Las decisiones reemplazadas se conservan como historial. «En parte» significa que solo sigue vigente lo que la nota de la fila indica (sección 7.1 y sección 14 de `arquitectura-multiempresa.md`).
 
@@ -1195,7 +1197,7 @@ Las decisiones reemplazadas se conservan como historial. «En parte» significa 
 | D95 | Reemplazada | D97 |
 | D96 | Reemplazada en cuanto a identidades globales; D165 retoma su segunda aprobación para los perfiles de clientes | D97, D165 |
 
-Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D252:
+Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D253:
 
 | Decisión | Estado | Por |
 |---|---|---|
@@ -1310,11 +1312,12 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D252:
 | D247 | Precisada: la lista de cuentas, sus acciones y el registro heredado de clientes tampoco revelan si un correo está en uso | D248 |
 | D248 | Precisada: el registro de clientes es solo por correo, las invitaciones se siguen como solicitudes y la tienda no altera una invitación de mayor acceso | D249 a D251 |
 | D109, D225 | Precisadas: la persona titular quita su vínculo con Google, vincular o desvincular cierra las sesiones y avisa, y completar un restablecimiento también lo quita | D252 |
+| D252 | Ampliada: cambiar la contraseña desde el perfil también quita el vínculo con Google y revoca todas las sesiones y los JWT heredados | D253 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
 
-**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D247; y, para las invitaciones y el registro de clientes, D248 a D251; y, para el vínculo con Google, D252. Con ellos, D97 a D252 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
+**Decisiones cerradas.** Los pendientes de decisión anteriores quedaron resueltos: enlace de activación (D145), formato del código de empresa (D146), diseño de la migración (D147), cuentas administrativas (D148), umbral por cuenta (D149) y tratamiento de los textos legales (D150); después, reclamo de perfiles de cliente (D151), MFA de la clase `desarrollador` (D152) y código inicial con nombres reservados (D153); y, registradas después, perfiles de clientes inactivos (D154), `clientes.gestionar` en el rol Encargada (D155) y credenciales frente al desarrollador (D156); y, por último, reactivación, pedidos e historial y auditoría de perfiles inactivos (D157 a D159), la marca de flujos heredados (D160), el enlace heredado de HU-12 (D161) y la historia de migraciones (D162); y, al implementar la entrega 4, la cookie por empresa con contexto por pestaña (D163); y, al completar la entrega 8, D164 a D169; y, para resolver sus reclamos y corregir vínculos, D170 a D234; y, para la migración de cuentas, D235 a D247; y, para las invitaciones y el registro de clientes, D248 a D251; y, para el vínculo con Google, D252 y D253. Con ellos, D97 a D253 cubren el modelo de cuentas por empresa, la entrada central, los roles y permisos, el MFA administrativo, Google, los teléfonos de contacto, las vigencias de los enlaces, las sesiones, los límites, la compra desde el catálogo, las aceptaciones y las promociones.
 
 **Tareas operativas pendientes** (sección 7.3): calibrar los umbrales por IP y por operación y las esperas de los avisos de vinculación (D142, D187); contrastar con el proveedor el umbral de 24 horas (D198) y el ámbito, la idempotencia y la consulta de envíos (D200, D201); confirmar la lista de motivos de la auditoría de reenvíos rechazados (D197); elegir y configurar el proveedor de correo; designar el soporte central y fijar los límites de evidencia y retención, incluida la de los rechazos por teléfono (D173) y, por finalidad, cuánto tiempo guardar las solicitudes de separación, la evidencia y la auditoría de reclamos y correcciones, incluidos los cambios del contacto, los avisos, sus intentos y los reenvíos rechazados (D177 a D180, D194, D199, D201), con revisión jurídica previa. No hay ningún plazo propuesto.
 
@@ -2006,7 +2009,7 @@ No se comprobó:
 - textos legales, proveedor de correo y umbrales (tareas operativas);
 - la recuperación por el soporte central sin factores (D129), que sigue bloqueada;
 - el acceso comercial por defecto del desarrollador (D156);
-- la revocación del JWT heredado de cuentas sin MFA al cambiar el correo (límite conocido, se resuelve con la contracción); al restablecer la contraseña ya se revoca (D252, sección 8.28);
+- la revocación del JWT heredado de cuentas sin MFA al cambiar el correo (límite conocido, se resuelve con la contracción); al restablecer la contraseña ya se revoca (D252, sección 8.28), y al cambiarla desde el perfil también (D253);
 - la reversión de la migración;
 - la revisión visual de las pantallas.
 
@@ -4033,7 +4036,7 @@ Se usó un PostgreSQL desechable en un puerto local aleatorio, con `fsync` y `sy
 
 Resultados (2026-12-16): suite e2e completa, 139 suites y 3129 de 3129 pruebas; la suite nueva pasó además tres veces aislada; API, 158 suites y 2414 pruebas unitarias; `build`, `lint`, `format:check` y tipos de la API con sus pruebas, sin errores. La web no cambió y sus pruebas no se repitieron. Una pasada completa anterior tuvo 20 fallos por los datos que las pruebas nuevas dejaban o suponían; se corrigieron en las pruebas, sin cambiar el código.
 
-### 8.28 Estado de la entrega 10 (Google, D109 y D252)
+### 8.28 Estado de la entrega 10 (Google, D109, D252 y D253)
 
 **Estado: implementada y probada en una base desechable con datos ficticios y un Google simulado.** No se probó con Google real ni con credenciales reales. La migración `20270208120000_google_cuentas` **no se ha aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar) y va antes que esta versión de la API, igual que `20270209120000_version_minima_token` (D252), también sin aplicar. No había ninguna integración previa con Google para iniciar sesión.
 
@@ -4096,13 +4099,27 @@ Para cambiar de cuenta de Google se quita el vínculo y se vincula la otra.
 | Vincular | Se crea | Se cierran todas; este navegador recibe una nueva | «Se vinculó Google» |
 | Desvincular | Se borra | Se cierran todas; este navegador recibe una nueva | «Se desvinculó Google» |
 | Completar un restablecimiento | Se borra | Se cierran todas, sin excepción | «Se restableció tu contraseña y se desvinculó Google», solo si había vínculo |
+| Cambiar la contraseña desde la cuenta (D253) | Se borra | Se cierran todas, también la que hizo el cambio | «La contraseña […] cambió y se desvinculó Google», o «La contraseña […] cambió» si no había vínculo |
 
 - **Avisos:** salen al correo de acceso y a los de recuperación verificados, sin datos de Google. Si el envío falla, el cambio se conserva y sale la alerta `tarea_cuentas_fallida`.
-- **JWT del acceso por teléfono:** antes, el de una cuenta sin MFA sobrevivía a un restablecimiento. La columna `usuarios.version_minima_token` lo corrige: las tres operaciones la igualan a la versión nueva y `validarSesion` rechaza los JWT anteriores. Un cambio de rol sigue sin cerrar ese acceso, como decidió la entrega 7.
-- **Simultaneidad:** las tres operaciones bloquean la fila de la cuenta. Un vínculo solo se completa con la versión de credencial que tenía la cuenta antes de confirmar la contraseña, así que el que termina después de un restablecimiento se rechaza y el que termina antes se borra.
-- **Qué no quita el vínculo:** pedir un restablecimiento sin completarlo, que falle, o cambiar la contraseña desde el perfil. D252 solo incluye el restablecimiento.
+- **JWT del acceso por teléfono:** antes, el de una cuenta sin MFA sobrevivía a un restablecimiento. La columna `usuarios.version_minima_token` lo corrige: esas operaciones la igualan a la versión nueva y `validarSesion` rechaza los JWT anteriores. Un cambio de rol sigue sin cerrar ese acceso, como decidió la entrega 7.
+- **Simultaneidad:** todas bloquean la fila de la cuenta. Un vínculo solo se completa con la versión de credencial que tenía la cuenta antes de confirmar la contraseña, así que el que termina después de un restablecimiento se rechaza y el que termina antes se borra.
+- **Qué no quita el vínculo:** pedir un restablecimiento sin completarlo, que falle, o un cambio de contraseña rechazado.
 - **Cuentas con MFA:** el vínculo se quita al guardar la contraseña nueva, antes del factor. Si la persona no completa el factor, el vínculo ya no existe.
 - **Historial:** el vínculo se borra y no queda un registro en la base, solo los avisos.
+
+#### Cambiar la contraseña (D253)
+
+`PUT /api/seguridad/perfil/contrasena` (`cuentas/cambio-contrasena.service.ts`) sigue pidiendo la contraseña actual y la nueva, sin factor adicional. En una sola transacción, con la fila de la cuenta bloqueada:
+
+1. comprueba que la contraseña guardada sigue siendo la que se verificó. Si otro cambio o un restablecimiento terminó antes, responde 409 y no toca nada;
+2. guarda la nueva y sube `version_credencial` y `version_minima_token`, que cierran todas las sesiones centrales y anulan los JWT;
+3. borra el vínculo con Google, si existe.
+
+- **Sesión actual:** también se cierra y no se emite otra. La web lo advierte antes de enviar y lleva a la página de entrada con un aviso.
+- **Misma contraseña:** si la nueva es igual a la actual, responde 400 y conserva el vínculo y las sesiones. Antes se aceptaba.
+- **Aviso:** sale siempre que cambia la contraseña, con o sin vínculo, y nunca lleva datos de Google. Si falla, el cambio se conserva y sale `tarea_cuentas_fallida`.
+- **Pantalla:** el formulario está en «Perfil», solo para clientes, como antes. El personal no tiene una pantalla para cambiarla con su sesión y usa «Olvidé mi contraseña»; la ruta de la API sí acepta su sesión.
 
 Esto no evalúa AAL2 ni permite afirmar que Almacenity lo cumple (D243).
 
@@ -4140,3 +4157,13 @@ Resultados de D252 (2026-12-18), con otro PostgreSQL desechable, también elimin
 - **Migraciones:** aplicadas desde cero, con el mismo resultado del diff de Prisma.
 
 Fallos intermedios: 7 de las 42 pruebas de Google en su primera corrida, por errores de las pruebas. En la primera e2e completa, una prueba de `suspension-empresa.e2e-spec.ts` superó su límite de 5 segundos mientras corrían en paralelo la web y la auditoría; esa corrida se detuvo, y la completa pasó al repetirla sola, sin cambios en el código.
+
+Resultados de D253 (2026-12-18), con otro PostgreSQL desechable, también eliminado:
+
+- **E2e completa:** 143 suites y 3297 pruebas, sin fallos. `google-cuentas.e2e-spec.ts` pasó a tener 57.
+- **API:** 165 suites y 2511 pruebas unitarias.
+- **Web:** 147 archivos y 2113 pruebas.
+- **`build`, `lint`, `format:check` y tipos:** sin errores. Sin revisión visual.
+- **Migraciones:** D253 no agrega ninguna; el diff de Prisma da el mismo resultado.
+
+Fallos intermedios, solo en las pruebas de `PaginaPerfil`: dos por dobles mal preparados y uno por un defecto real de la web, ya corregido. Al cerrar la sesión, la redirección de la ruta protegida borraba el aviso de la página de entrada.

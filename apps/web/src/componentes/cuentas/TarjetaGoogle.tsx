@@ -218,7 +218,7 @@ export function TarjetaGoogle({ className }: { className: string }) {
         </p>
         <p className="text-cuerpo-pequeno text-texto-suave">
           Usa una cuenta de Google solo tuya. Puedes quitarla cuando quieras, y se quita sola si
-          restableces tu contraseña.
+          cambias o restableces tu contraseña.
         </p>
         <ConfirmarTitular
           titulo="Vincular Google"

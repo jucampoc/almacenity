@@ -1,6 +1,10 @@
 export interface EstadoInicioSesion {
   origen: string;
   telefono?: string;
+  aviso?: string;
 }
+
+export const AVISO_CONTRASENA_CAMBIADA =
+  'Cambiaste tu contraseña y se cerraron todas tus sesiones. Entra con la contraseña nueva.';
 
 export const RUTA_OLVIDE_CONTRASENA = '/olvide-mi-contrasena';

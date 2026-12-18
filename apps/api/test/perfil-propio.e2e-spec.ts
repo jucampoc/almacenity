@@ -231,7 +231,8 @@ describe('Perfil propio (e2e)', function () {
     it('con la contraseña actual correcta cambia la contraseña y guarda solo el hash Argon2id', async function () {
       const usuario = await crearUsuario('13', 'cliente');
 
-      const respuesta = await como(await token(`${PREFIJO}13`), 'put', RUTA_CONTRASENA)
+      const tokenAcceso = await token(`${PREFIJO}13`);
+      const respuesta = await como(tokenAcceso, 'put', RUTA_CONTRASENA)
         .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
         .expect(204);
 
@@ -243,6 +244,7 @@ describe('Perfil propio (e2e)', function () {
       await expect(verificarContrasenaCuenta('clave-nueva-13', nuevo)).resolves.toMatchObject({
         valida: true,
       });
+      await como(tokenAcceso, 'get', RUTA_PERFIL).expect(401);
       expect((await entrar(`${PREFIJO}13`, 'clave-nueva-13')).status).toBe(200);
       expect((await entrar(`${PREFIJO}13`)).status).toBe(401);
     });

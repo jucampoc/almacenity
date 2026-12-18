@@ -192,15 +192,6 @@ export class SeguridadRepository {
     });
   }
 
-  actualizarContrasena(id: number, contrasenaHash: string): Promise<Usuario> {
-    return this.prisma.enEmpresa(function (tx) {
-      return tx.usuario.update({
-        where: { id, empresaId: empresaExigida() },
-        data: { contrasenaHash },
-      });
-    });
-  }
-
   contarDuenosActivos(empresaId: number, tx?: Transaccion): Promise<number> {
     return this.prisma.conTransaccion(tx, function (cliente) {
       return cliente.usuario.count({

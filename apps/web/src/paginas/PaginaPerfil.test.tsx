@@ -5,15 +5,19 @@ import { ErrorApi } from '../api/cliente';
 import {
   actualizarPerfilPropio,
   cambiarContrasenaPropia,
+  obtenerPerfil,
   obtenerPerfilPropio,
 } from '../api/seguridad';
-import { renderizarComo } from '../pruebas/catalogo';
+import { renderizarComo, renderizarConProveedor } from '../pruebas/catalogo';
+import { AVISO_CONTRASENA_CAMBIADA } from '../rutas/navegacion';
+import { guardarEmpresaPestana, guardarToken, haySesionGuardada } from '../sesion/almacenamiento';
 import { crearPerfil, type UsuarioDePrueba, type RolDePrueba } from '../pruebas/sesion';
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
   return {
     ...original,
+    obtenerPerfil: vi.fn(),
     obtenerPerfilPropio: vi.fn(),
     actualizarPerfilPropio: vi.fn(),
     cambiarContrasenaPropia: vi.fn(),
@@ -219,31 +223,64 @@ describe('PaginaPerfil', function () {
   });
 
   describe('cambiar contraseña', function () {
-    it('envía la actual y la nueva, limpia el formulario y no guarda la contraseña', async function () {
+    it('explica antes de enviar que cerrará todas las sesiones y quitará Google (D253)', async function () {
+      await abrir();
+
+      expect(
+        within(formularioContrasena()).getByText(/cerraremos todas tus sesiones, también esta/),
+      ).toHaveTextContent('quitaremos Google si lo tienes vinculado');
+    });
+
+    it('envía la actual y la nueva, cierra la sesión, lo avisa al entrar y no guarda la contraseña', async function () {
       const usuario = userEvent.setup();
       cambiar.mockResolvedValue(undefined);
-      await abrir();
+      vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
+      guardarToken('token-anterior');
+      const enrutador = renderizarConProveedor('/perfil');
+      await screen.findByRole('form', { name: 'Cambiar contraseña' });
 
       await escribirContrasenas(usuario);
       await usuario.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
 
-      expect(await screen.findByText('Contraseña actualizada')).toBeInTheDocument();
+      expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
+      expect(haySesionGuardada()).toBe(false);
       expect(cambiar).toHaveBeenCalledWith({
         contrasenaActual: CONTRASENA_ACTUAL,
         contrasenaNueva: CONTRASENA_NUEVA,
       });
-      for (const etiqueta of [
-        'Contraseña actual',
-        'Contraseña nueva',
-        'Confirma la contraseña nueva',
-      ]) {
-        expect(screen.getByLabelText(etiqueta)).toHaveValue('');
-        expect(screen.getByLabelText(etiqueta)).toHaveAttribute('type', 'password');
-      }
       const almacenado =
         JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
       expect(almacenado).not.toContain(CONTRASENA_NUEVA);
       expect(almacenado).not.toContain(CONTRASENA_ACTUAL);
+    });
+
+    it('desde la entrada central vuelve a /entrar con el mismo aviso', async function () {
+      const usuario = userEvent.setup();
+      cambiar.mockResolvedValue(undefined);
+      vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(function () {
+          const status = cambiar.mock.calls.length > 0 ? 401 : 503;
+          return Promise.resolve(new Response(null, { status }));
+        }),
+      );
+      guardarEmpresaPestana('bodega');
+      const enrutador = renderizarConProveedor('/perfil');
+      try {
+        await screen.findByRole('form', { name: 'Cambiar contraseña' });
+        await escribirContrasenas(usuario);
+        await usuario.click(
+          within(formularioContrasena()).getByRole('button', { name: 'Cambiar contraseña' }),
+        );
+
+        expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
+        expect(enrutador.state.location.pathname).toBe('/entrar');
+        expect(haySesionGuardada()).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it('no deja la contraseña en la caché de consultas ni de mutaciones', async function () {
@@ -255,7 +292,9 @@ describe('PaginaPerfil', function () {
 
       await escribirContrasenas(usuario);
       await usuario.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
-      await screen.findByText('Contraseña actualizada');
+      await waitFor(function () {
+        expect(cambiar).toHaveBeenCalled();
+      });
 
       expect(JSON.stringify(agregarConsulta.mock.calls)).not.toContain(CONTRASENA_NUEVA);
       agregarConsulta.mockRestore();
@@ -294,7 +333,7 @@ describe('PaginaPerfil', function () {
       );
       expect(screen.getByLabelText('Contraseña actual')).toHaveValue(CONTRASENA_ACTUAL);
       expect(screen.getByLabelText('Contraseña nueva')).toHaveValue(CONTRASENA_NUEVA);
-      expect(screen.queryByText('Contraseña actualizada')).not.toBeInTheDocument();
+      expect(formularioContrasena()).toBeVisible();
     });
 
     it('sin conexión muestra el error genérico', async function () {
@@ -327,9 +366,6 @@ describe('PaginaPerfil', function () {
 
       await act(async function () {
         envio.resolver();
-      });
-      await waitFor(function () {
-        expect(screen.getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled();
       });
     });
   });

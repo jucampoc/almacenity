@@ -141,7 +141,9 @@ describe('Google en las cuentas', function () {
       vi.mocked(google.iniciarVinculoGoogle).mockResolvedValue(INICIO);
       const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
       await usuario.type(await screen.findByLabelText(/Confirma tu contraseña/), 'clave-actual');
-      expect(screen.getByText(/se quita sola si restableces tu contraseña/)).toBeVisible();
+      expect(
+        screen.getByText(/se quita sola si cambias o restableces tu contraseña/),
+      ).toBeVisible();
       await usuario.click(screen.getByRole('button', { name: 'Vincular Google' }));
       await waitFor(function () {
         expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);

@@ -110,6 +110,8 @@ export type AvisoCuenta =
   | 'google_vinculado'
   | 'google_desvinculado'
   | 'google_retirado'
+  | 'contrasena_cambiada'
+  | 'contrasena_cambiada_sin_google'
   | 'direccion_no_disponible';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
@@ -166,7 +168,7 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   google_vinculado: {
     asunto: 'Se vinculó Google a tu cuenta de Almacenity',
     texto:
-      'Se vinculó una cuenta de Google como otra forma de entrar a tu cuenta y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña», que también quita el vínculo, y avisa al Administrador de tu empresa. Cambiarla desde tu perfil no lo quita.',
+      'Se vinculó una cuenta de Google como otra forma de entrar a tu cuenta y se cerraron las demás sesiones. Tu correo y tu contraseña siguen funcionando. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña», que también quita el vínculo, y avisa al Administrador de tu empresa.',
   },
   google_desvinculado: {
     asunto: 'Se desvinculó Google de tu cuenta de Almacenity',
@@ -177,6 +179,16 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Se restableció tu contraseña y se desvinculó Google de tu cuenta de Almacenity',
     texto:
       'Al restablecer tu contraseña quitamos el vínculo con Google y cerramos las sesiones abiertas. Entra con tu correo y tu contraseña nueva; después puedes volver a vincular Google. Si no fuiste tú, avisa de inmediato al Administrador de tu empresa.',
+  },
+  contrasena_cambiada: {
+    asunto: 'La contraseña de tu cuenta de Almacenity cambió',
+    texto:
+      'Se cambió la contraseña desde tu cuenta y cerramos todas las sesiones abiertas. Entra con tu contraseña nueva. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña» y avisa de inmediato al Administrador de tu empresa.',
+  },
+  contrasena_cambiada_sin_google: {
+    asunto: 'La contraseña de tu cuenta de Almacenity cambió y se desvinculó Google',
+    texto:
+      'Se cambió la contraseña desde tu cuenta, quitamos el vínculo con Google y cerramos todas las sesiones abiertas. Entra con tu correo y tu contraseña nueva; después puedes volver a vincular Google. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña» y avisa de inmediato al Administrador de tu empresa.',
   },
   direccion_no_disponible: {
     asunto: 'No se pudo usar tu correo en Almacenity',

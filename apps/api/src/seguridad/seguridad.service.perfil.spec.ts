@@ -1,16 +1,11 @@
-import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { hashSync } from 'bcryptjs';
-import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from '../comun/clientes/telefono-cliente';
 import { Prisma } from '../generated/prisma/client';
 import type { JwtService } from '@nestjs/jwt';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
 import type { IngresosMfaService } from './mfa/ingresos-mfa.service';
-import {
-  MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
-  MENSAJE_TELEFONO_REPETIDO,
-  SeguridadService,
-} from './seguridad.service';
+import { MENSAJE_TELEFONO_REPETIDO, SeguridadService } from './seguridad.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const CONTRASENA = 'clave-actual-1';
@@ -44,7 +39,6 @@ describe('SeguridadService: perfil propio', function () {
     registrarRechazoTelefono: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
-    actualizarContrasena: jest.fn(),
   };
   let servicio: SeguridadService;
 
@@ -194,49 +188,5 @@ describe('SeguridadService: perfil propio', function () {
       });
       expect(JSON.stringify(perfil)).not.toMatch(/contrasena|hash/i);
     });
-  });
-
-  describe('cambiarContrasena', function () {
-    it('con la contraseña actual correcta guarda solo el hash Argon2id de la nueva', async function () {
-      await servicio.cambiarContrasena(9, {
-        contrasenaActual: CONTRASENA,
-        contrasenaNueva: 'clave-nueva-2',
-      });
-
-      const [id, guardado] = repositorio.actualizarContrasena.mock.calls[0] as [number, string];
-      expect(id).toBe(9);
-      expect(guardado).not.toBe('clave-nueva-2');
-      expect(guardado.startsWith('$argon2id$')).toBe(true);
-      await expect(verificarContrasenaCuenta('clave-nueva-2', guardado)).resolves.toMatchObject({
-        valida: true,
-      });
-    });
-
-    it('con la contraseña actual incorrecta responde 400 y no guarda', async function () {
-      await expect(
-        servicio.cambiarContrasena(9, {
-          contrasenaActual: 'otra-clave',
-          contrasenaNueva: 'clave-nueva-2',
-        }),
-      ).rejects.toThrow(new BadRequestException(MENSAJE_CONTRASENA_ACTUAL_INCORRECTA));
-      expect(repositorio.actualizarContrasena).not.toHaveBeenCalled();
-    });
-
-    it.each([null, { activo: false }])(
-      'un usuario inexistente o inactivo recibe 401',
-      async function (cambios) {
-        repositorio.buscarUsuarioPorId.mockResolvedValue(
-          cambios === null ? null : usuario(cambios),
-        );
-
-        await expect(
-          servicio.cambiarContrasena(9, {
-            contrasenaActual: CONTRASENA,
-            contrasenaNueva: 'x'.repeat(8),
-          }),
-        ).rejects.toThrow(UnauthorizedException);
-        expect(repositorio.actualizarContrasena).not.toHaveBeenCalled();
-      },
-    );
   });
 });

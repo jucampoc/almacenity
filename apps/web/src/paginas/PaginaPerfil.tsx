@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { useNavigate } from 'react-router';
 import type { PerfilPropio, SolicitudActualizarPerfil } from '@almacenity/tipos';
 import {
   actualizarPerfilPropio,
@@ -16,6 +18,8 @@ import { TarjetaSeparacion } from '../componentes/cuentas/TarjetaSeparacion';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
+import { AVISO_CONTRASENA_CAMBIADA, type EstadoInicioSesion } from '../rutas/navegacion';
+import { rutaDeEntrada } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { calcularCambios } from '../utilidades/cambios';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -89,17 +93,17 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
 }
 
 function FormularioContrasena() {
+  const navegar = useNavigate();
+  const { cerrarSesion } = useSesion();
   const [actual, asignarActual] = useState('');
   const [nueva, asignarNueva] = useState('');
   const [confirmacion, asignarConfirmacion] = useState('');
   const [errorConfirmacion, asignarErrorConfirmacion] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const [exito, asignarExito] = useState(false);
 
   function limpiarEstado() {
     asignarError(null);
-    asignarExito(false);
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -113,15 +117,15 @@ function FormularioContrasena() {
     asignarEnviando(true);
     try {
       await cambiarContrasenaPropia({ contrasenaActual: actual, contrasenaNueva: nueva });
-      asignarActual('');
-      asignarNueva('');
-      asignarConfirmacion('');
-      asignarExito(true);
     } catch (motivo) {
       asignarError(motivo);
-    } finally {
       asignarEnviando(false);
+      return;
     }
+    const destino = rutaDeEntrada();
+    const estado: EstadoInicioSesion = { origen: '/perfil', aviso: AVISO_CONTRASENA_CAMBIADA };
+    flushSync(cerrarSesion);
+    navegar(destino, { replace: true, state: estado });
   }
 
   return (
@@ -135,6 +139,10 @@ function FormularioContrasena() {
       <h2 id="titulo-contrasena" className="text-cuerpo-destacado font-semibold text-texto">
         Cambiar contraseña
       </h2>
+      <p className="text-cuerpo text-texto">
+        Al cambiarla cerraremos todas tus sesiones, también esta, y quitaremos Google si lo tienes
+        vinculado. Después podrás vincularlo otra vez.
+      </p>
       <fieldset disabled={enviando} className="flex flex-col gap-4">
         <CampoTexto
           id="contrasena-actual"
@@ -181,7 +189,6 @@ function FormularioContrasena() {
         />
       </fieldset>
       <ErroresApi error={error} />
-      {exito && <AvisoExito mensaje="Contraseña actualizada" />}
       <div className={CLASES_ACCIONES}>
         <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
           {enviando ? 'Cambiando…' : 'Cambiar contraseña'}

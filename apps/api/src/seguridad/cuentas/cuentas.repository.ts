@@ -204,6 +204,29 @@ export class CuentasRepository {
     return filas === 1;
   }
 
+  async hashDeCuentaActiva(empresaId: number, usuarioId: number): Promise<string | null> {
+    const filas = await this.enEmpresa(empresaId, function (tx) {
+      return tx.$queryRaw<{ hash: string | null }[]>`
+        SELECT contrasena_hash AS "hash" FROM usuarios
+        WHERE empresa_id = ${empresaId} AND id = ${usuarioId} AND activo`;
+    });
+    return filas[0]?.hash ?? null;
+  }
+
+  async bloquearConHash(
+    tx: Transaccion,
+    empresaId: number,
+    usuarioId: number,
+    hash: string,
+  ): Promise<boolean> {
+    const filas = await tx.$queryRaw<{ id: number }[]>`
+      SELECT id FROM usuarios
+      WHERE empresa_id = ${empresaId} AND id = ${usuarioId} AND activo
+        AND contrasena_hash = ${hash}
+      FOR UPDATE`;
+    return filas.length === 1;
+  }
+
   async fijarContrasena(
     tx: Transaccion,
     empresaId: number,

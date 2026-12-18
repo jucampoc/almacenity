@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
+import { AvisoExito } from '../componentes/AvisoExito';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { EntrarConGoogle } from '../componentes/cuentas/EntrarConGoogle';
 import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
@@ -95,6 +96,11 @@ export function PaginaEntrar() {
         <h1 className="mb-6 flex justify-center">
           <img src="/logo-completo.webp" alt="Almacenity" width={200} height={159} />
         </h1>
+        {estado?.aviso && (
+          <div className="mb-4">
+            <AvisoExito mensaje={estado.aviso} />
+          </div>
+        )}
         <form
           className="flex flex-col gap-4"
           onSubmit={function (evento) {

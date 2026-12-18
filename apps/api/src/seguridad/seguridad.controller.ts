@@ -27,6 +27,7 @@ import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { CambiarContrasenaDto } from './dto/cambiar-contrasena.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
+import { CambioContrasenaService } from './cuentas/cambio-contrasena.service';
 import { SeguridadService } from './seguridad.service';
 import {
   IdentificadorLimite,
@@ -35,7 +36,10 @@ import {
 
 @Controller('seguridad')
 export class SeguridadController {
-  constructor(private readonly servicio: SeguridadService) {}
+  constructor(
+    private readonly servicio: SeguridadService,
+    private readonly cambioContrasena: CambioContrasenaService,
+  ) {}
 
   @Publico()
   @LimitarIntentos()
@@ -75,7 +79,7 @@ export class SeguridadController {
     @Body() solicitud: CambiarContrasenaDto,
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<void> {
-    return this.servicio.cambiarContrasena(usuario.sub, solicitud);
+    return this.cambioContrasena.cambiar(usuario.sub, usuario.empresaId, solicitud);
   }
 
   @Permiso('usuarios.gestionar')

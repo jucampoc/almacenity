@@ -7,10 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import {
-  hashearContrasenaCuenta,
-  verificarContrasenaCuenta,
-} from './contrasenas/contrasena-cuenta';
+import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
 import {
   calcularPermisosDeRol,
   type CargaTokenConMfa,
@@ -19,7 +16,6 @@ import {
   type RespuestaInicioSesion,
   type SolicitudActualizarPerfil,
   type SolicitudActualizarUsuario,
-  type SolicitudCambiarContrasena,
   type SolicitudInicioSesion,
   type UsuarioResumen,
 } from '@almacenity/tipos';
@@ -172,7 +168,6 @@ async function verificarUltimosActivos(
 }
 
 export const MENSAJE_TELEFONO_REPETIDO = 'El teléfono ya está registrado';
-export const MENSAJE_CONTRASENA_ACTUAL_INCORRECTA = 'La contraseña actual no es correcta';
 
 export function digitosDe(telefono: string): string {
   return telefono.replace(/\D/g, '');
@@ -391,22 +386,6 @@ export class SeguridadService {
       conRechazoRegistrado('edicion', id, this.guardarRechazo(empresaId), actualizar),
     );
     return this.obtenerPerfil(id, empresaId);
-  }
-
-  async cambiarContrasena(id: number, solicitud: SolicitudCambiarContrasena): Promise<void> {
-    const usuario = await this.repositorio.buscarUsuarioPorId(id);
-    if (!usuario || !usuario.activo) {
-      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
-    }
-    if (
-      !(await verificarContrasenaCuenta(solicitud.contrasenaActual, usuario.contrasenaHash)).valida
-    ) {
-      throw new BadRequestException(MENSAJE_CONTRASENA_ACTUAL_INCORRECTA);
-    }
-    await this.repositorio.actualizarContrasena(
-      id,
-      await hashearContrasenaCuenta(solicitud.contrasenaNueva),
-    );
   }
 
   async listarUsuarios(filtro: FiltroUsuarios): Promise<UsuarioResumen[]> {

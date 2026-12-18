@@ -92,7 +92,6 @@ describe('SeguridadService (usuarios)', function () {
     buscarUsuarioPorId: jest.fn(),
     listarUsuarios: jest.fn(),
     actualizarUsuario: jest.fn(),
-    actualizarContrasena: jest.fn(),
     contarDuenosActivos: jest.fn(),
     contarDesarrolladoresActivos: jest.fn(),
     enTransaccion: jest.fn(),
