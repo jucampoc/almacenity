@@ -235,14 +235,15 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
   });
 
   describe('reactivación reservada al Administrador de la empresa (D157)', function () {
-    it('el Administrador de tienda y el desarrollador, con clientes.gestionar, reciben 403 sin cambiar el perfil ni el historial', async function () {
+    it('el Administrador de tienda, con clientes.gestionar, y el desarrollador, sin él, reciben 403 sin cambiar el perfil ni el historial', async function () {
       const perfil = await crearPerfil({ activo: false });
 
-      for (const token of [tokenAdminTienda, tokenDesarrollador]) {
+      for (const [token, mensaje] of [
+        [tokenAdminTienda, MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR],
+        [tokenDesarrollador, MENSAJE_SIN_PERMISO],
+      ]) {
         const respuesta = await como(token, 'post', `${RUTA}/${perfil.id}/reactivar`).expect(403);
-        expect((respuesta.body as { message: string }).message).toBe(
-          MENSAJE_REACTIVAR_SOLO_ADMINISTRADOR,
-        );
+        expect((respuesta.body as { message: string }).message).toBe(mensaje);
       }
 
       expect((await prisma.cliente.findUniqueOrThrow({ where: { id: perfil.id } })).activo).toBe(

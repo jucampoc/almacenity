@@ -1,5 +1,9 @@
 import { Test } from '@nestjs/testing';
-import { PERMISOS, PERMISOS_ROL_PREDETERMINADO, type RolPredeterminado } from '@almacenity/tipos';
+import {
+  PERMISOS_DESARROLLADOR,
+  PERMISOS_ROL_PREDETERMINADO,
+  type RolPredeterminado,
+} from '@almacenity/tipos';
 import { Prisma } from '../generated/prisma/client';
 import { InventarioRepository, type ProductoConRelaciones } from './inventario.repository';
 import { InventarioService } from './inventario.service';
@@ -91,13 +95,10 @@ describe('InventarioService (costos según el permiso)', function () {
     }
   });
 
-  it.each(['encargada', 'dueno', 'desarrollador'] as const)(
+  it.each(['encargada', 'dueno'] as const)(
     'el detalle para %s incluye el costo promedio de cada variante',
     async function (rol) {
-      const producto = await servicio.obtenerProducto(
-        7,
-        rol === 'desarrollador' ? PERMISOS : PERMISOS_ROL_PREDETERMINADO[rol],
-      );
+      const producto = await servicio.obtenerProducto(7, PERMISOS_ROL_PREDETERMINADO[rol]);
 
       expect(
         producto.variantes.map(function (variante) {
@@ -125,6 +126,18 @@ describe('InventarioService (costos según el permiso)', function () {
       expect('costoPromedio' in variante).toBe(conCosto);
     },
   );
+
+  it('con los permisos del desarrollador no hay costos en el detalle ni al actualizar', async function () {
+    const producto = await servicio.obtenerProducto(7, PERMISOS_DESARROLLADOR);
+    const variante = await servicio.actualizarVariante(
+      8,
+      { stockMinimo: 3 },
+      PERMISOS_DESARROLLADOR,
+    );
+
+    expect(JSON.stringify(producto)).not.toContain('costoPromedio');
+    expect('costoPromedio' in variante).toBe(false);
+  });
 
   it('el costo depende del permiso costos.ver y no del rol', async function () {
     const empacadorConCostos = [...PERMISOS_ROL_PREDETERMINADO.empacador, 'costos.ver'];

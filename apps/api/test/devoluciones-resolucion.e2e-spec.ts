@@ -258,17 +258,14 @@ describe('Resolución de devoluciones (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el desarrollador puede resolver', async function () {
+    it('el desarrollador recibe 403 y la devolución no cambia (D156)', async function () {
       const escenario = await crearEscenario();
       const id = await crearDevolucion(escenario.detalleSimple);
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
 
-      await resolver(id, { estado: 'rechazada' }, desarrollador.token).expect(200);
+      await resolver(id, { estado: 'rechazada' }, desarrollador.token).expect(403);
 
-      expect(await leerDevolucion(id)).toMatchObject({
-        estado: 'rechazada',
-        resueltoPorId: desarrollador.id,
-      });
+      await sinCambios(escenario, id);
     });
 
     it.each([

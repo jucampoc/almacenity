@@ -923,10 +923,6 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         'la encargada',
         { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' } as UsuarioDePrueba,
       ],
-      [
-        'el desarrollador',
-        { id: 9, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' } as UsuarioDePrueba,
-      ],
     ])(
       '%s con cobros.registrar_todos abre el diálogo de esa factura',
       async function (_caso, usuario) {

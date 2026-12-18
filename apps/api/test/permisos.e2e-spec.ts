@@ -16,6 +16,7 @@ import {
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { cambiarUsuarioComoDesarrollador } from './acceso-desarrollador';
 import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import {
@@ -37,8 +38,6 @@ const TELEFONO_DUENO = `${PREFIJO_TELEFONO}002`;
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}003`;
 const TELEFONO_ENCARGADA = `${PREFIJO_TELEFONO}004`;
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
-const MENSAJE_SOLO_ADMINISTRACION =
-  'Solo el Administrador de la empresa puede administrar roles y usuarios';
 
 type Metodo = 'get' | 'post' | 'put' | 'patch';
 
@@ -252,12 +251,12 @@ describe('Permisos (e2e)', function () {
   });
 
   describe('desarrollador', function () {
-    it('su perfil trae todos los permisos', async function () {
+    it('su perfil trae solo los permisos de plataforma (D156)', async function () {
       const respuesta = await llamar('get', '/api/seguridad/perfil', tokenDesarrollador).expect(
         200,
       );
 
-      expect((respuesta.body as PerfilUsuario).permisos).toEqual([...PERMISOS]);
+      expect((respuesta.body as PerfilUsuario).permisos).toEqual(['permisos.administrar']);
     });
 
     it.each([
@@ -268,11 +267,6 @@ describe('Permisos (e2e)', function () {
       { metodo: 'get', ruta: '/api/inventario/alertas-stock/resumen' },
       { metodo: 'get', ruta: '/api/seguridad/usuarios' },
       { metodo: 'get', ruta: '/api/ventas/clientes' },
-    ] as Ruta[])('alcanza $metodo $ruta', async function ({ metodo, ruta }: Ruta) {
-      await llamar(metodo, ruta, tokenDesarrollador).expect(200);
-    });
-
-    it.each([
       { metodo: 'post', ruta: '/api/inventario/categorias' },
       { metodo: 'post', ruta: '/api/inventario/productos' },
       { metodo: 'post', ruta: '/api/inventario/movimientos/entradas' },
@@ -280,35 +274,38 @@ describe('Permisos (e2e)', function () {
       { metodo: 'post', ruta: '/api/inventario/movimientos/ajustes' },
       { metodo: 'post', ruta: '/api/ventas/pedidos/por-cliente' },
       { metodo: 'post', ruta: '/api/ventas/clientes' },
-    ] as Ruta[])(
-      'pasa la autorización de $metodo $ruta (400 por el cuerpo vacío)',
-      async function ({ metodo, ruta }: Ruta) {
-        await llamar(metodo, ruta, tokenDesarrollador, {}).expect(400);
-      },
-    );
-
-    it('ve, factura y cancela pedidos de cualquiera', async function () {
-      const facturado = await crearPedidoCliente();
-      await llamar('post', `/api/ventas/pedidos/${facturado.numero}/facturar`, tokenDesarrollador, {
-        formaPago: 'contado',
-        versionEsperada: await versionDe(facturado.numero, tokenDesarrollador),
-      }).expect(201);
-
-      const cancelado = await crearPedidoCliente();
-      await llamar('post', `/api/ventas/pedidos/${cancelado.numero}/cancelar`, tokenDesarrollador, {
-        motivo: 'Prueba de permisos',
-        versionEsperada: await versionDe(cancelado.numero, tokenDesarrollador),
-      }).expect(200);
+    ] as Ruta[])('recibe 403 en $metodo $ruta', async function ({ metodo, ruta }: Ruta) {
+      const respuesta = await llamar(metodo, ruta, tokenDesarrollador, {}).expect(403);
+      expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
     });
 
-    it('no tiene rol de empresa y aun así conserva todos los permisos', async function () {
+    it('no ve, factura ni cancela un pedido con cuerpos válidos, y el pedido no cambia', async function () {
+      const { numero } = await crearPedidoCliente();
+      const versionEsperada = await versionDe(numero, tokenDueno);
+      const donde = { where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero } } };
+      const antes = await prisma.pedido.findUniqueOrThrow(donde);
+
+      await llamar('get', `/api/ventas/pedidos/${numero}`, tokenDesarrollador).expect(403);
+      await llamar('post', `/api/ventas/pedidos/${numero}/facturar`, tokenDesarrollador, {
+        formaPago: 'contado',
+        versionEsperada,
+      }).expect(403);
+      await llamar('post', `/api/ventas/pedidos/${numero}/cancelar`, tokenDesarrollador, {
+        motivo: 'Prueba de permisos',
+        versionEsperada,
+      }).expect(403);
+
+      expect(await prisma.pedido.findUniqueOrThrow(donde)).toEqual(antes);
+      expect(await prisma.factura.count({ where: { pedidoId: antes.id } })).toBe(0);
+    });
+
+    it('no tiene rol de empresa', async function () {
       expect(
         await prisma.usuario.findUniqueOrThrow({
           where: { id: idDesarrollador },
           select: { clase: true, rolId: true },
         }),
       ).toEqual({ clase: 'desarrollador', rolId: null });
-      await llamar('get', '/api/seguridad/usuarios', tokenDesarrollador).expect(200);
     });
   });
 
@@ -364,7 +361,7 @@ describe('Permisos (e2e)', function () {
       ).toEqual({ clase: antes.clase, rolId: antes.rolId });
     });
 
-    it('el desarrollador no invita usuarios de la empresa (D15, D156), pero edita a otro desarrollador', async function () {
+    it('el desarrollador no invita usuarios de la empresa ni edita cuentas, tampoco la de otro desarrollador (D15, D156)', async function () {
       const rechazado = await llamar(
         'post',
         '/api/seguridad/usuarios/invitaciones',
@@ -376,7 +373,7 @@ describe('Permisos (e2e)', function () {
           rolId: (await asignacionDeRol('empacador')).rolId,
         },
       ).expect(403);
-      expect((rechazado.body as { message: string }).message).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect((rechazado.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}012` } })).toBe(0);
       const id = await crearUsuarioPrueba(
         `${PREFIJO_TELEFONO}011`,
@@ -386,7 +383,10 @@ describe('Permisos (e2e)', function () {
 
       await llamar('patch', `/api/seguridad/usuarios/${id}`, tokenDesarrollador, {
         nombre: 'Segundo desarrollador editado',
-      }).expect(200);
+      }).expect(403);
+      expect((await prisma.usuario.findUniqueOrThrow({ where: { id } })).nombre).toBe(
+        'Segundo desarrollador',
+      );
     });
   });
 
@@ -400,15 +400,22 @@ describe('Permisos (e2e)', function () {
     it.each([
       ['dueño', 'dueno'],
       ['encargada', 'encargada'],
-      ['desarrollador', 'desarrollador'],
     ])('%s ve costos', async function (_nombre, clave) {
       const tokens: Record<string, string> = {
         dueno: tokenDueno,
         encargada: tokenEncargada,
-        desarrollador: tokenDesarrollador,
       };
 
       expect(clavesConCosto(await detalleToalla(tokens[clave]))).not.toEqual([]);
+    });
+
+    it('el desarrollador no llega al detalle de un producto ni a sus costos', async function () {
+      const respuesta = await llamar(
+        'get',
+        `/api/inventario/productos/${idToalla}`,
+        tokenDesarrollador,
+      ).expect(403);
+      expect(clavesConCosto(respuesta.body)).toEqual([]);
     });
 
     it('el empacador no ve costos', async function () {
@@ -504,9 +511,9 @@ describe('Permisos (e2e)', function () {
       });
     });
 
-    it('el perfil del dueño, la encargada y el desarrollador trae facturas.anular; el de los demás no', async function () {
-      const conPermiso = [tokenDuenoSemilla, tokenEncargada, tokenDesarrollador];
-      const sinPermiso = [tokenEmpacador, tokenDistribuidor, tokenCliente];
+    it('el perfil del dueño y la encargada trae facturas.anular; el de los demás no', async function () {
+      const conPermiso = [tokenDuenoSemilla, tokenEncargada];
+      const sinPermiso = [tokenEmpacador, tokenDistribuidor, tokenCliente, tokenDesarrollador];
       for (const token of conPermiso) {
         const perfil = await llamar('get', '/api/seguridad/perfil', token).expect(200);
         expect((perfil.body as PerfilUsuario).permisos).toContain('facturas.anular');
@@ -538,7 +545,7 @@ describe('Permisos (e2e)', function () {
       ]);
     });
 
-    it('un desarrollador muestra todos los permisos efectivos', async function () {
+    it('un desarrollador muestra solo los permisos de plataforma', async function () {
       const respuesta = await llamar(
         'get',
         rutaPermisos(idDesarrollador),
@@ -549,7 +556,7 @@ describe('Permisos (e2e)', function () {
         usuarioId: idDesarrollador,
         clase: 'desarrollador',
         rolAsignado: null,
-        efectivos: [...PERMISOS],
+        efectivos: ['permisos.administrar'],
       });
     });
 
@@ -780,7 +787,7 @@ describe('Permisos (e2e)', function () {
   });
 
   describe('carreras al cambiar el rol', function () {
-    function patch(id: number, cuerpo: object, token = tokenDesarrollador) {
+    function patch(id: number, cuerpo: object, token = tokenDueno) {
       return llamar('patch', `/api/seguridad/usuarios/${id}`, token, cuerpo);
     }
 
@@ -867,7 +874,9 @@ describe('Permisos (e2e)', function () {
           });
 
           const respuestas = await Promise.all([
-            enviar(patch(idA, { activo: false })),
+            cambiarUsuarioComoDesarrollador(app, EMPRESA_INICIAL_ID, idDesarrollador, idA, {
+              activo: false,
+            }),
             enviar(patch(idB, { rolId: idEncargadaRol }, tokenA)),
           ]);
 
@@ -901,13 +910,12 @@ describe('Permisos (e2e)', function () {
       }
     });
 
-    it('dos desarrolladores que se desactivan mutuamente no dejan cero desarrolladores activos', async function () {
+    it('la regla del servicio impide que dos bajas mutuas de desarrolladores dejen cero desarrolladores activos', async function () {
       const idSegundo = await crearUsuarioPrueba(
         `${PREFIJO_TELEFONO}080`,
         'desarrollador',
         'Segundo desarrollador carrera e2e',
       );
-      const tokenSegundo = (await entrar(`${PREFIJO_TELEFONO}080`, CONTRASENA_PRUEBA)).tokenAcceso;
       const otros = await prisma.usuario.findMany({
         where: {
           clase: 'desarrollador',
@@ -928,8 +936,12 @@ describe('Permisos (e2e)', function () {
           });
 
           const respuestas = await Promise.all([
-            patch(idSegundo, { activo: false }, tokenDesarrollador),
-            patch(idDesarrollador, { activo: false }, tokenSegundo),
+            cambiarUsuarioComoDesarrollador(app, EMPRESA_INICIAL_ID, idDesarrollador, idSegundo, {
+              activo: false,
+            }),
+            cambiarUsuarioComoDesarrollador(app, EMPRESA_INICIAL_ID, idSegundo, idDesarrollador, {
+              activo: false,
+            }),
           ]);
 
           const estados = respuestas.map(function (respuesta) {
@@ -942,7 +954,7 @@ describe('Permisos (e2e)', function () {
           ).toHaveLength(1);
           expect(
             estados.every(function (estado) {
-              return [200, 400, 401].includes(estado);
+              return [200, 400].includes(estado);
             }),
           ).toBe(true);
           expect(await activosDe('desarrollador', [idDesarrollador, idSegundo])).toBe(1);

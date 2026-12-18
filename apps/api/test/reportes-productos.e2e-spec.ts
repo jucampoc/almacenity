@@ -222,11 +222,11 @@ describe('Reporte de productos más entregados (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el dueño y el desarrollador acceden', async function () {
+    it('el dueño accede y el desarrollador recibe 403 (D156)', async function () {
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
 
       await consultar(tokenDueno).expect(200);
-      await consultar(desarrollador.token).expect(200);
+      await consultar(desarrollador.token).expect(403);
     });
 
     it('no exige costos.ver', async function () {

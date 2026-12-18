@@ -209,12 +209,9 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el distribuidor con cobros.registrar y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('el distribuidor con cobros.registrar accede', async function () {
       await pagina(tokenDistribuidor);
       await pagina(repartidor.token);
-      await pagina(desarrollador.token);
     });
 
     it('el dueño y la encargada acceden con cobros.ver_todos', async function () {
@@ -317,12 +314,6 @@ describe('Facturas por cobrar del repartidor (e2e)', function () {
         'la encargada',
         function () {
           return Promise.resolve(tokenEncargada);
-        },
-      ],
-      [
-        'el desarrollador',
-        async function () {
-          return (await crearUsuarioPrueba('006', 'desarrollador')).token;
         },
       ],
       [

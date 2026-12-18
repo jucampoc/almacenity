@@ -361,17 +361,15 @@ describe('PaginaReportes: facturación por período', function () {
   });
 
   describe('permisos', function () {
-    it.each([
-      ['el desarrollador', DESARROLLADOR],
-      ['una encargada con reportes.ver concedido', ENCARGADA_CON_REPORTES],
-    ])('%s ve el informe', async function (_caso, usuario) {
-      abrir('/reportes/facturacion', usuario);
+    it('una encargada con reportes.ver concedido ve el informe', async function () {
+      abrir('/reportes/facturacion', ENCARGADA_CON_REPORTES);
 
       expect(await screen.findByRole('table', { name: 'Subtotales por día' })).toBeInTheDocument();
     });
 
     it.each([
       ['un empacador', EMPACADOR],
+      ['el desarrollador', DESARROLLADOR],
       ['un dueño sin reportes.ver', DUENO_SIN_REPORTES],
     ])('%s ve Sin permiso y no consulta', async function (_caso, usuario) {
       abrir('/reportes/facturacion', usuario);

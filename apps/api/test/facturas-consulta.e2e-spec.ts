@@ -507,12 +507,9 @@ describe('Consulta de facturas (e2e)', function () {
       },
     );
 
-    it('el dueño, la encargada y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
-
+    it('el dueño y la encargada acceden', async function () {
       await buscar('a', tokenDueno);
       await buscar('a', tokenEncargada);
-      await buscar('a', desarrollador.token);
     });
 
     it.each([
@@ -638,13 +635,11 @@ describe('Consulta de facturas (e2e)', function () {
       expect(respuesta.body).toEqual([{ id: cliente.id, nombre: NOMBRE }]);
     });
 
-    it('el dueño, la encargada y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('020', 'desarrollador');
+    it('el dueño y la encargada acceden', async function () {
       const cliente = await crearCliente('004');
 
       await como(tokenDueno, 'get', ruta(cliente.id)).expect(200);
       await como(tokenEncargada, 'get', ruta(cliente.id)).expect(200);
-      await como(desarrollador.token, 'get', ruta(cliente.id)).expect(200);
     });
 
     it.each([
@@ -884,13 +879,11 @@ describe('Consulta de facturas (e2e)', function () {
       await como(tokenEncargada, 'get', `${RUTA}/clientes/${idClienteA}`).expect(200);
     });
 
-    it('el dueño, la encargada y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('030', 'desarrollador');
+    it('el dueño y la encargada acceden', async function () {
       const creada = await crearFactura(idClienteA);
 
       await como(tokenDueno, 'get', ruta(creada.numero)).expect(200);
       await como(tokenEncargada, 'get', ruta(creada.numero)).expect(200);
-      await como(desarrollador.token, 'get', ruta(creada.numero)).expect(200);
     });
 
     it.each([
@@ -954,12 +947,9 @@ describe('Consulta de facturas (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el dueño, la encargada y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('el dueño y la encargada acceden', async function () {
       await consultar('', tokenDueno);
       await consultar('', tokenEncargada);
-      await consultar('', desarrollador.token);
     });
 
     it.each([

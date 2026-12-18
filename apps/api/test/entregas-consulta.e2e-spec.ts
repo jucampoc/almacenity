@@ -185,11 +185,8 @@ describe('Consulta de entregas (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el distribuidor y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('el distribuidor accede', async function () {
       await tablero(tokenDistribuidor);
-      await tablero(desarrollador.token);
     });
 
     it.each([

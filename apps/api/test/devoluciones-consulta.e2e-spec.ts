@@ -226,11 +226,8 @@ describe('Consulta de devoluciones (e2e)', function () {
   });
 
   describe('autorización', function () {
-    it('la encargada y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('la encargada accede', async function () {
       await consultar('', tokenEncargada);
-      await consultar('', desarrollador.token);
     });
 
     it.each([
@@ -686,12 +683,10 @@ describe('Consulta de devoluciones (e2e)', function () {
     });
 
     describe('autorización', function () {
-      it('la encargada y el desarrollador acceden', async function () {
+      it('la encargada accede', async function () {
         const id = await crearDevolucion();
-        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
 
         await obtener(id, tokenEncargada);
-        await obtener(id, desarrollador.token);
       });
 
       it.each([

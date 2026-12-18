@@ -19,6 +19,7 @@ import {
 } from '../api/inventario';
 import { crearCategoriaDePrueba, ESCOBA } from '../pruebas/inventario';
 import { rutas } from './enrutador';
+import { SECCIONES } from './secciones';
 
 vi.mock('../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/inventario')>();
@@ -157,6 +158,42 @@ describe('Navegación por permisos', function () {
 
     expect(await screen.findByRole('heading', { name: 'Hola, Empacador' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Usuarios' }).length).toBeGreaterThan(0);
+  });
+
+  it('el desarrollador llega a un inicio sin secciones comerciales y con las de su cuenta', async function () {
+    renderizar({ id: 7, nombre: 'Dev', rolPredeterminado: 'desarrollador' }, '/');
+
+    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Tu cuenta de desarrollador no tiene acceso a la información comercial de la empresa.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Seguridad de la cuenta' }).length).toBeGreaterThan(
+      0,
+    );
+    for (const seccion of SECCIONES) {
+      expect(screen.queryByRole('link', { name: seccion.etiqueta })).not.toBeInTheDocument();
+    }
+  });
+
+  it.each(
+    SECCIONES.filter(function (seccion) {
+      return !seccion.publica;
+    }).flatMap(function (seccion) {
+      return (seccion.paginas ?? [{}]).map(function (pagina) {
+        const ruta = 'ruta' in pagina && pagina.ruta ? `/${pagina.ruta}` : '';
+        return `${seccion.ruta}${ruta.replace(/:\w+/, '8')}`;
+      });
+    }),
+  )('el desarrollador no entra a %s', async function (ruta) {
+    const enrutador = renderizar(
+      { id: 7, nombre: 'Dev', rolPredeterminado: 'desarrollador' },
+      ruta,
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Sin permiso' })).toBeInTheDocument();
+    expect(enrutador.state.location.pathname).toBe('/sin-permiso');
   });
 
   it.each([

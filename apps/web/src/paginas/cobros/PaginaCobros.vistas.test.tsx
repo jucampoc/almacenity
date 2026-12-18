@@ -25,11 +25,6 @@ const DISTRIBUIDOR: UsuarioDePrueba = {
 };
 const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
-const DESARROLLADOR: UsuarioDePrueba = {
-  id: 9,
-  nombre: 'Desarrollador',
-  rolPredeterminado: 'desarrollador',
-};
 const EMPACADOR: UsuarioDePrueba = { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' };
 const SOLO_CONFIRMA: UsuarioDePrueba = {
   id: 5,
@@ -114,7 +109,6 @@ describe('PaginaCobros: vistas y submenú', function () {
     it.each([
       ['la encargada', ENCARGADA, TODAS],
       ['el dueño', DUENO, TODAS],
-      ['el desarrollador', DESARROLLADOR, TODAS],
       ['el distribuidor', DISTRIBUIDOR, ['Facturas por cobrar', 'Historial de cobros']],
     ])('%s ve solo las vistas que permite su rol', async function (_caso, usuario, esperadas) {
       renderizarComo(usuario, '/cobros');
@@ -399,7 +393,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       ['/cobros/facturas', 'Facturas por cobrar'],
       ['/cobros/historial', 'Historial de cobros'],
     ])('la sección de %s es un contenedor propio para sus columnas', async function (ruta, nombre) {
-      renderizarComo(DESARROLLADOR, ruta);
+      renderizarComo(DUENO, ruta);
 
       const region = await screen.findByRole('region', { name: nombre });
       expect(region).toHaveClass('@container', 'min-w-0');

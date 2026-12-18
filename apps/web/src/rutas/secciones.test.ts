@@ -106,14 +106,10 @@ describe('seccionesVisibles con los permisos por defecto', function () {
     expect(rutas(perfil('distribuidor'))).not.toContain('/ubicaciones');
   });
 
-  it('el desarrollador ve todas las secciones salvo Mis pedidos y las reservadas a otra clase', function () {
-    expect(rutas(perfil('desarrollador'))).toEqual(
-      SECCIONES.filter(function (seccion) {
-        return seccion.ruta !== '/mis-pedidos' && seccion.ruta !== '/empleados';
-      }).map(function (seccion) {
-        return seccion.ruta;
-      }),
-    );
+  it('el desarrollador no ve ninguna sección de la empresa (D156)', function () {
+    expect(perfil('desarrollador').permisos).toEqual(['permisos.administrar']);
+    expect(rutas(perfil('desarrollador'))).toEqual([]);
+    expect(rutasDeBarra(perfil('desarrollador'))).toEqual({ enBarra: [], enMas: [] });
   });
 });
 
@@ -235,10 +231,8 @@ describe('seccionesDeBarra', function () {
     });
   });
 
-  it('el dueño y el desarrollador tienen en la barra Reportes, Usuarios y Auditoría', function () {
-    for (const rol of ['dueno', 'desarrollador'] as RolDePrueba[]) {
-      expect(rutasDeBarra(perfil(rol)).enBarra).toEqual(['/reportes', '/usuarios', '/auditoria']);
-    }
+  it('el dueño tiene en la barra Reportes, Usuarios y Auditoría', function () {
+    expect(rutasDeBarra(perfil('dueno')).enBarra).toEqual(['/reportes', '/usuarios', '/auditoria']);
   });
 
   it('si el rol no tiene preferidas visibles, la barra toma las primeras cuatro', function () {

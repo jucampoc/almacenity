@@ -217,12 +217,6 @@ describe('Despacho de entregas (e2e)', function () {
       expect(Object.keys(tablero).sort()).toEqual(['asignados', 'repartidores', 'sinAsignar']);
     });
 
-    it('el desarrollador accede', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
-      await despacho(desarrollador.token);
-    });
-
     it.each([
       [
         'distribuidor, aunque gestiona entregas',
@@ -462,10 +456,10 @@ describe('Despacho de entregas (e2e)', function () {
       });
     });
 
-    it('excluye al desarrollador activo aunque tenga todos los permisos, y conserva su acceso', async function () {
+    it('excluye al desarrollador activo', async function () {
       const desarrollador = await crearUsuarioPrueba('024', 'desarrollador');
 
-      expect(idsRepartidores(await despacho(desarrollador.token))).not.toContain(desarrollador.id);
+      expect(idsRepartidores(await despacho())).not.toContain(desarrollador.id);
     });
 
     it('un permiso distinto concedido no vuelve elegible a un usuario', async function () {
@@ -547,15 +541,15 @@ describe('Despacho de entregas (e2e)', function () {
         });
       });
 
-      it('el desarrollador asigna aunque no sea elegible como repartidor', async function () {
+      it('el desarrollador recibe 403 sin asignar (D156)', async function () {
         const desarrollador = await crearUsuarioPrueba('030', 'desarrollador');
         const pedido = await crearPedido({ estado: 'empacado' });
 
         await asignar(pedido.numero, { repartidorId: idDistribuidor }, desarrollador.token).expect(
-          200,
+          403,
         );
 
-        expect((await leer(pedido.id)).distribuidorId).toBe(idDistribuidor);
+        expect((await leer(pedido.id)).distribuidorId).toBeNull();
       });
 
       it.each([

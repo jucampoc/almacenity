@@ -219,7 +219,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
     expect(await foto(facturas)).toEqual(antes);
   });
 
-  it('el desarrollador, con todos los permisos, tampoco registra cuadres', async function () {
+  it('el desarrollador tampoco registra cuadres', async function () {
     const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
     const facturas = await prepararEfectivo();
     const antes = await foto(facturas);

@@ -510,12 +510,26 @@ describe('Anulación de facturas (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('la encargada, el dueño y el desarrollador pueden anular', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-      for (const token of [tokenEncargada, tokenDueno, desarrollador.token]) {
+    it('la encargada y el dueño pueden anular', async function () {
+      for (const token of [tokenEncargada, tokenDueno]) {
         const creada = await crearFactura();
         await anular(creada.numero, { motivo: 'Motivo válido' }, token).expect(200);
       }
+    });
+
+    it('el desarrollador recibe 403 sin anular (D156)', async function () {
+      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
+      const creada = await crearFactura();
+
+      await anular(creada.numero, { motivo: 'Motivo válido' }, desarrollador.token).expect(403);
+
+      expect(
+        (
+          await prisma.factura.findUniqueOrThrow({
+            where: { empresaId_numero: { empresaId: EMPRESA_INICIAL_ID, numero: creada.numero } },
+          })
+        ).estado,
+      ).toBe('pendiente');
     });
 
     it.each([

@@ -26,11 +26,6 @@ const AVISO_SOLO_CONSULTA = 'Solo consulta: el cobro lo registra el repartidor.'
 
 const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
-const DESARROLLADOR: UsuarioDePrueba = {
-  id: 9,
-  nombre: 'Desarrollador',
-  rolPredeterminado: 'desarrollador',
-};
 const DISTRIBUIDOR: UsuarioDePrueba = {
   id: 4,
   nombre: 'Distribuidor',
@@ -116,7 +111,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
     it.each([
       ['la encargada', ENCARGADA],
       ['el dueño', DUENO],
-      ['el desarrollador', DESARROLLADOR],
       ['quien solo tiene cobros.ver_todos', SOLO_VER_TODOS],
     ])('%s ve Facturas por cobrar como primera sección', async function (_caso, usuario) {
       renderizarComo(usuario, '/cobros');
@@ -133,7 +127,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
     it.each([
       ['la encargada', ENCARGADA, false],
       ['el dueño', DUENO, false],
-      ['el desarrollador', DESARROLLADOR, false],
       ['quien solo tiene cobros.ver_todos', SOLO_VER_TODOS, true],
     ])('%s ve el aviso de solo consulta: %s', async function (_caso, usuario, soloConsulta) {
       renderizarComo(usuario, '/cobros');
@@ -161,7 +154,6 @@ describe('PaginaCobros: facturas por cobrar en modo de consulta', function () {
     it.each([
       ['la encargada', ENCARGADA],
       ['el dueño', DUENO],
-      ['el desarrollador', DESARROLLADOR],
     ])('%s puede registrar en las facturas con disponible', async function (_caso, usuario) {
       renderizarComo(usuario, '/cobros');
 

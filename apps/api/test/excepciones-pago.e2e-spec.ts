@@ -600,7 +600,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       const entregada = await accion(
         excepcion.id,
         { accion: 'entregar_a_bodega', entregadoPorId: encargada.id, recibidoPorId: dueno.id },
-        desarrollador,
+        dueno,
       ).expect(201);
       const devuelta = await accion(
         excepcion.id,
@@ -618,7 +618,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         tipo: 'entregado_a_bodega',
         entregadoPor: { id: encargada.id },
         recibidoPor: { id: dueno.id },
-        registradoPor: { id: desarrollador.id },
+        registradoPor: { id: dueno.id },
         custodioResultante: { id: dueno.id },
       });
       expect(eventos[2]).toMatchObject({
@@ -855,19 +855,19 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
       return excepcionDe(pago);
     }
 
-    it('dueño, encargada y desarrollador consultan y resuelven', async function () {
+    it('dueño y encargada consultan y resuelven', async function () {
       const excepcion = await abierta();
 
-      for (const cuenta of [dueno, encargada, desarrollador]) {
+      for (const cuenta of [dueno, encargada]) {
         await detalle(excepcion.id, cuenta).expect(200);
       }
-      await accion(excepcion.id, { accion: 'marcar_no_recibida' }, desarrollador).expect(201);
+      await accion(excepcion.id, { accion: 'marcar_no_recibida' }, dueno).expect(201);
     });
 
-    it('empacador, repartidor y cliente reciben 403, y sin sesión 401', async function () {
+    it('empacador, repartidor, cliente y desarrollador reciben 403, y sin sesión 401', async function () {
       const excepcion = await abierta();
 
-      for (const cuenta of [empacador, distribuidor, cliente]) {
+      for (const cuenta of [empacador, distribuidor, cliente, desarrollador]) {
         const consulta = await detalle(excepcion.id, cuenta).expect(403);
         expect((consulta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
         await accion(excepcion.id, { accion: 'marcar_no_recibida' }, cuenta).expect(403);

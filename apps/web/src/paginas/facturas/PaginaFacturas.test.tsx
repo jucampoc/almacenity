@@ -902,10 +902,6 @@ describe('PaginaFacturas', function () {
       ['la encargada', ENCARGADA],
       ['el dueño', { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' as const }],
       [
-        'el desarrollador',
-        { id: 7, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' as const },
-      ],
-      [
         'un empacador con facturas.ver concedido',
         {
           id: 3,
@@ -930,6 +926,10 @@ describe('PaginaFacturas', function () {
         { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' as const },
       ],
       ['el cliente', { id: 5, nombre: 'Cliente', rolPredeterminado: 'cliente' as const }],
+      [
+        'el desarrollador',
+        { id: 7, nombre: 'Desarrollador', rolPredeterminado: 'desarrollador' as const },
+      ],
       [
         'quien solo tiene facturas.emitir',
         {

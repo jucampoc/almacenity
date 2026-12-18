@@ -907,7 +907,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D153 | Código inicial y nombres reservados: el subdominio actual se usa como código inicial solo si cumple D146 y no está reservado por D21; en caso contrario, un operador asigna un código válido, único y estable. Al código se le aplica la lista de nombres reservados de D21. El código sigue siendo público, no secreto y no concede acceso; cada solicitud valida la membresía y los permisos correspondientes. Precisa D21, D98, D107, D133 y D146 |
 | D154 | *Precisada por D167.* *Precisada por D157, D158 y D159. Entrega 1 (sección 8.1): desactivación, reactivación, pedidos e historial con el perfil inactivo y auditoría implementados y probados en una base desechable; la migración del historial no se ha aplicado en ninguna base real.* Perfiles de clientes inactivos: desactivar un perfil de cliente conserva el perfil y su historial de pedidos; no borra datos. La cuenta de acceso vinculada sigue funcionando, pero no puede comprar usando ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. Un teléfono de contacto asociado a un perfil inactivo puede reutilizarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151. Precisa D110, D111, D137 y D151 y HU-21 |
 | D155 | *Precisada por D157: con el permiso, la Encargada desactiva perfiles, pero no los reactiva.* *Entrega 1 (sección 8.1): cumplido y probado.* `clientes.gestionar` y el rol Encargada: el permiso no se asigna por defecto al rol Encargada. El Administrador de la empresa puede asignarlo explícitamente a ese rol en su empresa. El permiso sigue limitado a la empresa y se valida en la API. Precisa D106, D107 y D127 y HU-21 |
-| D156 | *Precisada por D160. Sin implementar: el desarrollador aún usa los flujos heredados y tiene todos los permisos (sección 8.1).* Desarrollador y credenciales de cuentas empresariales: el desarrollador no puede establecer contraseñas ni sustituir el correo de acceso de cuentas empresariales. La recuperación se hace por los flujos aprobados o, si no hay factores disponibles, por el soporte central conforme a D129 y D135. La clase `desarrollador` mantiene el MFA de D152 y no obtiene acceso comercial por defecto. Precisa D101, D117, D123, D129, D135, D148 y D152 |
+| D156 | *Precisada por D160. Implementada: la entrega 7 retiró los flujos heredados (sección 8.7) y el desarrollador solo conserva los permisos de plataforma del catálogo (sección 8.29).* Desarrollador y credenciales de cuentas empresariales: el desarrollador no puede establecer contraseñas ni sustituir el correo de acceso de cuentas empresariales. La recuperación se hace por los flujos aprobados o, si no hay factores disponibles, por el soporte central conforme a D129 y D135. La clase `desarrollador` mantiene el MFA de D152 y no obtiene acceso comercial por defecto. Precisa D101, D117, D123, D129, D135, D148 y D152 |
 | D157 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable.* Reactivación de perfiles de clientes: `POST /api/ventas/clientes/:id/reactivar` queda reservada al Administrador de la empresa. La desactivación sigue disponible para quien tenga `clientes.gestionar`. La API verifica el permiso, la clase de quien actúa y la empresa propietaria del perfil. Precisa D154 y D155 |
 | D158 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable.* Pedidos e historial de un perfil inactivo: el perfil no puede usarse para crear pedidos nuevos. Desactivarlo no cancela ni modifica pedidos existentes ni pendientes. La persona que conserva acceso a la cuenta puede consultar su historial de pedidos asociado a ese perfil, aunque esté inactivo. Precisa D154 y HU-19 |
 | D159 | *Entrega 1 (sección 8.1): implementada y probada en una base desechable; migración sin aplicar en ninguna base real.* Auditoría del estado de los perfiles: se registra quién desactivó o reactivó cada perfil y cuándo, sin credenciales ni datos innecesarios. Precisa D154 |
@@ -1470,12 +1470,12 @@ Se conservan como flujos heredados de transición solo para mantener el acceso d
 
 #### Pendiente
 
-- **Acceso comercial del desarrollador (D156).** D156 dice que la clase `desarrollador` no obtiene acceso comercial por defecto. El código le sigue dando todos los permisos (`calcularPermisosDeRol`), también los de negocio y los de perfiles de clientes. No se cambió en esta entrega, y requiere diseñar el acceso del soporte (D6, D148).
+- **Acceso comercial del desarrollador (D156).** No se cambió en esta entrega; se retiró después (sección 8.29). El acceso del soporte a datos de una empresa (D6, D148) sigue sin diseñar y no lo reemplaza.
 - **MFA del desarrollador (D152)** y de las cuentas administrativas (D108, D114): implementado en la entrega 6 (sección 8.6).
 - **Puntos de perfiles inactivos que ninguna decisión fija** (D157 a D159 resolvieron los demás):
   - editar o cancelar un pedido pendiente: la persona titular recibe 403 en `PUT` y `POST …/cancelar` de «Mis pedidos» mientras el perfil esté inactivo (conducta que ya existía); los empleados siguen pudiendo editarlo o cancelarlo según sus permisos;
   - consulta del historial de estado (`clientes_estado_historial`): se registra, pero no hay ruta ni pantalla para verlo.
-- **Retiro del acceso del desarrollador** a los flujos heredados: hecho en la entrega 7 con el retiro de las rutas (D160). D156 sigue sin implementar en lo que respecta al acceso comercial por defecto.
+- **Retiro del acceso del desarrollador** a los flujos heredados: hecho en la entrega 7 con el retiro de las rutas (D160). El acceso comercial por defecto se retiró después (sección 8.29).
 
 #### Registro heredado de HU-12 (transitorio, no conforme)
 
@@ -1985,7 +1985,7 @@ No se comprobó:
 - `POST /api/seguridad/correo-acceso/confirmar` cambia el correo, lo deja verificado, sube `version_credencial` (revoca sesiones) y avisa al correo anterior.
 - Ningún administrador ni el desarrollador sustituye el correo de otra persona: `PATCH /api/seguridad/usuarios/:id` y `PATCH /api/seguridad/perfil` ya no aceptan `correo` (400).
 
-**Retiro de los flujos heredados (D156, D160).** Se eliminaron `POST /api/seguridad/usuarios`, `PUT /api/seguridad/usuarios/:id/contrasena` y el cambio de correo ajeno, junto con la marca `@FlujoHeredado`. Es un control efectivo: las rutas responden 404 para todos, también para el desarrollador. Las rutas nuevas de administración rechazan al desarrollador con 403, porque exigen la clase `dueno` (alcance `usuarios`) o `dueno`/`empleado` (alcance `empleados`). Se conserva el inicio de sesión heredado por teléfono para las cuentas que tienen teléfono; la contracción (entrega 11) lo retira. D156 sigue sin implementar en lo que respecta al acceso comercial por defecto del desarrollador.
+**Retiro de los flujos heredados (D156, D160).** Se eliminaron `POST /api/seguridad/usuarios`, `PUT /api/seguridad/usuarios/:id/contrasena` y el cambio de correo ajeno, junto con la marca `@FlujoHeredado`. Es un control efectivo: las rutas responden 404 para todos, también para el desarrollador. Las rutas nuevas de administración rechazan al desarrollador con 403, porque exigen la clase `dueno` (alcance `usuarios`) o `dueno`/`empleado` (alcance `empleados`). Se conserva el inicio de sesión heredado por teléfono para las cuentas que tienen teléfono; la contracción (entrega 11) lo retira. El acceso comercial por defecto del desarrollador se retiró después (sección 8.29).
 
 **Criterio de revocación y MFA al cambiar roles.** El trigger de la entrega 4 sube `version_credencial` al cambiar rol, clase, contraseña, correo o estado, y eso revoca todas las sesiones centrales. El JWT heredado lleva `vc`, pero `validarSesion` solo lo compara en las cuentas que exigen MFA, como en la entrega 6: si un empleado recibe `empleados.gestionar` por un cambio de rol o por un permiso nuevo en su rol, su JWT sin `mfa` deja de valer desde la siguiente solicitud y el siguiente ingreso exige el MFA. Para las cuentas sin MFA se conservó la regla documentada de que un cambio de rol o de permisos aplica desde la siguiente solicitud con el mismo token. **Límite conocido:** un restablecimiento o un cambio de correo no revoca el JWT heredado de una cuenta sin MFA (sí sus sesiones centrales); dura hasta su vencimiento (`JWT_EXPIRACION`) y desaparece con la contracción.
 
@@ -2008,7 +2008,6 @@ No se comprobó:
 
 - textos legales, proveedor de correo y umbrales (tareas operativas);
 - la recuperación por el soporte central sin factores (D129), que sigue bloqueada;
-- el acceso comercial por defecto del desarrollador (D156);
 - la revocación del JWT heredado de cuentas sin MFA al cambiar el correo (límite conocido, se resuelve con la contracción); al restablecer la contraseña ya se revoca (D252, sección 8.28), y al cambiarla desde el perfil también (D253);
 - la reversión de la migración;
 - la revisión visual de las pantallas.
@@ -4179,3 +4178,43 @@ Resultados de la pantalla del personal y de la exigencia de sesión central (202
 - **Migraciones:** ninguna nueva.
 
 No hubo fallos intermedios. Las pruebas que cambiaban la contraseña con el JWT heredado se adaptaron, porque la ruta ya no lo acepta.
+
+### 8.29 Estado del acceso comercial del desarrollador (D156)
+
+**Implementado, sin migración.** D156 no enumera qué operaciones de plataforma conserva la clase `desarrollador`, así que conserva solo los permisos que el catálogo marca con ámbito `plataforma`. Hoy es uno: `permisos.administrar`.
+
+**Permisos.** `calcularPermisosDeRol` devuelve `PERMISOS_DESARROLLADOR` (`packages/tipos/src/permisos.ts`), que sale del ámbito del catálogo. No hay excepciones por clase en los guards ni en los servicios. Los permisos se leen en cada petición, así que aplica a las sesiones abiertas desde que se despliega esta versión.
+
+**Qué conserva:**
+
+- `GET /api/seguridad/permisos/catalogo`, `GET /api/seguridad/usuarios/:id/permisos` y `GET …/permisos/historial`;
+- su perfil, sus factores, su correo de acceso, su contraseña y sus sesiones (`@SoloSesion`);
+- el MFA obligatorio (D152), que depende de la clase y no de los permisos.
+
+**Qué pierde:** las demás rutas que exigen un permiso responden 403, también con llamadas directas a la API:
+
+- productos, costos, movimientos, ubicaciones, pedidos, facturas, entregas, cobros, devoluciones, reportes y clientes;
+- listar, ver y editar cuentas de usuario, y leer los roles, que son permisos de ámbito `dueno`.
+
+Tampoco recibe las notificaciones push de pedidos, aunque conserve una suscripción, ni puede quedar como receptor al entregar a la bodega el efectivo de una excepción de pago.
+
+**Web.** El desarrollador no ve ninguna sección de la empresa y sus rutas llevan a «Sin permiso». El inicio explica que la cuenta no tiene acceso a la información comercial. Conserva las páginas de su cuenta. La consulta de permisos sigue sin pantalla.
+
+**Consecuencias que requieren decisión:**
+
+- **Nadie administra cuentas de desarrollador desde la aplicación.** Antes un desarrollador podía cambiar el nombre de otro o desactivarlo. La API ya se lo niega, y un Administrador de la empresa nunca pudo. Las reglas del servicio («solo un desarrollador» y «debe quedar uno activo») se conservan, sin ninguna ruta que las alcance. No hay un reemplazo aprobado.
+- **El soporte con acceso a datos de una empresa (D6, D148) sigue sin diseñar.** Este cambio no lo sustituye ni crea una forma de conceder acceso comercial al desarrollador.
+
+Los pedidos, cobros y demás registros que un desarrollador creó antes conservan su autoría.
+
+**Pruebas.** `desarrollador-sin-acceso-comercial.e2e-spec.ts` recorre todas las rutas que exigen un permiso, las llama directamente con la sesión de un desarrollador y comprueba el 403 y que las tablas comerciales no cambian. Una ruta nueva queda cubierta sin editar la prueba; si acepta un permiso de plataforma, la prueba falla hasta que se revise. También comprueba que los cinco roles con cuenta en la semilla conservan sus permisos exactos.
+
+Resultados (2026-12-18), con un PostgreSQL desechable, ya eliminado:
+
+- **E2e completa:** 146 suites y 3325 pruebas, sin fallos.
+- **API:** 166 suites y 2527 pruebas unitarias.
+- **Web:** 149 archivos y 2167 pruebas.
+- **`build`, `lint`, `format:check` y tipos:** sin errores. Sin revisión visual.
+- **Migraciones:** ninguna nueva.
+
+Fallos intermedios: al cambiar el cálculo fallaron 69 pruebas e2e, 7 unitarias y 14 de la web que daban por hecho el acceso del desarrollador, y se adaptaron. Después fallaron dos e2e que esperaban el mensaje del servicio; ahora rechaza antes el guard.

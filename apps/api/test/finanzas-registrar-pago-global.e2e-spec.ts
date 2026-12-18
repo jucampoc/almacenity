@@ -50,7 +50,7 @@ interface Cuenta {
   token: string;
 }
 
-describe('Registro de cobros desde facturas por dueño, encargada y desarrollador (e2e)', function () {
+describe('Registro de cobros desde facturas por dueño y encargada (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let dueno: Cuenta;
@@ -211,12 +211,6 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
           return encargada;
         },
       ],
-      [
-        'el desarrollador',
-        function () {
-          return desarrollador;
-        },
-      ],
     ])(
       '%s registra el efectivo de una factura de otro repartidor, a su propio nombre y confirmado',
       async function (_caso, cuenta) {
@@ -271,6 +265,12 @@ describe('Registro de cobros desde facturas por dueño, encargada y desarrollado
         'el empacador',
         function () {
           return empacador.token;
+        },
+      ],
+      [
+        'el desarrollador',
+        function () {
+          return desarrollador.token;
         },
       ],
       [

@@ -16,8 +16,9 @@ export function PaginaInicio() {
       </div>
       {secciones.length === 0 && (
         <p className="text-texto-suave">
-          Tu rol todavía no tiene funciones asignadas. El Administrador de la empresa puede
-          asignártelas.
+          {usuario?.clase === 'desarrollador'
+            ? 'Tu cuenta de desarrollador no tiene acceso a la información comercial de la empresa.'
+            : 'Tu rol todavía no tiene funciones asignadas. El Administrador de la empresa puede asignártelas.'}
         </p>
       )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

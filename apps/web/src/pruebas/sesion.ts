@@ -1,5 +1,5 @@
 import {
-  PERMISOS,
+  PERMISOS_DESARROLLADOR,
   PERMISOS_ROL_PREDETERMINADO,
   type ClaseUsuario,
   type PerfilUsuario,
@@ -43,7 +43,9 @@ export function rolAsignadoDePrueba(rol: RolDePrueba): RolAsignado | null {
 }
 
 export function permisosDePrueba(rol: RolDePrueba): string[] {
-  return rol === 'desarrollador' ? [...PERMISOS] : [...PERMISOS_ROL_PREDETERMINADO[rol]];
+  return rol === 'desarrollador'
+    ? [...PERMISOS_DESARROLLADOR]
+    : [...PERMISOS_ROL_PREDETERMINADO[rol]];
 }
 
 export function crearPerfil(usuario: UsuarioDePrueba | PerfilUsuario): PerfilUsuario {

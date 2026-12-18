@@ -4,11 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hashSync } from 'bcryptjs';
-import {
-  CODIGO_EMPRESA_SUSPENDIDA,
-  PERMISOS,
-  PERMISOS_ROL_PREDETERMINADO,
-} from '@almacenity/tipos';
+import { CODIGO_EMPRESA_SUSPENDIDA, PERMISOS_ROL_PREDETERMINADO } from '@almacenity/tipos';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { SeguridadController } from './seguridad.controller';
@@ -350,7 +346,7 @@ describe('SeguridadService.iniciarSesion', function () {
       expect(sesion?.permisos).toEqual(['usuarios.gestionar', 'roles.administrar', 'reportes.ver']);
     });
 
-    it('el desarrollador tiene todos los permisos sin rol de empresa', async function () {
+    it('el desarrollador tiene solo los permisos de plataforma, sin rol de empresa', async function () {
       repositorioSimulado.buscarUsuarioVigente.mockResolvedValue(
         vigente({
           clase: 'desarrollador',
@@ -362,7 +358,7 @@ describe('SeguridadService.iniciarSesion', function () {
 
       const sesion = await servicio.obtenerUsuarioVigente(1, 1);
 
-      expect(sesion?.permisos).toEqual([...PERMISOS]);
+      expect(sesion?.permisos).toEqual(['permisos.administrar']);
       expect(sesion?.rolAsignado).toBeNull();
     });
 

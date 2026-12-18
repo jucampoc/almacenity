@@ -31,11 +31,6 @@ const registrarSimulado = vi.mocked(registrarPago);
 
 const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
 const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
-const DESARROLLADOR: UsuarioDePrueba = {
-  id: 9,
-  nombre: 'Desarrollador',
-  rolPredeterminado: 'desarrollador',
-};
 const SOLO_CONSULTA: UsuarioDePrueba = {
   id: 3,
   nombre: 'Empacador',
@@ -142,7 +137,6 @@ describe('PaginaFactura: registrar cobros', function () {
     it.each([
       ['el dueño', DUENO],
       ['la encargada', ENCARGADA],
-      ['el desarrollador', DESARROLLADOR],
     ])('%s ve el cobro con saldo, pendientes y disponible', async function (_caso, usuario) {
       renderizarComo(usuario, '/facturas/8');
 
@@ -168,17 +162,20 @@ describe('PaginaFactura: registrar cobros', function () {
       expect(cobroSimulado).not.toHaveBeenCalled();
     });
 
-    it('el distribuidor no entra al detalle de facturas', async function () {
-      const enrutador = renderizarComo(
-        { id: 4, nombre: 'Distribuidor', rolPredeterminado: 'distribuidor' },
-        '/facturas/8',
-      );
+    it.each(['distribuidor', 'desarrollador'] as const)(
+      'la cuenta %s no entra al detalle de facturas',
+      async function (rolPredeterminado) {
+        const enrutador = renderizarComo(
+          { id: 4, nombre: 'Usuario', rolPredeterminado },
+          '/facturas/8',
+        );
 
-      await waitFor(function () {
-        expect(enrutador.state.location.pathname).toBe('/sin-permiso');
-      });
-      expect(cobroSimulado).not.toHaveBeenCalled();
-    });
+        await waitFor(function () {
+          expect(enrutador.state.location.pathname).toBe('/sin-permiso');
+        });
+        expect(cobroSimulado).not.toHaveBeenCalled();
+      },
+    );
 
     it('una factura anulada no ofrece cobro ni lo consulta', async function () {
       obtenerSimulado.mockResolvedValue(crearDetalle({ estado: 'anulada' }));

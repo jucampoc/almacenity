@@ -414,11 +414,8 @@ describe('Pedidos por empacar (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el empacador y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('el empacador accede', async function () {
       await consultar('', tokenEmpacador);
-      await consultar('', desarrollador.token);
     });
 
     it.each([

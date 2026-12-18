@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
-  PERMISOS,
+  PERMISOS_DESARROLLADOR,
   PERMISOS_ROL_PREDETERMINADO,
   type RolPredeterminado,
   type SolicitudAccionExcepcionPago,
@@ -209,7 +209,7 @@ describe('ExcepcionesService.ejecutarAccion', function () {
     activo = true,
   ) {
     const delRol: readonly string[] =
-      rol === 'desarrollador' ? PERMISOS : PERMISOS_ROL_PREDETERMINADO[rol];
+      rol === 'desarrollador' ? PERMISOS_DESARROLLADOR : PERMISOS_ROL_PREDETERMINADO[rol];
     return {
       id,
       activo,
@@ -453,6 +453,10 @@ describe('ExcepcionesService.ejecutarAccion', function () {
         new ConflictException(MENSAJE_PERSONA_INVALIDA),
       );
       repositorio.buscarUsuario.mockResolvedValueOnce(usuario(2, 'empacador'));
+      await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
+        new ConflictException(MENSAJE_RECEPTOR_NO_ELEGIBLE),
+      );
+      repositorio.buscarUsuario.mockResolvedValueOnce(usuario(2, 'desarrollador'));
       await expect(servicio.ejecutarAccion(7, entrega(), 2)).rejects.toEqual(
         new ConflictException(MENSAJE_RECEPTOR_NO_ELEGIBLE),
       );

@@ -153,10 +153,8 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
   });
 
   describe('autorización', function () {
-    it('el dueño, la encargada, el distribuidor y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
-      for (const token of [tokenDueno, tokenEncargada, tokenDistribuidor, desarrollador.token]) {
+    it('el dueño, la encargada y el distribuidor acceden', async function () {
+      for (const token of [tokenDueno, tokenEncargada, tokenDistribuidor]) {
         const respuesta = await como(token, RUTA).expect(200);
         expect(Array.isArray(respuesta.body)).toBe(true);
       }
@@ -418,11 +416,10 @@ describe('Clientes para el filtro de pedidos (e2e)', function () {
     }
 
     describe('autorización', function () {
-      it('el dueño, la encargada y el desarrollador resuelven un cliente con pedidos', async function () {
-        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
+      it('el dueño y la encargada resuelven un cliente con pedidos', async function () {
         const cliente = await crearClienteConPedido(`${PREFIJO_NOMBRE} Acceso`);
 
-        for (const token of [tokenDueno, tokenEncargada, desarrollador.token]) {
+        for (const token of [tokenDueno, tokenEncargada]) {
           await expect(obtener(cliente.id, token)).resolves.toEqual({
             id: cliente.id,
             nombre: `${PREFIJO_NOMBRE} Acceso`,

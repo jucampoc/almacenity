@@ -138,9 +138,8 @@ describe('Administración de ubicaciones y cuartos (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('dueño, encargada y desarrollador crean y editan cuartos y cajas', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-      const tokens = [tokenDueno, tokenEncargada, desarrollador.token];
+    it('dueño y encargada crean y editan cuartos y cajas', async function () {
+      const tokens = [tokenDueno, tokenEncargada];
 
       for (const [indice, token] of tokens.entries()) {
         const cuarto = await crearCuarto(`${PREFIJO} ${indice}`, token);

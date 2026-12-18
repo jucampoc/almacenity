@@ -253,7 +253,7 @@ describe('Registro de devoluciones (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el desarrollador puede registrar', async function () {
+    it('el desarrollador recibe 403 sin crear nada (D156)', async function () {
       const escenario = await crearEscenario();
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
 
@@ -261,7 +261,9 @@ describe('Registro de devoluciones (e2e)', function () {
         escenario.numero,
         solicitud(escenario.detalleSimple),
         desarrollador.token,
-      ).expect(201);
+      ).expect(403);
+
+      await sinDevoluciones(escenario);
     });
 
     it.each([

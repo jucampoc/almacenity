@@ -132,9 +132,11 @@ describe('permiso roles.administrar', function () {
     });
   });
 
-  it('lo tienen el dueño y el desarrollador; ningún empleado ni cliente, aunque su rol lo guarde', function () {
+  it('lo tiene el dueño; ningún desarrollador, empleado ni cliente, aunque su rol lo guarde', function () {
     expect(calcularPermisosDeRol('dueno', [])).toContain('roles.administrar');
-    expect(calcularPermisosDeRol('desarrollador', [])).toContain('roles.administrar');
+    expect(calcularPermisosDeRol('desarrollador', ['roles.administrar'])).not.toContain(
+      'roles.administrar',
+    );
     for (const rol of EMPLEADOS) {
       expect(PERMISOS_ROL_PREDETERMINADO[rol]).not.toContain('roles.administrar');
     }

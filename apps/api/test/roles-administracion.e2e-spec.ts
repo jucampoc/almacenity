@@ -25,8 +25,7 @@ const PREFIJO_ROL = 'Admin roles e2e';
 const CONTRASENA_PRUEBA = 'clave-roles-e2e';
 const MENSAJE_ROL_DE_DESARROLLADOR =
   'El rol de un desarrollador no se asigna ni se cambia desde una empresa';
-const MENSAJE_SOLO_ADMINISTRACION =
-  'Solo el Administrador de la empresa puede administrar roles y usuarios';
+const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 
 type Metodo = 'get' | 'post' | 'patch' | 'delete';
 
@@ -218,7 +217,8 @@ describe('Administración de roles por empresa (e2e)', function () {
 
     it('solo quien tiene roles.administrar lista los roles', async function () {
       await como(tokenEncargada, 'get', '/seguridad/roles').expect(403);
-      await como(tokenDesarrollador, 'get', '/seguridad/roles').expect(200);
+      await como(tokenDesarrollador, 'get', '/seguridad/roles').expect(403);
+      await como(tokenDueno, 'get', '/seguridad/roles').expect(200);
     });
   });
 
@@ -412,7 +412,7 @@ describe('Administración de roles por empresa (e2e)', function () {
         },
       ]) {
         const respuesta = await peticion().expect(403);
-        expect(mensaje(respuesta)).toBe(MENSAJE_SOLO_ADMINISTRACION);
+        expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
       }
 
       expect(
@@ -442,14 +442,14 @@ describe('Administración de roles por empresa (e2e)', function () {
           rolId: rol.id,
         })
         .expect(403);
-      expect(mensaje(creado)).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect(mensaje(creado)).toBe(MENSAJE_SIN_PERMISO);
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}800` } })).toBe(0);
 
       const usuario = await crearUsuarioConRol(rol.id);
       const ascendido = await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${usuario.id}`)
         .send({ rolId: dueno.id })
         .expect(403);
-      expect(mensaje(ascendido)).toBe(MENSAJE_SOLO_ADMINISTRACION);
+      expect(mensaje(ascendido)).toBe(MENSAJE_SIN_PERMISO);
       expect(
         await prisma.usuario.findUniqueOrThrow({
           where: { id: usuario.id },
@@ -502,7 +502,7 @@ describe('Administración de roles por empresa (e2e)', function () {
         },
       ]) {
         const respuesta = await peticion().expect(403);
-        expect(mensaje(respuesta)).toBe('No tienes permiso para realizar esta acción');
+        expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
       }
       expect(await prisma.usuario.count({ where: { telefono: `${PREFIJO_TELEFONO}802` } })).toBe(0);
     });
@@ -520,8 +520,8 @@ describe('Administración de roles por empresa (e2e)', function () {
 
       for (const [token, id, esperado] of [
         [tokenDueno, otro.id, MENSAJE_ROL_DE_DESARROLLADOR],
-        [tokenDesarrollador, otro.id, MENSAJE_SOLO_ADMINISTRACION],
-        [tokenDesarrollador, idDesarrollador, MENSAJE_SOLO_ADMINISTRACION],
+        [tokenDesarrollador, otro.id, MENSAJE_SIN_PERMISO],
+        [tokenDesarrollador, idDesarrollador, MENSAJE_SIN_PERMISO],
       ] as const) {
         for (const rolId of destinos) {
           const respuesta = await como(token, 'patch', `/seguridad/usuarios/${id}`)
@@ -548,7 +548,7 @@ describe('Administración de roles por empresa (e2e)', function () {
         const rolAjeno = await prisma.rolEmpresa.findFirstOrThrow({
           where: { empresaId: ajena.id, clase: 'empleado' },
         });
-        await como(tokenDesarrollador, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(404);
+        await como(tokenDesarrollador, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(403);
         await como(tokenDueno, 'get', `/seguridad/roles/${rolAjeno.id}`).expect(404);
         await como(tokenDueno, 'patch', `/seguridad/roles/${rolAjeno.id}`)
           .send({ nombre: 'Cambiado', versionEsperada: rolAjeno.actualizadoEn.toISOString() })

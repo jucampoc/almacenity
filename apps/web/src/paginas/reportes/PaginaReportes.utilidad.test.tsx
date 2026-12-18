@@ -28,11 +28,6 @@ const DIA_BOGOTA = new Intl.DateTimeFormat('es-CO', {
 });
 
 const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
-const DESARROLLADOR: UsuarioDePrueba = {
-  id: 9,
-  nombre: 'Desarrollador',
-  rolPredeterminado: 'desarrollador',
-};
 const DUENO_SIN_COSTOS: UsuarioDePrueba = {
   ...DUENO,
   permisos: PERMISOS_ROL_PREDETERMINADO.dueno.filter(function (permiso) {
@@ -142,7 +137,6 @@ describe('PaginaReportes: utilidad bruta', function () {
   describe('permisos', function () {
     it.each([
       ['el dueño', DUENO],
-      ['el desarrollador', DESARROLLADOR],
       ['una encargada con reportes.ver concedido', ENCARGADA_CON_REPORTES],
     ])('%s con costos.ver ve ambos informes bajo un solo título', async function (_caso, usuario) {
       abrir(usuario);

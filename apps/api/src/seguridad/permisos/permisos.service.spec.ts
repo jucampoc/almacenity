@@ -160,12 +160,12 @@ describe('PermisosService', function () {
       ]);
     });
 
-    it('el desarrollador muestra todos los efectivos', async function () {
+    it('el desarrollador muestra solo los de plataforma', async function () {
       repositorio.buscarUsuarioConRol.mockResolvedValue(crearUsuario('desarrollador'));
 
       const permisos = await servicio.obtenerPermisosUsuario(7);
 
-      expect(permisos.efectivos).toEqual([...PERMISOS]);
+      expect(permisos.efectivos).toEqual(['permisos.administrar']);
       expect(permisos.rolAsignado).toBeNull();
     });
 

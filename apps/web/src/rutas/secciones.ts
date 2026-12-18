@@ -283,7 +283,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Reportes',
     icono: ChartColumn,
     permisos: ['reportes.ver'],
-    enBarra: ['dueno', 'desarrollador'],
+    enBarra: ['dueno'],
     paginas: [
       { elemento: createElement(PaginaReportes, { seccion: 'resumen' }) },
       { ruta: 'facturacion', elemento: createElement(PaginaReportes, { seccion: 'facturacion' }) },
@@ -294,7 +294,7 @@ export const SECCIONES: Seccion[] = [
     ruta: '/usuarios',
     etiqueta: 'Usuarios',
     icono: Users,
-    enBarra: ['dueno', 'desarrollador'],
+    enBarra: ['dueno'],
     permisos: ['usuarios.gestionar'],
     paginas: [
       { elemento: createElement(PaginaUsuarios) },
@@ -348,7 +348,7 @@ export const SECCIONES: Seccion[] = [
     etiqueta: 'Auditoría',
     icono: ShieldCheck,
     permisos: ['auditoria.ver'],
-    enBarra: ['dueno', 'desarrollador'],
+    enBarra: ['dueno'],
   },
 ];
 

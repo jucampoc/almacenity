@@ -25,6 +25,7 @@ import {
   borrarHistorialPermisosDePrueba,
   clientePropietario,
 } from './propietario';
+import { cambiarUsuarioComoDesarrollador } from './acceso-desarrollador';
 
 const VIOLA_POLITICA = '42501';
 const TABLAS = ['suscripciones_push', 'usuario_permisos_historial', 'usuarios'] as const;
@@ -543,7 +544,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
       expect((ajena.body as { message: string }).message).toBe(MENSAJE_SUSCRIPCION_AJENA);
     });
 
-    it('la regla del último desarrollador activo cuenta todas las empresas con la función acotada, también desde la api', async function () {
+    it('la regla del último desarrollador activo cuenta todas las empresas con la función acotada, también desde el servicio', async function () {
       const global = await enTransaccionApp(EMPRESA_INICIAL_ID, async function (cliente) {
         const { rows } = await cliente.query<{ total: number }>(
           'SELECT contar_desarrolladores_activos() AS "total"',
@@ -559,10 +560,15 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
       expect(global.funcion).toBe(real);
       expect(global.visibles).toBeLessThan(real);
 
-      const tokenDesarrollador = await entrar(telefono('02'), CONTRASENA, HOST_A);
-      await como(tokenDesarrollador, 'patch', `/seguridad/usuarios/${desarrolladoresA[1]}`)
-        .send({ activo: false })
-        .expect(200);
+      expect(
+        await cambiarUsuarioComoDesarrollador(
+          app,
+          EMPRESA_INICIAL_ID,
+          desarrolladoresA[0],
+          desarrolladoresA[1],
+          { activo: false },
+        ),
+      ).toMatchObject({ status: 200 });
 
       const activos = await clientePropietario().usuario.findMany({
         where: { id: { in: [...desarrolladoresA, desarrolladorB] } },

@@ -396,12 +396,10 @@ describe('Buscar pedido para devolución (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('la encargada y el desarrollador acceden', async function () {
+    it('la encargada accede', async function () {
       const escenario = await crearEscenario();
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
 
       await obtener(escenario.numero, tokenEncargada);
-      await obtener(escenario.numero, desarrollador.token);
     });
 
     it.each([
@@ -750,11 +748,8 @@ describe('Buscar pedido para devolución (e2e)', function () {
     });
 
     describe('permisos', function () {
-      it('la encargada y el desarrollador acceden', async function () {
-        const desarrollador = await crearUsuarioPrueba('010', 'desarrollador');
-
+      it('la encargada accede', async function () {
         await pagina('', tokenEncargada);
-        await pagina('', desarrollador.token);
       });
 
       it.each([

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
-  PERMISOS,
+  PERMISOS_DESARROLLADOR,
   PERMISOS_ROL_PREDETERMINADO,
   type SolicitudEditarPedido,
 } from '@almacenity/tipos';
@@ -227,6 +227,12 @@ describe('verificarAcceso', function () {
       DISTRIBUIDOR_ACTOR,
       ForbiddenException,
     ],
+    [
+      'un desarrollador con un pedido que no creó',
+      bloqueado({ creadoPorId: 99 }),
+      { tipo: 'empleado', usuarioId: 2, permisos: PERMISOS_DESARROLLADOR },
+      ForbiddenException,
+    ],
   ] as const)('rechaza %s', function (_caso, fila, actor, Excepcion) {
     expect(function () {
       verificarAcceso(fila, actor, 'pedidos.gestionar_todos');
@@ -238,14 +244,14 @@ describe('verificarAcceso', function () {
     expect(verificarAcceso(bloqueado(), DISTRIBUIDOR_ACTOR, 'pedidos.gestionar_todos')).toEqual(
       bloqueado(),
     );
-    for (const rol of ['encargada', 'dueno', 'desarrollador'] as const) {
+    for (const rol of ['encargada', 'dueno'] as const) {
       expect(
         verificarAcceso(
           ajeno,
           {
             tipo: 'empleado',
             usuarioId: 2,
-            permisos: rol === 'desarrollador' ? PERMISOS : PERMISOS_ROL_PREDETERMINADO[rol],
+            permisos: PERMISOS_ROL_PREDETERMINADO[rol],
           },
           'pedidos.gestionar_todos',
         ),

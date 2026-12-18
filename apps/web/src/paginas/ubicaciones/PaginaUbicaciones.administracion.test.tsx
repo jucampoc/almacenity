@@ -35,11 +35,6 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
 const DUENO: UsuarioDePrueba = { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' };
 const ENCARGADA: UsuarioDePrueba = { id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' };
 const EMPACADOR: UsuarioDePrueba = { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' };
-const DESARROLLADOR: UsuarioDePrueba = {
-  id: 9,
-  nombre: 'Desarrollador',
-  rolPredeterminado: 'desarrollador',
-};
 
 const CUARTOS: CuartoConCajas[] = [
   { id: 1, nombre: 'Cuarto 1', cajas: 2 },
@@ -115,7 +110,6 @@ describe('PaginaUbicaciones: administración de ubicaciones y cuartos', function
     it.each([
       ['el dueño', DUENO],
       ['la encargada', ENCARGADA],
-      ['el desarrollador', DESARROLLADOR],
     ])(
       '%s ve la pestaña Administrar con los cuartos, incluidos los vacíos',
       async function (_caso, usuario) {

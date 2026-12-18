@@ -263,13 +263,15 @@ describe('Confirmación de transferencias (e2e)', function () {
       expect(await leerPago(pago.id)).toMatchObject({ confirmado: true, confirmadoPorId: id() });
     });
 
-    it('el desarrollador confirma', async function () {
+    it('el desarrollador recibe 403 sin cambios (D156)', async function () {
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-      const { pago } = await crearTransferencia();
+      const { factura, pago } = await crearTransferencia();
+      const antes = await estadoDe(factura.id, pago.id);
 
-      await confirmar(pago.id, desarrollador.token).expect(200);
+      const respuesta = await confirmar(pago.id, desarrollador.token).expect(403);
 
-      expect((await leerPago(pago.id)).confirmadoPorId).toBe(desarrollador.id);
+      expect(mensaje(respuesta)).toBe(MENSAJE_SIN_PERMISO);
+      expect(await estadoDe(factura.id, pago.id)).toEqual(antes);
     });
 
     it.each([

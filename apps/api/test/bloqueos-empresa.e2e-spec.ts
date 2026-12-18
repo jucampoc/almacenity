@@ -10,6 +10,7 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MENSAJE_CLAVE_PAGO_REUTILIZADA } from './../src/finanzas/finanzas.service';
 import { MENSAJE_CLAVE_AJENA } from './../src/ventas/ventas.service';
+import { cambiarUsuarioComoDesarrollador, type ResultadoCambio } from './acceso-desarrollador';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import {
   HOST_EMPRESA_B,
@@ -60,7 +61,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
   let prisma: PrismaClient;
   let semilla: SemillaEmpresaB;
   let tokenDuenoA: string;
-  let tokenDesarrolladorB: string;
+  let idDesarrolladorB: number;
   let secuencia = 200;
 
   async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
@@ -77,6 +78,12 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       .set('Authorization', `Bearer ${token}`)
       .set('Host', hostDeToken(token))
       .send(cambios);
+  }
+
+  function desactivarComoDesarrolladorB(id: number): Promise<ResultadoCambio> {
+    return cambiarUsuarioComoDesarrollador(app, semilla.empresaId, idDesarrolladorB, id, {
+      activo: false,
+    });
   }
 
   async function crearUsuarioB(rol: RolDeSemilla): Promise<{ id: number; telefono: string }> {
@@ -112,9 +119,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     }
   }
 
-  async function quedaEsperando(
-    peticion: Promise<Response>,
-  ): Promise<{ pendiente: Promise<Response> }> {
+  async function quedaEsperando<T>(peticion: Promise<T>): Promise<{ pendiente: Promise<T> }> {
     let termino = false;
     const pendiente = peticion.then(function (respuesta) {
       termino = true;
@@ -142,12 +147,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     await borrarUsuarioPruebaA();
     semilla = await sembrarEmpresaB(prisma);
     tokenDuenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
-    const desarrolladorB = await crearUsuarioB('desarrollador');
-    tokenDesarrolladorB = await entrar(
-      desarrolladorB.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    idDesarrolladorB = (await crearUsuarioB('desarrollador')).id;
   });
 
   afterAll(async function () {
@@ -163,7 +163,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
 
       const respuestas = await Promise.all(
         duenos.map(function (id) {
-          return actualizarUsuario(tokenDesarrolladorB, id, { activo: false });
+          return desactivarComoDesarrolladorB(id);
         }),
       );
 
@@ -175,7 +175,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
       expect(estados).toEqual([200, 400]);
       const rechazada = respuestas.find(function (respuesta) {
         return respuesta.status === 400;
-      }) as Response;
+      }) as ResultadoCambio;
       expect((rechazada.body as { message: string }).message).toBe(MENSAJE_ULTIMO_DUENO);
       expect(
         await prisma.usuario.count({
@@ -201,9 +201,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         }),
       ).toBe(1);
 
-      const respuesta = await actualizarUsuario(tokenDesarrolladorB, semilla.usuarios.dueno.id, {
-        activo: false,
-      });
+      const respuesta = await desactivarComoDesarrolladorB(semilla.usuarios.dueno.id);
 
       expect(respuesta.status).toBe(400);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_ULTIMO_DUENO);
@@ -254,14 +252,11 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
 
     it('el último desarrollador activo sigue coordinado de forma global entre empresas', async function () {
       const otroDesarrollador = await crearUsuarioB('desarrollador');
-      let pendiente: Promise<Response> | undefined;
+      let pendiente: Promise<ResultadoCambio> | undefined;
 
       await conBloqueoTomado('usuarios.roles_activos', 0, async function () {
-        pendiente = (
-          await quedaEsperando(
-            actualizarUsuario(tokenDesarrolladorB, otroDesarrollador.id, { activo: false }),
-          )
-        ).pendiente;
+        pendiente = (await quedaEsperando(desactivarComoDesarrolladorB(otroDesarrollador.id)))
+          .pendiente;
       });
 
       expect((await pendiente)?.status).toBe(200);

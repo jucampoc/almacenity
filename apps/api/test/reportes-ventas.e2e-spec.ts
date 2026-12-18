@@ -158,11 +158,8 @@ describe('Reporte de ventas (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el dueño y el desarrollador acceden', async function () {
-      const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
-
+    it('el dueño accede', async function () {
       await reporte('2041-03-01', '2041-03-31');
-      await reporte('2041-03-01', '2041-03-31', desarrollador.token);
     });
 
     it.each([

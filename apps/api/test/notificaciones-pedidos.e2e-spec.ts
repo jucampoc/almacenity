@@ -341,12 +341,10 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       const numero = (respuesta.body as { numero: number }).numero;
 
       await esperarHasta(function () {
-        return proveedor.enviar.mock.calls.length >= 3;
+        return proveedor.enviar.mock.calls.length >= 2;
       });
       await esperar(ESPERA_SIN_ENVIOS_MS);
-      expect(enviados().sort()).toEqual(
-        [endpoint('desarrollador'), endpoint('dueno'), endpoint('encargada')].sort(),
-      );
+      expect(enviados().sort()).toEqual([endpoint('dueno'), endpoint('encargada')].sort());
       const carga = JSON.parse(proveedor.enviar.mock.calls[0][1]) as NotificacionPush;
       expect(carga).toEqual({
         titulo: 'Pedido nuevo',
@@ -385,10 +383,10 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
         });
 
       await esperarHasta(function () {
-        return proveedor.enviar.mock.calls.length >= 2;
+        return proveedor.enviar.mock.calls.length >= 1;
       });
       await esperar(ESPERA_SIN_ENVIOS_MS);
-      expect(enviados().sort()).toEqual([endpoint('desarrollador'), endpoint('dueno')].sort());
+      expect(enviados().sort()).toEqual([endpoint('dueno')]);
     });
 
     it('un pedido fallido no envía notificaciones', async function () {
@@ -408,13 +406,13 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       const clave = randomUUID();
       await crearPedidoCliente(201, clave);
       await esperarHasta(function () {
-        return proveedor.enviar.mock.calls.length >= 3;
+        return proveedor.enviar.mock.calls.length >= 2;
       });
 
       await crearPedidoCliente(200, clave);
 
       await esperar(ESPERA_SIN_ENVIOS_MS);
-      expect(proveedor.enviar).toHaveBeenCalledTimes(3);
+      expect(proveedor.enviar).toHaveBeenCalledTimes(2);
     });
 
     it('la respuesta no espera al proveedor push', async function () {
@@ -443,7 +441,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
         await prisma.pedido.count({ where: { id: (respuesta.body as { id: number }).id } }),
       ).toBe(1);
       await esperarHasta(function () {
-        return proveedor.enviar.mock.calls.length >= 3;
+        return proveedor.enviar.mock.calls.length >= 2;
       });
       let restantes: string[] = [];
       await esperarHasta(function () {
@@ -465,7 +463,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       try {
         await crearPedidoCliente(201);
         await esperarHasta(function () {
-          return proveedor.enviar.mock.calls.length >= 2;
+          return proveedor.enviar.mock.calls.length >= 1;
         });
         await esperar(ESPERA_SIN_ENVIOS_MS);
         expect(enviados()).not.toContain(endpoint('dueno'));

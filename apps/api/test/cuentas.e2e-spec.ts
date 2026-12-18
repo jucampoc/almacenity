@@ -939,7 +939,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
           .expect(404);
         await como(token, 'patch', `/usuarios/${objetivo.id}`)
           .send({ correo: correoNuevo('ajeno') })
-          .expect(400);
+          .expect(token === tokenDueno ? 400 : 403);
       }
       await request(app.getHttpServer())
         .post('/api/seguridad/invitaciones/aceptar')

@@ -113,9 +113,8 @@ describe('PushService', function () {
         destino('dueno-celular').endpoint,
         destino('dueno-pc').endpoint,
         destino('encargada').endpoint,
-        destino('desarrollador').endpoint,
       ]);
-      expect(resultado).toEqual({ enviadas: 4, expiradas: 0, fallidas: 0 });
+      expect(resultado).toEqual({ enviadas: 3, expiradas: 0, fallidas: 0 });
     });
 
     it('respeta los permisos del rol de cada usuario', async function () {

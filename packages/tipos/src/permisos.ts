@@ -308,6 +308,8 @@ export function permisosDelAmbito(ambito: AmbitoPermiso): Permiso[] {
 
 export const PERMISOS_OBLIGATORIOS_DUENO: readonly Permiso[] = permisosDelAmbito('dueno');
 
+export const PERMISOS_DESARROLLADOR: readonly Permiso[] = permisosDelAmbito('plataforma');
+
 export const PERMISOS_ROL_CLIENTE: readonly Permiso[] = permisosDelAmbito('cliente');
 
 const AMBITOS_POR_CLASE: Record<ClaseRolEmpresa, readonly AmbitoPermiso[]> = {
@@ -326,7 +328,7 @@ export function calcularPermisosDeRol(
   permisosDelRol: readonly string[],
 ): Permiso[] {
   if (clase === 'desarrollador') {
-    return [...PERMISOS];
+    return [...PERMISOS_DESARROLLADOR];
   }
   const asignados = new Set<string>(permisosDelRol);
   if (clase === 'dueno') {

@@ -3,8 +3,10 @@ import {
   CATALOGO_PERMISOS,
   CLASE_ROL_PREDETERMINADO,
   PERMISOS,
+  PERMISOS_DESARROLLADOR,
   PERMISOS_ROL_PREDETERMINADO,
   permisoAsignableAClase,
+  permisosDelAmbito,
   ROLES_PREDETERMINADOS,
   type ClaseUsuario,
   type RolPredeterminado,
@@ -41,9 +43,9 @@ describe('permiso entregas.asignar', function () {
     expect(PERMISOS).toContain('entregas.asignar');
   });
 
-  it('lo traen el Dueño y la Encargada predeterminados, y el desarrollador siempre', function () {
+  it('lo traen el Dueño y la Encargada predeterminados, y no el desarrollador', function () {
     expect(predeterminadosCon('entregas.asignar')).toEqual(['dueno', 'encargada']);
-    expect(calcularPermisosDeRol('desarrollador', [])).toContain('entregas.asignar');
+    expect(calcularPermisosDeRol('desarrollador', [])).not.toContain('entregas.asignar');
   });
 
   it('el Distribuidor conserva entregas.gestionar y no asigna', function () {
@@ -132,8 +134,13 @@ describe('calcularPermisosDeRol con los roles predeterminados', function () {
     },
   );
 
-  it('el desarrollador siempre tiene todos', function () {
-    expect(calcularPermisosDeRol('desarrollador', [])).toEqual([...PERMISOS]);
+  it('el desarrollador solo tiene los permisos de plataforma del catálogo (D156)', function () {
+    expect(calcularPermisosDeRol('desarrollador', [])).toEqual(['permisos.administrar']);
+    expect(PERMISOS_DESARROLLADOR).toEqual(permisosDelAmbito('plataforma'));
+  });
+
+  it('el desarrollador no recibe permisos de otros ámbitos aunque lleguen como permisos de un rol', function () {
+    expect(calcularPermisosDeRol('desarrollador', PERMISOS)).toEqual(['permisos.administrar']);
   });
 
   it('facturas.anular lo traen solo el Dueño y la Encargada predeterminados', function () {
@@ -154,7 +161,7 @@ describe('puedeVerCostos', function () {
         return puedeVerCostos(efectivosDe(rol));
       }),
     ).toEqual(['dueno', 'encargada']);
-    expect(puedeVerCostos(calcularPermisosDeRol('desarrollador', []))).toBe(true);
+    expect(puedeVerCostos(calcularPermisosDeRol('desarrollador', []))).toBe(false);
   });
 
   it('depende del permiso del rol y no del nombre del rol', function () {

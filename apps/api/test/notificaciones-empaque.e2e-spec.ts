@@ -270,15 +270,11 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
       await facturar(numero);
 
       await esperarHasta(function () {
-        return proveedor.enviar.mock.calls.length >= 3;
+        return proveedor.enviar.mock.calls.length >= 2;
       });
       await esperar(ESPERA_SIN_ENVIOS_MS);
       expect(enviados().sort()).toEqual(
-        [
-          endpoint('empacador'),
-          endpoint('desarrollador'),
-          endpoint('distribuidorConPermiso'),
-        ].sort(),
+        [endpoint('empacador'), endpoint('distribuidorConPermiso')].sort(),
       );
       for (const carga of cargas()) {
         expect(carga).toEqual({

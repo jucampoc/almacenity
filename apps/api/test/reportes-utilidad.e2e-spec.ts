@@ -243,11 +243,11 @@ describe('Reporte de utilidad bruta (e2e)', function () {
   });
 
   describe('permisos', function () {
-    it('el dueño y el desarrollador, con reportes.ver y costos.ver, acceden', async function () {
+    it('el dueño, con reportes.ver y costos.ver, accede y el desarrollador recibe 403 (D156)', async function () {
       const desarrollador = await crearUsuarioPrueba('001', 'desarrollador');
 
       await consultar(tokenDueno, RANGO).expect(200);
-      await consultar(desarrollador.token, RANGO).expect(200);
+      await consultar(desarrollador.token, RANGO).expect(403);
     });
 
     it('un dueño sin costos.ver recibe 403 aunque tenga reportes.ver', async function () {
