@@ -100,7 +100,6 @@ export type AvisoCuenta =
   | 'cambio_correo_solicitado'
   | 'correo_cambiado'
   | 'registro_existente'
-  | 'correo_en_registro'
   | 'perfil_separado'
   | 'perfil_recibido'
   | 'perfil_vinculado'
@@ -124,12 +123,7 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
   registro_existente: {
     asunto: 'Alguien intentó crear una cuenta con tu correo en Almacenity',
     texto:
-      'Alguien intentó crear una cuenta de cliente con este correo en una tienda donde ya tienes una cuenta. No se creó ninguna cuenta nueva. Si fuiste tú, inicia sesión o pide restablecer tu contraseña. Si no fuiste tú, puedes ignorar este mensaje.',
-  },
-  correo_en_registro: {
-    asunto: 'Alguien escribió tu correo al registrarse en Almacenity',
-    texto:
-      'Alguien escribió este correo al crear una cuenta de cliente en una tienda de Almacenity. El correo no quedó asociado a esa cuenta y ninguna cuenta que ya lo use cambió. Si fuiste tú, entra con el teléfono y la contraseña que elegiste; cuando la tienda active el acceso por correo, podrás agregarlo desde tu perfil. Si ya entras con este correo, sigue haciéndolo como siempre. Si no fuiste tú, puedes ignorar este mensaje.',
+      'Alguien intentó crear una cuenta de cliente con este correo en una tienda donde ya tienes una cuenta. No se creó ninguna cuenta nueva y la tuya no cambió. Si fuiste tú, vuelve a la compra, inicia sesión con este correo (o pide restablecer tu contraseña) y completa tus datos antes de confirmar el pedido. Si no fuiste tú, puedes ignorar este mensaje.',
   },
   perfil_separado: {
     asunto: 'Un perfil de cliente se separó de tu cuenta de Almacenity',

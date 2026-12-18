@@ -28,6 +28,7 @@ const TABLAS_APP = [
   'comprobaciones_migracion_cuentas',
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
+  'solicitudes_invitacion',
   'categorias',
   'cuartos',
   'ubicaciones',

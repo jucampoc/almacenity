@@ -13,6 +13,7 @@ import type {
   VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { entrarComoClienteE2e } from './cliente-e2e';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
@@ -105,16 +106,12 @@ describe('Mis pedidos (e2e)', function () {
     tokenEmpacador = await entrar('3000000002');
     tokenDistribuidor = await entrar('3000000003');
 
-    const registro = await request(app.getHttpServer())
-      .post('/api/seguridad/registro')
-      .send({
-        nombre: 'Segundo cliente mis pedidos',
-        telefono: TELEFONO_SEGUNDO_CLIENTE,
-        direccion: 'Calle 3 # 3-03',
-        contrasena: CONTRASENA_SEMILLA,
-      })
-      .expect(201);
-    tokenSegundoCliente = (registro.body as RespuestaInicioSesion).tokenAcceso;
+    tokenSegundoCliente = await entrarComoClienteE2e(app, prisma, EMPRESA_INICIAL_ID, {
+      nombre: 'Segundo cliente mis pedidos',
+      telefono: TELEFONO_SEGUNDO_CLIENTE,
+      direccion: 'Calle 3 # 3-03',
+      contrasena: CONTRASENA_SEMILLA,
+    });
 
     for (const codigo of CODIGOS) {
       const variante = await prisma.variante.findFirstOrThrow({

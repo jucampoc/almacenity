@@ -28,9 +28,39 @@ export interface SolicitudInvitarEmpleado {
   telefono?: string;
 }
 
-export interface SolicitudAnularInvitacion {
+export const ESTADOS_SOLICITUD_INVITACION = [
+  'solicitada',
+  'vencida',
+  'anulada',
+  'corregida',
+] as const;
+
+export type EstadoSolicitudInvitacion = (typeof ESTADOS_SOLICITUD_INVITACION)[number];
+
+export interface SolicitudInvitacionResumen {
+  id: string;
+  nombre: string;
   correo: string;
+  rol: { id: number; nombre: string; clase: ClaseUsuario } | null;
+  solicitadaPor: string | null;
+  solicitadaEn: string;
+  venceEn: string;
+  reintentos: number;
+  estado: EstadoSolicitudInvitacion;
 }
+
+export interface PaginaSolicitudesInvitacion {
+  solicitudes: SolicitudInvitacionResumen[];
+  total: number;
+  pagina: number;
+  tamano: number;
+}
+
+export interface FiltroSolicitudesInvitacion {
+  pagina?: number;
+}
+
+export type SolicitudCorregirInvitacion = SolicitudInvitarEmpleado & { rolId?: number };
 
 export interface RespuestaSolicitudEnviada {
   mensaje: string;

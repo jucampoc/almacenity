@@ -16,7 +16,6 @@ import {
   SeguridadService,
 } from './seguridad.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
-import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 
 type Rol = RolPredeterminado | 'desarrollador';
 
@@ -173,7 +172,6 @@ describe('SeguridadService (usuarios)', function () {
         { provide: SeguridadRepository, useValue: repositorio },
         { provide: JwtService, useValue: {} },
         { provide: IngresosMfaService, useValue: {} },
-        { provide: AvisoRegistroService, useValue: {} },
       ],
     }).compile();
     servicio = modulo.get(SeguridadService);

@@ -10,7 +10,9 @@ import {
   IsPositive,
   IsString,
   Length,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -22,9 +24,10 @@ import type {
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
-  SolicitudAnularInvitacion,
+  FiltroSolicitudesInvitacion,
   SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
+import { MENSAJES_PAGINACION } from '../../../ventas/dto/mensajes-ventas';
 import { MENSAJES_USUARIO } from '../../dto/mensajes-usuario';
 import { ReglasNombre, ReglasTelefono } from '../../dto/reglas-datos';
 import { ReautenticacionDto } from '../../mfa/dto/mfa.dto';
@@ -90,9 +93,17 @@ export class InvitarUsuarioDto extends InvitarEmpleadoDto implements SolicitudIn
   rolId!: number;
 }
 
-export class AnularInvitacionDto implements SolicitudAnularInvitacion {
-  @ReglasCorreo()
-  correo: string;
+function aNumero() {
+  return Number;
+}
+
+export class ListarSolicitudesInvitacionDto implements FiltroSolicitudesInvitacion {
+  @Max(100000, { message: MENSAJES_PAGINACION.paginaMinima })
+  @Min(1, { message: MENSAJES_PAGINACION.paginaMinima })
+  @IsInt({ message: MENSAJES_PAGINACION.paginaMinima })
+  @Type(aNumero)
+  @IsOptional()
+  pagina?: number;
 }
 
 export class EnlaceCuentaDto implements SolicitudEnlaceCuenta {

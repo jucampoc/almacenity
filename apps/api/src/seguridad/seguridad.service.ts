@@ -7,7 +7,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { hash } from 'bcryptjs';
 import {
   hashearContrasenaCuenta,
   verificarContrasenaCuenta,
@@ -22,10 +21,9 @@ import {
   type SolicitudActualizarUsuario,
   type SolicitudCambiarContrasena,
   type SolicitudInicioSesion,
-  type SolicitudRegistroCliente,
   type UsuarioResumen,
 } from '@almacenity/tipos';
-import { MENSAJE_TELEFONO_CON_CUENTA, requiereMfa } from '@almacenity/tipos';
+import { requiereMfa } from '@almacenity/tipos';
 import type { ResultadoInicioSesion } from '@almacenity/tipos';
 import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
@@ -43,7 +41,6 @@ import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restric
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
-import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   SeguridadRepository,
@@ -54,12 +51,9 @@ import {
 
 const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
 const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
-const COSTO_HASH = 10;
 export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
-
-const MENSAJE_SIN_ROL_CLIENTE = 'La empresa no tiene el rol Cliente';
 
 const MAXIMO_ID_TOKEN = 2147483647;
 
@@ -228,7 +222,6 @@ export class SeguridadService {
     private readonly repositorio: SeguridadRepository,
     private readonly jwt: JwtService,
     private readonly ingresosMfa: IngresosMfaService,
-    private readonly avisoRegistro: AvisoRegistroService,
   ) {}
 
   async iniciarSesion(
@@ -264,61 +257,6 @@ export class SeguridadService {
         throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
       }
       return { mfa: ingreso };
-    }
-    return this.emitirSesion(usuario);
-  }
-
-  async registrarCliente(
-    solicitud: SolicitudRegistroCliente,
-    empresaId: number,
-    empresaSuspendida = false,
-  ): Promise<RespuestaInicioSesion> {
-    if (empresaSuspendida) {
-      throw excepcionEmpresaSuspendida();
-    }
-    const existente = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
-      empresaId,
-      solicitud.telefono,
-    );
-    if (existente && existente.activadaEn !== null) {
-      throw new ConflictException(MENSAJE_TELEFONO_CON_CUENTA);
-    }
-    const contrasenaHash = await hash(solicitud.contrasena, COSTO_HASH);
-    const repositorio = this.repositorio;
-    const telefono = digitosDe(solicitud.telefono);
-    const crear = function () {
-      return repositorio.enTransaccionDeRegistroPublico(empresaId, async function (tx) {
-        const ocupado = await repositorio.bloquearPerfilPorTelefono(tx, empresaId, telefono, null);
-        if (ocupado !== null) {
-          throw new TelefonoClienteNoDisponibleException(telefono, ocupado);
-        }
-        const rolCliente = await repositorio.buscarRolCliente(tx, empresaId);
-        if (!rolCliente) {
-          throw new Error(MENSAJE_SIN_ROL_CLIENTE);
-        }
-        await repositorio.liberarTelefonoDePendientes(tx, empresaId, solicitud.telefono);
-        const creado = await repositorio.crearUsuarioEnTransaccion(tx, empresaId, {
-          nombre: solicitud.nombre,
-          telefono: solicitud.telefono,
-          contrasenaHash,
-          clase: ClaseUsuario.cliente,
-          rolId: rolCliente.id,
-        });
-        await repositorio.crearCliente(tx, empresaId, {
-          usuarioId: creado.id,
-          nombre: solicitud.nombre,
-          telefono: solicitud.telefono,
-          direccion: solicitud.direccion,
-        });
-        return creado;
-      });
-    };
-    const usuario = await convertirConflicto(
-      conRechazoRegistrado('registro_heredado', null, this.guardarRechazo(empresaId), crear),
-      MENSAJE_TELEFONO_CON_CUENTA,
-    );
-    if (solicitud.correo) {
-      this.avisoRegistro.lanzar(empresaId, solicitud.correo);
     }
     return this.emitirSesion(usuario);
   }

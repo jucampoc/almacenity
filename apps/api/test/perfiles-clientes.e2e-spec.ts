@@ -482,7 +482,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
       await como(tokenDueno, 'post', `${RUTA}/${anterior.id}/reactivar`).expect(204);
     });
 
-    it('el registro heredado de HU-12 no vincula una cuenta nueva con un perfil inactivo del mismo teléfono', async function () {
+    it('el registro heredado de HU-12 ya no existe: no crea cuentas ni toca un perfil inactivo (D249)', async function () {
       const inactivo = await crearPerfil({ activo: false });
 
       await request(app.getHttpServer())
@@ -494,18 +494,17 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
           direccion: 'Calle 3',
           contrasena: CONTRASENA_PRUEBA,
         })
-        .expect(201);
+        .expect(404);
 
-      const cuenta = await prisma.usuario.findUniqueOrThrow({
-        where: usuarioDeEmpresaInicial(inactivo.telefono ?? ''),
-      });
+      expect(
+        await prisma.usuario.findUnique({
+          where: usuarioDeEmpresaInicial(inactivo.telefono ?? ''),
+        }),
+      ).toBeNull();
       expect(await prisma.cliente.findUniqueOrThrow({ where: { id: inactivo.id } })).toMatchObject({
         usuarioId: null,
         activo: false,
       });
-      expect(
-        await prisma.cliente.findUniqueOrThrow({ where: { usuarioId: cuenta.id } }),
-      ).toMatchObject({ activo: true, nombre: 'Registro sobre inactivo' });
     });
   });
 });

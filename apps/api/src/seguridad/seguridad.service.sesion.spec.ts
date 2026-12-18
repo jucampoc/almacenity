@@ -1,4 +1,3 @@
-import type { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { JwtService } from '@nestjs/jwt';
 import { EMPRESA_INICIAL_ID } from '../comun/contexto/contexto-peticion';
 import type { SeguridadRepository } from './seguridad.repository';
@@ -27,7 +26,6 @@ describe('SeguridadService: sesión con empresa', function () {
     repositorio as unknown as SeguridadRepository,
     jwt,
     {} as IngresosMfaService,
-    {} as AvisoRegistroService,
   );
 
   beforeEach(function () {

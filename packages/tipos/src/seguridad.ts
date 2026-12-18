@@ -1,5 +1,4 @@
 import type { AceptacionesAcceso } from './cuentas.js';
-export const MENSAJE_TELEFONO_CON_CUENTA = 'Este teléfono ya tiene una cuenta. Inicia sesión.';
 export const CODIGO_EMPRESA_SUSPENDIDA = 'EMPRESA_SUSPENDIDA';
 export const MENSAJE_EMPRESA_SUSPENDIDA =
   'La empresa está suspendida. Solo el dueño puede consultar la información, sin hacer cambios.';
@@ -120,14 +119,6 @@ export interface FiltroEmpleados {
 export interface SolicitudActualizarEmpleado {
   nombre?: string;
   activo?: boolean;
-}
-
-export interface SolicitudRegistroCliente {
-  nombre: string;
-  telefono: string;
-  direccion: string;
-  contrasena: string;
-  correo?: string;
 }
 
 export interface RespuestaVerificacionCorreo {

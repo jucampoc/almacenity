@@ -318,6 +318,7 @@ model Empresa {
   traspasosCompra         TraspasoCompra[]
   codigosVerificacion     CodigoVerificacionCuenta[]
   correosRecuperacion     CorreoRecuperacionCuenta[]
+  solicitudesInvitacion   SolicitudInvitacion[]
   direccionesCorreo       DireccionCorreoEmpresa[]
   cambiosRecuperacion     CorreoRecuperacionHistorial[]
   codigosResultadoCompra  CodigoResultadoCompra[]
@@ -529,56 +530,59 @@ model Usuario {
   creadoEn                  DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn             DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  rolAsignado                 RolEmpresa?                   @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
-  rolPermisosAsignados        RolPermiso[]                  @relation("RolPermisosAsignados")
-  rolesHistorialRealizados    RolHistorial[]                @relation("RolesHistorialRealizados")
-  cliente                     Cliente?
-  precios                     Precio[]
-  movimientos                 MovimientoInventario[]
-  pedidosDistribuidos         Pedido[]                      @relation("PedidoDistribuidor")
-  pedidosEmpacados            Pedido[]                      @relation("PedidoEmpacador")
-  pedidosCreados              Pedido[]                      @relation("PedidoCreadoPor")
-  pedidosCancelados           Pedido[]                      @relation("PedidoCanceladoPor")
-  pagosRecibidos              Pago[]                        @relation("PagoRecibidoPor")
-  pagosConfirmados            Pago[]                        @relation("PagoConfirmadoPor")
-  cuadresComoDistribuidor     CuadreEfectivo[]              @relation("CuadreDistribuidor")
-  cuadresRecibidos            CuadreEfectivo[]              @relation("CuadreRecibidoPor")
-  devolucionesResueltas       Devolucion[]
-  historialPermisos           UsuarioPermisoHistorial[]     @relation("HistorialPermisosDelUsuario")
-  historialPermisosRealizados UsuarioPermisoHistorial[]     @relation("HistorialPermisosRealizados")
-  suscripcionesPush           SuscripcionPush[]
-  invitacionesDueno           InvitacionDueno[]
-  lineasEmpacadas             PedidoDetalle[]               @relation("LineaEmpacadaPor")
-  excepcionesCustodiadas      ExcepcionPago[]               @relation("ExcepcionCustodio")
-  excepcionesAbiertas         ExcepcionPago[]               @relation("ExcepcionAbiertaPor")
-  excepcionesCerradas         ExcepcionPago[]               @relation("ExcepcionCerradaPor")
-  eventosRegistrados          ExcepcionPagoEvento[]         @relation("EventoRegistradoPor")
-  eventosEntregados           ExcepcionPagoEvento[]         @relation("EventoEntregadoPor")
-  eventosRecibidos            ExcepcionPagoEvento[]         @relation("EventoRecibidoPor")
-  eventosCustodia             ExcepcionPagoEvento[]         @relation("EventoCustodioResultante")
-  reembolsosEntregados        ReembolsoPago[]               @relation("ReembolsoEntregadoPor")
-  reembolsosRegistrados       ReembolsoPago[]               @relation("ReembolsoRegistradoPor")
-  cambiosEstadoClientes       ClienteEstadoHistorial[]
-  enlacesCuenta               EnlaceCuenta[]
-  sesionesCuenta              SesionCuenta[]
-  mfaTotp                     MfaTotpCuenta[]
-  mfaPasskeys                 MfaPasskeyCuenta[]
-  mfaCodigosRecuperacion      MfaCodigoRecuperacionCuenta[]
-  mfaDesafios                 MfaDesafioCuenta[]
-  mfaIngresos                 MfaIngresoCuenta[]
-  aceptaciones                AceptacionCuenta[]
-  codigosVerificacion         CodigoVerificacionCuenta[]
-  codigosResultadoCompra      CodigoResultadoCompra[]
-  correosRecuperacion         CorreoRecuperacionCuenta[]
-  direccionesCorreo           DireccionCorreoEmpresa[]
-  cambiosRecuperacion         CorreoRecuperacionHistorial[]
-  autorizacionesPromociones   AutorizacionPromociones[]
-  reclamosPerfil              ReclamoPerfilCliente[]
-  solicitudesSeparacion       SolicitudSeparacionPerfil[]
-  cambiosCorreoContacto       CambioCorreoContacto[]
-  rechazosTelefono            RechazoTelefonoCliente[]
-  detallesMigracion           DetalleMigracionCuentas[]
-  empresa                     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  rolAsignado                   RolEmpresa?                   @relation("RolDelUsuario", fields: [empresaId, rolId, clase], references: [empresaId, id, clase], onDelete: Restrict, onUpdate: Restrict, map: "usuarios_rol_id_fkey")
+  rolPermisosAsignados          RolPermiso[]                  @relation("RolPermisosAsignados")
+  rolesHistorialRealizados      RolHistorial[]                @relation("RolesHistorialRealizados")
+  cliente                       Cliente?
+  precios                       Precio[]
+  movimientos                   MovimientoInventario[]
+  pedidosDistribuidos           Pedido[]                      @relation("PedidoDistribuidor")
+  pedidosEmpacados              Pedido[]                      @relation("PedidoEmpacador")
+  pedidosCreados                Pedido[]                      @relation("PedidoCreadoPor")
+  pedidosCancelados             Pedido[]                      @relation("PedidoCanceladoPor")
+  pagosRecibidos                Pago[]                        @relation("PagoRecibidoPor")
+  pagosConfirmados              Pago[]                        @relation("PagoConfirmadoPor")
+  cuadresComoDistribuidor       CuadreEfectivo[]              @relation("CuadreDistribuidor")
+  cuadresRecibidos              CuadreEfectivo[]              @relation("CuadreRecibidoPor")
+  devolucionesResueltas         Devolucion[]
+  historialPermisos             UsuarioPermisoHistorial[]     @relation("HistorialPermisosDelUsuario")
+  historialPermisosRealizados   UsuarioPermisoHistorial[]     @relation("HistorialPermisosRealizados")
+  suscripcionesPush             SuscripcionPush[]
+  invitacionesDueno             InvitacionDueno[]
+  lineasEmpacadas               PedidoDetalle[]               @relation("LineaEmpacadaPor")
+  excepcionesCustodiadas        ExcepcionPago[]               @relation("ExcepcionCustodio")
+  excepcionesAbiertas           ExcepcionPago[]               @relation("ExcepcionAbiertaPor")
+  excepcionesCerradas           ExcepcionPago[]               @relation("ExcepcionCerradaPor")
+  eventosRegistrados            ExcepcionPagoEvento[]         @relation("EventoRegistradoPor")
+  eventosEntregados             ExcepcionPagoEvento[]         @relation("EventoEntregadoPor")
+  eventosRecibidos              ExcepcionPagoEvento[]         @relation("EventoRecibidoPor")
+  eventosCustodia               ExcepcionPagoEvento[]         @relation("EventoCustodioResultante")
+  reembolsosEntregados          ReembolsoPago[]               @relation("ReembolsoEntregadoPor")
+  reembolsosRegistrados         ReembolsoPago[]               @relation("ReembolsoRegistradoPor")
+  cambiosEstadoClientes         ClienteEstadoHistorial[]
+  enlacesCuenta                 EnlaceCuenta[]
+  sesionesCuenta                SesionCuenta[]
+  mfaTotp                       MfaTotpCuenta[]
+  mfaPasskeys                   MfaPasskeyCuenta[]
+  mfaCodigosRecuperacion        MfaCodigoRecuperacionCuenta[]
+  mfaDesafios                   MfaDesafioCuenta[]
+  mfaIngresos                   MfaIngresoCuenta[]
+  aceptaciones                  AceptacionCuenta[]
+  codigosVerificacion           CodigoVerificacionCuenta[]
+  codigosResultadoCompra        CodigoResultadoCompra[]
+  correosRecuperacion           CorreoRecuperacionCuenta[]
+  direccionesCorreo             DireccionCorreoEmpresa[]
+  cambiosRecuperacion           CorreoRecuperacionHistorial[]
+  autorizacionesPromociones     AutorizacionPromociones[]
+  reclamosPerfil                ReclamoPerfilCliente[]
+  solicitudesSeparacion         SolicitudSeparacionPerfil[]
+  cambiosCorreoContacto         CambioCorreoContacto[]
+  rechazosTelefono              RechazoTelefonoCliente[]
+  detallesMigracion             DetalleMigracionCuentas[]
+  empresa                       Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  solicitudInvitacionEnlazada   SolicitudInvitacion[]         @relation("SolicitudInvitacionEnlazada")
+  solicitudesInvitacionPedidas  SolicitudInvitacion[]         @relation("SolicitudesInvitacionPedidas")
+  solicitudesInvitacionAnuladas SolicitudInvitacion[]         @relation("SolicitudesInvitacionAnuladas")
 
   @@unique([empresaId, id])
   @@unique([empresaId, telefono], map: "usuarios_telefono_key")
@@ -1615,6 +1619,42 @@ model MfaIngresoCuenta {
 
   @@index([empresaId, usuarioId])
   @@map("mfa_ingresos_cuenta")
+}
+
+enum AlcanceSolicitudInvitacion {
+  empresa
+  tienda
+
+  @@map("alcance_solicitud_invitacion")
+}
+
+model SolicitudInvitacion {
+  id                String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  empresaId         Int                        @map("empresa_id")
+  alcance           AlcanceSolicitudInvitacion
+  nombre            String                     @db.VarChar(100)
+  correoEnmascarado String                     @map("correo_enmascarado") @db.VarChar(160)
+  rolId             Int?                       @map("rol_id")
+  usuarioId         Int?                       @map("usuario_id")
+  solicitadaPorId   Int?                       @map("solicitada_por")
+  solicitadaEn      DateTime                   @default(now()) @map("solicitada_en") @db.Timestamptz(3)
+  venceEn           DateTime                   @map("vence_en") @db.Timestamptz(3)
+  reintentos        Int                        @default(0)
+  anuladaEn         DateTime?                  @map("anulada_en") @db.Timestamptz(3)
+  anuladaPorId      Int?                       @map("anulada_por")
+  corregida         Boolean                    @default(false)
+  creadoEn          DateTime                   @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime                   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa       Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario       Usuario? @relation("SolicitudInvitacionEnlazada", fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_invitacion_usuario_id_fkey")
+  solicitadaPor Usuario? @relation("SolicitudesInvitacionPedidas", fields: [empresaId, solicitadaPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_invitacion_solicitada_por_fkey")
+  anuladaPor    Usuario? @relation("SolicitudesInvitacionAnuladas", fields: [empresaId, anuladaPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "solicitudes_invitacion_anulada_por_fkey")
+
+  @@index([empresaId, alcance, solicitadaEn])
+  @@index([empresaId, solicitadaPorId])
+  @@index([empresaId, anuladaPorId])
+  @@map("solicitudes_invitacion")
 }
 
 model ClienteEstadoHistorial {

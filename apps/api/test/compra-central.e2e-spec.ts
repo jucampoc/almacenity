@@ -698,6 +698,73 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       expect(rows).toEqual([{ id }]);
     });
 
+    it('un correo libre y uno de una cuenta existente reciben el mismo código, cabeceras y cuerpo, y solo avisos neutros (D249)', async function () {
+      const { correo: ocupado } = await cuentaNueva();
+      const libre = correoNuevo();
+      const antesOcupado = mensajesPara(buzon, ocupado).length;
+
+      function pedir(correo: string) {
+        return peticionCentral(app, 'post', '/api/seguridad/registro-cliente').send({
+          codigoEmpresa: codigoA,
+          correo,
+        });
+      }
+      function estables(cabeceras: Record<string, string>) {
+        return Object.fromEntries(
+          Object.entries(cabeceras).filter(function ([nombre]) {
+            return nombre !== 'date' && !nombre.includes('ratelimit');
+          }),
+        );
+      }
+      const deLibre = await pedir(libre);
+      const deOcupado = await pedir(ocupado);
+      await tareas.esperar();
+
+      expect(deOcupado.status).toBe(202);
+      expect(deOcupado.status).toBe(deLibre.status);
+      expect(deOcupado.body).toEqual(deLibre.body);
+      expect(deOcupado.body).toEqual({ mensaje: MENSAJE_REGISTRO_SOLICITADO });
+      expect(estables(deOcupado.headers as Record<string, string>)).toEqual(
+        estables(deLibre.headers as Record<string, string>),
+      );
+      expect(enlaceRecibido(buzon, libre).ruta).toBe(RUTA_CONFIRMAR_REGISTRO);
+      const avisos = mensajesPara(buzon, ocupado).slice(antesOcupado);
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0].texto).not.toMatch(/https?:\/\//);
+      expect(avisos[0].texto).not.toContain(codigoA);
+      expect(avisos[0].texto).not.toMatch(PATRON_CODIGO);
+      const { rows } = await poolPropietario().query<{ total: number }>(
+        'SELECT count(*)::int AS total FROM usuarios WHERE lower(correo) = $1',
+        [ocupado],
+      );
+      expect(rows[0].total).toBe(1);
+    });
+
+    it('quien ya tiene cuenta entra con su correo y completa su perfil sin crear duplicados (D249)', async function () {
+      const { correo, id } = await cuentaNueva();
+      await registrar(codigoA, correo);
+
+      const entrada = await entrarCentral(app, codigoA, correo, CONTRASENA).expect(200);
+      const cookie = cookieDeSesionCentral(entrada);
+      expect(cookie).not.toBeNull();
+      const sesion = { cookie: cookie as string, codigoEmpresa: codigoA };
+      await guardarPerfil(sesion, { nombre: 'Ana Existente', direccion: 'Calle 9 # 2-3' }).expect(
+        200,
+      );
+
+      const cuentas = await poolPropietario().query<{ id: number }>(
+        'SELECT id FROM usuarios WHERE lower(correo) = $1',
+        [correo],
+      );
+      expect(cuentas.rows).toEqual([{ id }]);
+      const perfiles = await poolPropietario().query<{ nombre: string }>(
+        'SELECT nombre FROM clientes WHERE usuario_id = $1',
+        [id],
+      );
+      expect(perfiles.rows).toEqual([{ nombre: 'Ana Existente' }]);
+      expect((await pedir(sesion)).status).toBe(201);
+    });
+
     it('repetir un registro pendiente no crea otro, no admite contraseña ni datos y no altera la cuenta (D168)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
@@ -1552,12 +1619,11 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       return (respuesta.body as { compraCentral: string }).compraCentral;
     }
 
-    it('el registro y el pedido heredados de la tienda responden 403 sin crear nada', async function () {
+    it('el registro heredado ya no existe y el pedido heredado de la tienda responde 403 sin crear nada (D169, D249)', async function () {
       const telefono = `${PREFIJO_TELEFONO}077`;
-      const registro = await enTienda(HOST_PRINCIPAL, '/api/seguridad/registro')
+      await enTienda(HOST_PRINCIPAL, '/api/seguridad/registro')
         .send({ nombre: 'Local', telefono, direccion: 'Calle 1', contrasena: CONTRASENA })
-        .expect(403);
-      expect(mensaje(registro.body)).toBe(MENSAJE_COMPRA_SOLO_CENTRAL);
+        .expect(404);
       expect(await prisma.usuario.count({ where: { telefono } })).toBe(0);
 
       const inicio = await enTienda(HOST_PRINCIPAL, '/api/seguridad/iniciar-sesion')
@@ -1590,7 +1656,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
               direccion: 'Calle 1',
               contrasena: CONTRASENA,
             })
-            .expect(403);
+            .expect(404);
           expect(await estadoPublico()).toBe('no_disponible');
         } finally {
           process.env[variable] = anterior;

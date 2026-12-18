@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { listarRoles } from '../../api/roles';
-import { invitarUsuario } from '../../api/cuentas';
+import { invitarUsuario, listarSolicitudesInvitacion } from '../../api/cuentas';
 import { ROLES_PRUEBA } from '../../pruebas/roles';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
@@ -13,7 +13,7 @@ import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
-  return { ...original, invitarUsuario: vi.fn() };
+  return { ...original, invitarUsuario: vi.fn(), listarSolicitudesInvitacion: vi.fn() };
 });
 
 vi.mock('../../api/roles', async function (importarOriginal) {
@@ -66,6 +66,12 @@ describe('PaginaNuevoUsuario', function () {
     invitarSimulado.mockReset();
     listarRolesSimulado.mockReset();
     listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
+    vi.mocked(listarSolicitudesInvitacion).mockResolvedValue({
+      solicitudes: [],
+      total: 0,
+      pagina: 1,
+      tamano: 20,
+    });
   });
 
   it('ofrece los roles de empleados y de Administrador, sin Cliente ni Desarrollador', async function () {
@@ -96,14 +102,20 @@ describe('PaginaNuevoUsuario', function () {
     expect(await screen.findByRole('option', { name: 'Bodega nocturna' })).toBeInTheDocument();
   });
 
-  it('envía la invitación, invalida la lista y vuelve con el aviso genérico, sin afirmar que se envió (D247)', async function () {
+  it('envía la invitación, actualiza las solicitudes y muestra el aviso genérico, sin afirmar que se envió (D247, D250)', async function () {
     invitarSimulado.mockResolvedValue({ mensaje: MENSAJE });
-    const { invalidar } = renderizar();
+    const { invalidar, enrutador } = renderizar();
 
     const usuario = await completarFormulario('Bodega nocturna');
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByText(`Lista con aviso: ${MENSAJE}`)).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(MENSAJE);
+    expect(enrutador.state.location.pathname).toBe('/usuarios/nuevo');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('');
+    expect(screen.getByLabelText('Correo')).toHaveValue('');
+    expect(invalidar).toHaveBeenCalledWith({
+      queryKey: ['seguridad', 'solicitudes-invitacion'],
+    });
     expect(invitarSimulado).toHaveBeenCalledWith({
       nombre: 'Nueva encargada',
       correo: 'nueva@correo.co',
@@ -149,10 +161,10 @@ describe('PaginaNuevoUsuario', function () {
     expect(await screen.findByRole('button', { name: 'Enviando…' })).toBeDisabled();
   });
 
-  it('Cancelar vuelve a la lista', async function () {
+  it('Volver lleva a la lista', async function () {
     renderizar();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Cancelar' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Volver' }));
 
     expect(await screen.findByText('Lista con aviso: ninguno')).toBeInTheDocument();
   });

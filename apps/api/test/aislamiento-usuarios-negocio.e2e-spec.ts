@@ -644,6 +644,52 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
       };
     },
   },
+  {
+    tabla: 'solicitudes_invitacion',
+    columna: 'usuario_id',
+    opcional: true,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        alcance: 'tienda',
+        nombre: 'Solicitud de prueba',
+        correo_enmascarado: 'l***@llave.prueba',
+        vence_en: new Date(Date.now() + 60_000),
+        usuario_id: valor,
+      };
+    },
+  },
+  {
+    tabla: 'solicitudes_invitacion',
+    columna: 'solicitada_por',
+    opcional: true,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        alcance: 'tienda',
+        nombre: 'Solicitud de prueba',
+        correo_enmascarado: 'l***@llave.prueba',
+        vence_en: new Date(Date.now() + 60_000),
+        solicitada_por: valor,
+      };
+    },
+  },
+  {
+    tabla: 'solicitudes_invitacion',
+    columna: 'anulada_por',
+    opcional: true,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        alcance: 'tienda',
+        nombre: 'Solicitud de prueba',
+        correo_enmascarado: 'l***@llave.prueba',
+        vence_en: new Date(Date.now() + 60_000),
+        anulada_por: valor,
+        anulada_en: valor === null ? null : new Date(),
+      };
+    },
+  },
 ];
 
 const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
@@ -705,8 +751,11 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
          WHERE "schemaname" = 'public' AND "indexname" = ANY ($1::text[])`,
         [
           TODOS_LOS_CASOS.map(function (caso) {
-            return caso.tabla === 'clientes'
-              ? 'clientes_empresa_id_usuario_id_key'
+            if (caso.tabla === 'clientes') {
+              return 'clientes_empresa_id_usuario_id_key';
+            }
+            return caso.tabla === 'solicitudes_invitacion' && caso.columna === 'usuario_id'
+              ? 'solicitudes_invitacion_empresa_id_usuario_id_key'
               : `${caso.tabla}_empresa_id_${caso.columna}_idx`;
           }),
         ],
@@ -734,7 +783,9 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
       }
       expect(indices).toHaveLength(TODOS_LOS_CASOS.length);
       for (const indice of indices) {
-        expect(indice.definicion).toMatch(/USING btree \(empresa_id, \w+\)$/);
+        expect(indice.definicion).toMatch(
+          /USING btree \(empresa_id, \w+\)( WHERE \(\w+ IS NOT NULL\))?$/,
+        );
       }
     });
   });

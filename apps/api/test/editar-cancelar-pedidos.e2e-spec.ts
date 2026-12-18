@@ -15,6 +15,7 @@ import type {
   VarianteCarrito,
 } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
+import { entrarComoClienteE2e } from './cliente-e2e';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
@@ -184,16 +185,12 @@ describe('Editar y cancelar pedidos (e2e)', function () {
       await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
     ).id;
     idEsquina = (await prisma.cliente.findFirstOrThrow({ where: { telefono: '3000000101' } })).id;
-    const registro = await request(app.getHttpServer())
-      .post('/api/seguridad/registro')
-      .send({
-        nombre: 'Otro cliente edición E2E',
-        telefono: TELEFONO_OTRO_CLIENTE,
-        direccion: 'Calle 4 # 4-04',
-        contrasena: CONTRASENA_SEMILLA,
-      })
-      .expect(201);
-    tokenOtroCliente = (registro.body as RespuestaInicioSesion).tokenAcceso;
+    tokenOtroCliente = await entrarComoClienteE2e(app, prisma, EMPRESA_INICIAL_ID, {
+      nombre: 'Otro cliente edición E2E',
+      telefono: TELEFONO_OTRO_CLIENTE,
+      direccion: 'Calle 4 # 4-04',
+      contrasena: CONTRASENA_SEMILLA,
+    });
     for (const codigo of CODIGOS) {
       const variante = await prisma.variante.findFirstOrThrow({
         where: { producto: { codigo } },

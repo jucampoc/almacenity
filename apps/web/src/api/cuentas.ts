@@ -1,6 +1,7 @@
 import type {
   DatosActivacion,
   EstadoCorreosRecuperacion,
+  PaginaSolicitudesInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
   ResultadoRestablecimiento,
@@ -8,6 +9,7 @@ import type {
   SolicitudCambioCorreo,
   SolicitudCompletarRestablecimiento,
   SolicitudCorreoRecuperacion,
+  SolicitudCorregirInvitacion,
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
@@ -109,14 +111,53 @@ export function invitarEmpleado(
   });
 }
 
-export function anularInvitacion(
-  alcance: AlcanceCuentas,
-  correo: string,
+export type AlcanceSolicitudes = 'empresa' | 'tienda';
+
+export const clavesSolicitudesInvitacion = {
+  todas: ['seguridad', 'solicitudes-invitacion'] as const,
+  pagina: function (alcance: AlcanceSolicitudes, pagina: number) {
+    return ['seguridad', 'solicitudes-invitacion', alcance, pagina] as const;
+  },
+};
+
+export function listarSolicitudesInvitacion(
+  alcance: AlcanceSolicitudes,
+  pagina: number,
+): Promise<PaginaSolicitudesInvitacion> {
+  return solicitar<PaginaSolicitudesInvitacion>(
+    `/seguridad/solicitudes-invitacion/${alcance}?pagina=${pagina}`,
+  );
+}
+
+export function reintentarSolicitudInvitacion(
+  alcance: AlcanceSolicitudes,
+  id: string,
 ): Promise<RespuestaSolicitudEnviada> {
-  return solicitar<RespuestaSolicitudEnviada>(`/seguridad/${alcance}/invitaciones/anular`, {
-    metodo: 'POST',
-    cuerpo: { correo },
-  });
+  return solicitar<RespuestaSolicitudEnviada>(
+    `/seguridad/solicitudes-invitacion/${alcance}/${encodeURIComponent(id)}/reintento`,
+    { metodo: 'POST' },
+  );
+}
+
+export function anularSolicitudInvitacion(
+  alcance: AlcanceSolicitudes,
+  id: string,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>(
+    `/seguridad/solicitudes-invitacion/${alcance}/${encodeURIComponent(id)}/anulacion`,
+    { metodo: 'POST' },
+  );
+}
+
+export function corregirSolicitudInvitacion(
+  alcance: AlcanceSolicitudes,
+  id: string,
+  solicitud: SolicitudCorregirInvitacion,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>(
+    `/seguridad/solicitudes-invitacion/${alcance}/${encodeURIComponent(id)}/correccion`,
+    { metodo: 'POST', cuerpo: solicitud },
+  );
 }
 
 export function iniciarRestablecimiento(

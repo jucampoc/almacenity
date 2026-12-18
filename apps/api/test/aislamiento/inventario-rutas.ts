@@ -289,7 +289,6 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/inventario/productos/:id/precios': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/inventario/ubicaciones': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/seguridad/iniciar-sesion': { caso: 'credenciales-empresa.e2e-spec.ts' },
-  'POST /api/seguridad/registro': { caso: 'credenciales-empresa.e2e-spec.ts' },
   'POST /api/ventas/clientes': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/fotos': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/resolver': { caso: 'aislamiento-ventas.e2e-spec.ts' },
@@ -370,11 +369,29 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/seguridad/perfil/correo': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/correo-acceso/confirmar': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/usuarios/invitaciones': { caso: 'cuentas.e2e-spec.ts' },
-  'POST /api/seguridad/usuarios/invitaciones/anular': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/usuarios/:id/restablecimiento': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/empleados/invitaciones': { caso: 'cuentas.e2e-spec.ts' },
-  'POST /api/seguridad/empleados/invitaciones/anular': { caso: 'cuentas.e2e-spec.ts' },
   'POST /api/seguridad/empleados/:id/restablecimiento': { caso: 'cuentas.e2e-spec.ts' },
+  'GET /api/seguridad/solicitudes-invitacion/empresa': { caso: 'cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/solicitudes-invitacion/empresa/:id/reintento': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/solicitudes-invitacion/empresa/:id/anulacion': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/solicitudes-invitacion/empresa/:id/correccion': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
+  'GET /api/seguridad/solicitudes-invitacion/tienda': { caso: 'cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/solicitudes-invitacion/tienda/:id/reintento': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/solicitudes-invitacion/tienda/:id/anulacion': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
+  'POST /api/seguridad/solicitudes-invitacion/tienda/:id/correccion': {
+    caso: 'cuentas.e2e-spec.ts',
+  },
   'GET /api/seguridad/empleados': CASO_PERFILES,
   'GET /api/seguridad/empleados/:id': CASO_PERFILES,
   'PATCH /api/seguridad/empleados/:id': CASO_PERFILES,

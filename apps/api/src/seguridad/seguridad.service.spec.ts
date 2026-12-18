@@ -15,7 +15,6 @@ import { SeguridadController } from './seguridad.controller';
 import { SeguridadModule } from './seguridad.module';
 import { SeguridadRepository } from './seguridad.repository';
 import { SeguridadService } from './seguridad.service';
-import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 
 const CONTRASENA = 'clave-de-prueba';
@@ -115,7 +114,6 @@ describe('SeguridadService.iniciarSesion', function () {
         { provide: SeguridadRepository, useValue: repositorioSimulado },
         { provide: JwtService, useValue: jwtSimulado },
         { provide: IngresosMfaService, useValue: ingresosSimulado },
-        { provide: AvisoRegistroService, useValue: {} },
       ],
     }).compile();
     servicio = modulo.get<SeguridadService>(SeguridadService);

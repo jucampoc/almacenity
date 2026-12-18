@@ -8,14 +8,6 @@ import type { RechazoTelefono } from '../comun/clientes/telefono-cliente';
 import { liberarTelefonoDePendientes } from './cuentas/telefono-pendiente';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../prisma/prisma.service';
 
-export interface DatosNuevoUsuario {
-  nombre: string;
-  telefono: string;
-  contrasenaHash: string;
-  clase: ClaseUsuario;
-  rolId: number | null;
-}
-
 export const SELECCION_ROL_ASIGNADO = { select: { id: true, nombre: true, clase: true } } as const;
 
 export type UsuarioConRol = Prisma.UsuarioGetPayload<{
@@ -50,13 +42,6 @@ export interface UsuarioVigente {
   permisos: string[];
   empresaSuspendida: boolean;
   versionCredencial: number;
-}
-
-export interface DatosNuevoCliente {
-  usuarioId: number;
-  nombre: string;
-  telefono: string;
-  direccion: string;
 }
 
 export interface CambiosUsuario {
@@ -138,15 +123,6 @@ export class SeguridadRepository {
       SELECT id, nombre, clase::text AS clase
       FROM roles
       WHERE id = ${rolId} AND empresa_id = ${empresaExigida()}
-      FOR SHARE`;
-    return filas[0] ?? null;
-  }
-
-  async buscarRolCliente(tx: Transaccion, empresaId: number): Promise<RolParaAsignar | null> {
-    const filas = await tx.$queryRaw<RolParaAsignar[]>`
-      SELECT id, nombre, clase::text AS clase
-      FROM roles
-      WHERE empresa_id = ${empresaId} AND clase = 'cliente'
       FOR SHARE`;
     return filas[0] ?? null;
   }
@@ -259,21 +235,6 @@ export class SeguridadRepository {
     return this.prisma.enEmpresa(operacion);
   }
 
-  enTransaccionDeRegistroPublico<T>(
-    empresaId: number,
-    operacion: (tx: Transaccion) => Promise<T>,
-  ): Promise<T> {
-    return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, empresaId, operacion);
-  }
-
-  crearUsuarioEnTransaccion(
-    tx: Transaccion,
-    empresaId: number,
-    datos: DatosNuevoUsuario,
-  ): Promise<Usuario> {
-    return tx.usuario.create({ data: { ...datos, empresaId } });
-  }
-
   async bloquearPerfilPorTelefono(
     tx: Transaccion,
     empresaId: number,
@@ -299,9 +260,5 @@ export class SeguridadRepository {
     await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.rechazoTelefonoCliente.create({ data: { ...datos, ...huella, empresaId } });
     });
-  }
-
-  async crearCliente(tx: Transaccion, empresaId: number, datos: DatosNuevoCliente): Promise<void> {
-    await tx.cliente.create({ data: { ...datos, empresaId } });
   }
 }

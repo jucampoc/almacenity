@@ -369,7 +369,19 @@ describe('Usuarios (e2e)', function () {
       ['get', '/api/seguridad/usuarios/1'],
       ['patch', '/api/seguridad/usuarios/1'],
       ['post', '/api/seguridad/usuarios/invitaciones'],
-      ['post', '/api/seguridad/usuarios/invitaciones/anular'],
+      ['get', '/api/seguridad/solicitudes-invitacion/empresa'],
+      [
+        'post',
+        '/api/seguridad/solicitudes-invitacion/empresa/0d7c4b8e-2f6a-4c1d-9e3b-5a7f8c9d0e1f/reintento',
+      ],
+      [
+        'post',
+        '/api/seguridad/solicitudes-invitacion/empresa/0d7c4b8e-2f6a-4c1d-9e3b-5a7f8c9d0e1f/anulacion',
+      ],
+      [
+        'post',
+        '/api/seguridad/solicitudes-invitacion/empresa/0d7c4b8e-2f6a-4c1d-9e3b-5a7f8c9d0e1f/correccion',
+      ],
       ['post', '/api/seguridad/usuarios/1/restablecimiento'],
     ] as const)('%s %s responde 403', async function (metodo, ruta) {
       await request(app.getHttpServer())

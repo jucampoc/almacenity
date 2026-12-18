@@ -1,15 +1,21 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Param,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import type { RespuestaSolicitudEnviada, ResultadoRestablecimiento } from '@almacenity/tipos';
+import type {
+  PaginaSolicitudesInvitacion,
+  RespuestaSolicitudEnviada,
+  ResultadoRestablecimiento,
+} from '@almacenity/tipos';
 import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
 import { Permiso } from '../../comun/decoradores/permiso.decorator';
 import { Publico } from '../../comun/decoradores/publico.decorator';
@@ -19,7 +25,7 @@ import type {
   SolicitudAutenticada,
   UsuarioAutenticado,
 } from '../../comun/tipos/solicitud-autenticada';
-import { VALIDAR_ID } from '../../comun/validacion/validar-id';
+import { VALIDAR_ID, VALIDAR_UUID } from '../../comun/validacion/validar-id';
 import { peticionMfaDe } from '../mfa/contexto-mfa.service';
 import { reautenticacionDe } from '../mfa/dto/mfa.dto';
 import { CambioCorreoService } from './cambio-correo.service';
@@ -30,10 +36,10 @@ import {
   EnlaceCuentaDto,
   InvitarEmpleadoDto,
   InvitarUsuarioDto,
-  AnularInvitacionDto,
+  ListarSolicitudesInvitacionDto,
   RestablecimientoPropioDto,
 } from './dto/cuentas.dto';
-import { GestionCuentasService } from './gestion-cuentas.service';
+import { GestionCuentasService, type AlcanceGestion } from './gestion-cuentas.service';
 import { RestablecimientoService } from './restablecimiento.service';
 import {
   IdentificadorLimite,
@@ -136,17 +142,6 @@ export class UsuariosCuentasController {
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
-  @Post('invitaciones/anular')
-  @HttpCode(202)
-  anular(
-    @Body() solicitud: AnularInvitacionDto,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): RespuestaSolicitudEnviada {
-    return this.servicio.anular(solicitud.correo, 'empresa', usuario);
-  }
-
-  @LimiteOperacion('invitacion')
-  @IdentificadorLimite('cuenta')
   @Post(':id/restablecimiento')
   @HttpCode(202)
   restablecer(
@@ -182,17 +177,6 @@ export class EmpleadosCuentasController {
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')
-  @Post('invitaciones/anular')
-  @HttpCode(202)
-  anular(
-    @Body() solicitud: AnularInvitacionDto,
-    @UsuarioActual() usuario: UsuarioAutenticado,
-  ): RespuestaSolicitudEnviada {
-    return this.servicio.anular(solicitud.correo, 'tienda', usuario);
-  }
-
-  @LimiteOperacion('invitacion')
-  @IdentificadorLimite('cuenta')
   @Post(':id/restablecimiento')
   @HttpCode(202)
   restablecer(
@@ -201,5 +185,120 @@ export class EmpleadosCuentasController {
     @Req() peticion: Request,
   ): Promise<RespuestaSolicitudEnviada> {
     return this.servicio.restablecer(id, 'tienda', usuario, ipDe(peticion));
+  }
+}
+
+@Controller('seguridad/solicitudes-invitacion')
+export class SolicitudesInvitacionController {
+  constructor(private readonly servicio: GestionCuentasService) {}
+
+  private listar(
+    alcance: AlcanceGestion,
+    filtro: ListarSolicitudesInvitacionDto,
+    usuario: UsuarioAutenticado,
+  ): Promise<PaginaSolicitudesInvitacion> {
+    return this.servicio.listarSolicitudes(alcance, usuario, filtro.pagina ?? 1);
+  }
+
+  @Permiso('usuarios.gestionar')
+  @Get('empresa')
+  listarDeEmpresa(
+    @Query() filtro: ListarSolicitudesInvitacionDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PaginaSolicitudesInvitacion> {
+    return this.listar('empresa', filtro, usuario);
+  }
+
+  @Permiso('empleados.gestionar')
+  @Get('tienda')
+  listarDeTienda(
+    @Query() filtro: ListarSolicitudesInvitacionDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<PaginaSolicitudesInvitacion> {
+    return this.listar('tienda', filtro, usuario);
+  }
+
+  @Permiso('usuarios.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('empresa/:id/reintento')
+  @HttpCode(202)
+  reintentarDeEmpresa(
+    @Param('id', VALIDAR_UUID) id: string,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.reintentar(id, 'empresa', usuario, ipDe(peticion));
+  }
+
+  @Permiso('empleados.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('tienda/:id/reintento')
+  @HttpCode(202)
+  reintentarDeTienda(
+    @Param('id', VALIDAR_UUID) id: string,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.reintentar(id, 'tienda', usuario, ipDe(peticion));
+  }
+
+  @Permiso('usuarios.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('empresa/:id/anulacion')
+  @HttpCode(202)
+  anularDeEmpresa(
+    @Param('id', VALIDAR_UUID) id: string,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.anular(id, 'empresa', usuario);
+  }
+
+  @Permiso('empleados.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('tienda/:id/anulacion')
+  @HttpCode(202)
+  anularDeTienda(
+    @Param('id', VALIDAR_UUID) id: string,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.anular(id, 'tienda', usuario);
+  }
+
+  @Permiso('usuarios.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('empresa/:id/correccion')
+  @HttpCode(202)
+  corregirDeEmpresa(
+    @Param('id', VALIDAR_UUID) id: string,
+    @Body() solicitud: InvitarUsuarioDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.corregir(id, solicitud, 'empresa', usuario, ipDe(peticion));
+  }
+
+  @Permiso('empleados.gestionar')
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('tienda/:id/correccion')
+  @HttpCode(202)
+  corregirDeTienda(
+    @Param('id', VALIDAR_UUID) id: string,
+    @Body() solicitud: InvitarEmpleadoDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() peticion: Request,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.corregir(
+      id,
+      { nombre: solicitud.nombre, correo: solicitud.correo, telefono: solicitud.telefono },
+      'tienda',
+      usuario,
+      ipDe(peticion),
+    );
   }
 }

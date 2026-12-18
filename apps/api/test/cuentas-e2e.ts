@@ -9,6 +9,21 @@ import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E, TEXTOS_LEGALES_E2E } from './dominio-e2e';
 import { poolPropietario } from './propietario';
 
+export async function borrarSolicitudesInvitacionE2e(
+  cliente: PoolClient,
+  usuarios: string,
+  parametros: unknown[] = [],
+): Promise<void> {
+  await cliente.query('ALTER TABLE solicitudes_invitacion DISABLE TRIGGER USER');
+  await cliente.query(
+    `DELETE FROM solicitudes_invitacion
+     WHERE usuario_id IN (${usuarios}) OR solicitada_por IN (${usuarios})
+       OR anulada_por IN (${usuarios})`,
+    parametros,
+  );
+  await cliente.query('ALTER TABLE solicitudes_invitacion ENABLE TRIGGER USER');
+}
+
 export const ENCABEZADO_EMPRESA = 'X-Almacenity-Empresa';
 export const ENCABEZADO_MFA = 'X-Almacenity-Mfa';
 const PATRON_ENLACE = /(https?:\/\/[^\s#]+)#([A-Za-z0-9_-]{43})/;

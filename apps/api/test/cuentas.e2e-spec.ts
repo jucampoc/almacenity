@@ -4,7 +4,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type {
+  PaginaSolicitudesInvitacion,
+  RespuestaInicioSesion,
+  SolicitudInvitacionResumen,
+  UsuarioResumen,
+} from '@almacenity/tipos';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
@@ -20,10 +25,12 @@ import { verificarContrasenaCuenta } from './../src/seguridad/contrasenas/contra
 import {
   MENSAJE_CAMBIO_CORREO_SOLICITADO,
   MENSAJE_CORREO_CAMBIADO,
-  MENSAJE_INVITACION_ANULADA,
+  MENSAJE_CORRECCION_SOLICITADA,
   MENSAJE_INVITACION_SOLICITADA,
+  MENSAJE_REINTENTO_SOLICITADO,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_RESTABLECIMIENTO_SOLICITADO,
+  MENSAJE_SOLICITUD_ANULADA,
 } from './../src/seguridad/cuentas/mensajes-cuentas';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { MENSAJE_ENLACE_NO_VALIDO } from './../src/seguridad/enlaces/mensajes-enlaces';
@@ -172,6 +179,51 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     });
   }
 
+  async function solicitudes(
+    token: string,
+    alcance: 'empresa' | 'tienda',
+  ): Promise<SolicitudInvitacionResumen[]> {
+    const respuesta = await como(token, 'get', `/solicitudes-invitacion/${alcance}`).expect(200);
+    return (respuesta.body as PaginaSolicitudesInvitacion).solicitudes;
+  }
+  async function ultimaSolicitud(
+    token: string,
+    alcance: 'empresa' | 'tienda',
+  ): Promise<SolicitudInvitacionResumen> {
+    const { rows } = await poolPropietario().query<{ id: string }>(
+      `SELECT id::text AS id FROM solicitudes_invitacion
+       WHERE alcance = $1::alcance_solicitud_invitacion
+       ORDER BY solicitada_en DESC, creado_en DESC LIMIT 1`,
+      [alcance],
+    );
+    return solicitudPorId(token, alcance, rows[0]?.id);
+  }
+  async function solicitudPorId(
+    token: string,
+    alcance: 'empresa' | 'tienda',
+    id: string | undefined,
+  ): Promise<SolicitudInvitacionResumen> {
+    const encontrada = (await solicitudes(token, alcance)).find(function (fila) {
+      return fila.id === id;
+    });
+    if (!encontrada) {
+      throw new Error('No se encontró la solicitud');
+    }
+    return encontrada;
+  }
+  function accion(
+    token: string,
+    alcance: 'empresa' | 'tienda',
+    id: string,
+    tipo: 'reintento' | 'anulacion' | 'correccion',
+  ) {
+    return como(token, 'post', `/solicitudes-invitacion/${alcance}/${id}/${tipo}`);
+  }
+  function vigentes(enlaces: { invalidadoEn: Date | null; usadoEn: Date | null }[]) {
+    return enlaces.filter(function (enlace) {
+      return enlace.invalidadoEn === null && enlace.usadoEn === null;
+    });
+  }
   function activar(enlace: { codigoEmpresa: string; token: string }, contrasena = CONTRASENA) {
     return peticionCentral(app, 'post', '/api/seguridad/activacion').send(
       datosActivacion(enlace, contrasena),
@@ -200,6 +252,21 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
   async function limpiar() {
     const condicion = `(telefono LIKE '${PREFIJO}%' OR correo LIKE '%@${DOMINIO_CORREO}')`;
+    const solicitudesDePrueba = await poolPropietario().connect();
+    try {
+      await solicitudesDePrueba.query('BEGIN');
+      await solicitudesDePrueba.query('ALTER TABLE solicitudes_invitacion DISABLE TRIGGER USER');
+      await solicitudesDePrueba.query(
+        `DELETE FROM solicitudes_invitacion WHERE correo_enmascarado LIKE '%@${DOMINIO_CORREO}'`,
+      );
+      await solicitudesDePrueba.query('ALTER TABLE solicitudes_invitacion ENABLE TRIGGER USER');
+      await solicitudesDePrueba.query('COMMIT');
+    } catch (error) {
+      await solicitudesDePrueba.query('ROLLBACK');
+      throw error;
+    } finally {
+      solicitudesDePrueba.release();
+    }
     for (const tabla of ['enlaces_cuenta', 'aceptaciones_cuenta', 'sesiones_cuenta']) {
       await poolPropietario().query(
         `DELETE FROM ${tabla} WHERE usuario_id IN (SELECT id FROM usuarios WHERE ${condicion})`,
@@ -420,7 +487,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       expect(vigentes).toHaveLength(1);
     });
 
-    it('repetir la invitación invalida el enlace anterior; anularla lo deja sin efecto y se puede volver a invitar (D248)', async function () {
+    it('el Administrador repite y anula por solicitud; la tienda no toca la invitación de mayor acceso (D248, D250, D251)', async function () {
       const correo = correoNuevo('repetida');
       await invitarComoAdministrador({ correo, rolId: await rolId('empacador') }).expect(202);
       const id = await idInvitado(correo);
@@ -430,27 +497,46 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
         rolId: await rolId('encargada'),
       }).expect(202);
       expect(repetida.body).toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      const solicitudEmpresa = await ultimaSolicitud(tokenDueno, 'empresa');
       expect(await idInvitado(correo)).toBe(id);
       const segundo = enlaceRecibido(buzon, correo);
       expect(segundo.token).not.toBe(primero.token);
       expect((await cuenta(id)).rol).toBe('encargada');
       await activar(primero).expect(400);
 
-      await como(tokenDueno, 'post', '/usuarios/invitaciones/anular').send({ correo }).expect(202);
+      const deTienda = await invitarComoTienda({ correo, nombre: 'Otro nombre' }).expect(202);
+      expect(deTienda.body).toEqual({ mensaje: MENSAJE_INVITACION_SOLICITADA });
+      const solicitudTienda = await ultimaSolicitud(tokenAdminTienda, 'tienda');
+      await tareas.esperar();
+      for (const tipo of ['reintento', 'anulacion'] as const) {
+        await accion(tokenAdminTienda, 'tienda', solicitudTienda.id, tipo).expect(202);
+      }
+      await tareas.esperar();
+      expect(await cuenta(id)).toMatchObject({ rol: 'encargada', activadaEn: null });
+      expect(vigentes(await enlacesDe(id, 'invitacion_empleado'))).toHaveLength(1);
+      expect(mensajesPara(buzon, correo)).toHaveLength(2);
+
+      expect(solicitudEmpresa.rol).toMatchObject({ id: await rolId('encargada') });
+      const anulada = await accion(tokenDueno, 'empresa', solicitudEmpresa.id, 'anulacion').expect(
+        202,
+      );
+      expect(anulada.body).toEqual({ mensaje: MENSAJE_SOLICITUD_ANULADA });
       await tareas.esperar();
       await activar(segundo).expect(400);
       expect((await cuenta(id)).activadaEn).toBeNull();
+      const estados = (await solicitudes(tokenDueno, 'empresa'))
+        .filter(function (fila) {
+          return fila.id === solicitudEmpresa.id || fila.id === solicitudTienda.id;
+        })
+        .map(function (fila) {
+          return fila.estado;
+        });
+      expect(estados).toEqual(['anulada', 'anulada']);
 
-      await invitarComoTienda({ correo }).expect(202);
-      await tareas.esperar();
-      expect((await cuenta(id)).rol).toBe('empleado');
-      await activar(enlaceRecibido(buzon, correo)).expect(200);
-
-      await como(tokenDueno, 'post', '/usuarios/invitaciones/anular').send({ correo }).expect(202);
       await invitarComoAdministrador({ correo, rolId: await rolId('encargada') }).expect(202);
       await tareas.esperar();
-      expect(await cuenta(id)).toMatchObject({ rol: 'empleado', activo: true });
-      expect(await enlacesDe(id, 'invitacion_empleado')).toHaveLength(3);
+      await activar(enlaceRecibido(buzon, correo)).expect(200);
+      expect(await cuenta(id)).toMatchObject({ rol: 'encargada', activo: true });
     });
 
     it('ninguna vista distingue una invitación creada de una que no se creó (D248)', async function () {
@@ -545,33 +631,212 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       ).toBe(true);
     });
 
-    it('anular responde lo mismo con una pendiente, una cuenta activa, una fuera del alcance y ninguna (D248)', async function () {
-      const pendiente = correoNuevo('anular');
-      const administrativa = correoNuevo('anular-administrativa');
-      await invitarComoTienda({ correo: pendiente }).expect(202);
-      await invitarComoAdministrador({
-        correo: administrativa,
-        rolId: await rolId('administrador_tienda'),
-      }).expect(202);
-      await tareas.esperar();
-      const activa = correoNuevo('anular-activa');
-      await crearUsuario('encargada', { correo: activa });
+    it('la lista de solicitudes y sus acciones no distinguen un correo libre de uno ocupado (D250)', async function () {
+      const ocupado = correoNuevo('solicitud-ocupada');
+      await crearUsuario('encargada', { correo: ocupado });
+      const libre = correoNuevo('solicitud-libre');
+      const nombre = 'Solicitud comparada';
       const respuestas = new Set<string>();
-      for (const correo of [pendiente, activa, administrativa, correoNuevo('nadie')]) {
-        const respuesta = await como(
-          tokenAdminTienda,
-          'post',
-          '/empleados/invitaciones/anular',
-        ).send({ correo });
+      const creadas: SolicitudInvitacionResumen[] = [];
+      for (const correo of [libre, ocupado]) {
+        const respuesta = await invitarComoTienda({ correo, nombre });
         respuestas.add(`${respuesta.status} ${respuesta.text}`);
+        creadas.push(await ultimaSolicitud(tokenAdminTienda, 'tienda'));
+      }
+      await tareas.esperar();
+      const deLibre = await solicitudPorId(tokenAdminTienda, 'tienda', creadas[0].id);
+      const deOcupado = await solicitudPorId(tokenAdminTienda, 'tienda', creadas[1].id);
+
+      function comparable(fila: SolicitudInvitacionResumen) {
+        return { ...fila, id: 'X', correo: 'X', solicitadaEn: 'X', venceEn: 'X' };
+      }
+      expect(comparable(deOcupado)).toEqual(comparable(deLibre));
+      expect(deOcupado).toMatchObject({ estado: 'solicitada', reintentos: 0, nombre });
+      expect(deOcupado.correo).toBe(`s***@${DOMINIO_CORREO}`);
+      expect(Object.keys(deOcupado).sort()).toEqual([
+        'correo',
+        'estado',
+        'id',
+        'nombre',
+        'reintentos',
+        'rol',
+        'solicitadaEn',
+        'solicitadaPor',
+        'venceEn',
+      ]);
+      const texto = JSON.stringify(await solicitudes(tokenAdminTienda, 'tienda'));
+      expect(texto).not.toContain(ocupado);
+      expect(texto).not.toContain(libre);
+
+      for (const solicitud of [deLibre, deOcupado]) {
+        const respuesta = await accion(tokenAdminTienda, 'tienda', solicitud.id, 'reintento');
+        respuestas.add(`reintento ${respuesta.status} ${respuesta.text}`);
       }
       await tareas.esperar();
       expect([...respuestas]).toEqual([
-        `202 ${JSON.stringify({ mensaje: MENSAJE_INVITACION_ANULADA })}`,
+        `202 ${JSON.stringify({ mensaje: MENSAJE_INVITACION_SOLICITADA })}`,
+        `reintento 202 ${JSON.stringify({ mensaje: MENSAJE_REINTENTO_SOLICITADO })}`,
       ]);
-      await activar(enlaceRecibido(buzon, pendiente)).expect(400);
-      const [enlace] = await enlacesDe(await idInvitado(administrativa), 'invitacion_empleado');
-      expect(enlace.invalidadoEn).toBeNull();
+      const tras = [
+        await solicitudPorId(tokenAdminTienda, 'tienda', deLibre.id),
+        await solicitudPorId(tokenAdminTienda, 'tienda', deOcupado.id),
+      ];
+      expect(comparable(tras[1])).toEqual(comparable(tras[0]));
+      expect(tras[1].reintentos).toBe(1);
+      expect(mensajesPara(buzon, ocupado)).toEqual([]);
+      expect(mensajesPara(buzon, libre)).toHaveLength(2);
+      const idLibre = await idInvitado(libre);
+      expect(vigentes(await enlacesDe(idLibre, 'invitacion_empleado'))).toHaveLength(1);
+
+      const corregido = correoNuevo('solicitud-corregida');
+      const correccion = await accion(tokenAdminTienda, 'tienda', deOcupado.id, 'correccion')
+        .send({ nombre, correo: corregido })
+        .expect(202);
+      expect(correccion.body).toEqual({ mensaje: MENSAJE_CORRECCION_SOLICITADA });
+      await tareas.esperar();
+      const lista = await solicitudes(tokenAdminTienda, 'tienda');
+      expect(
+        lista.find(function (fila) {
+          return fila.id === deOcupado.id;
+        })?.estado,
+      ).toBe('corregida');
+      expect((await ultimaSolicitud(tokenAdminTienda, 'tienda')).estado).toBe('solicitada');
+      await activar(enlaceRecibido(buzon, corregido)).expect(200);
+      expect((await cuenta(await idInvitado(corregido))).rol).toBe('empleado');
+
+      const visibles = await solicitudes(tokenDueno, 'empresa');
+      expect(
+        visibles.some(function (fila) {
+          return fila.id === deLibre.id;
+        }),
+      ).toBe(true);
+    });
+
+    it('las acciones sobre solicitudes ajenas, anuladas o inexistentes responden igual y no cambian nada (D250, D251)', async function () {
+      const delAdministrador = correoNuevo('ajena');
+      await invitarComoAdministrador({
+        correo: delAdministrador,
+        rolId: await rolId('administrador_tienda'),
+      }).expect(202);
+      const id = await idInvitado(delAdministrador);
+      const solicitudAjena = await ultimaSolicitud(tokenDueno, 'empresa');
+      const propia = correoNuevo('propia');
+      await invitarComoTienda({ correo: propia }).expect(202);
+      const solicitudPropia = await ultimaSolicitud(tokenAdminTienda, 'tienda');
+      await tareas.esperar();
+      await accion(tokenAdminTienda, 'tienda', solicitudPropia.id, 'anulacion').expect(202);
+      await tareas.esperar();
+      await activar(enlaceRecibido(buzon, propia)).expect(400);
+      expect(
+        (await solicitudes(tokenAdminTienda, 'tienda')).some(function (fila) {
+          return fila.id === solicitudAjena.id;
+        }),
+      ).toBe(false);
+      const enlaceAjeno = enlaceRecibido(buzon, delAdministrador);
+
+      const inexistente = '0d7c4b8e-2f6a-4c1d-9e3b-5a7f8c9d0e1f';
+      const respuestas = new Map<string, Set<string>>();
+      for (const objetivo of [solicitudAjena.id, solicitudPropia.id, inexistente]) {
+        for (const tipo of ['reintento', 'anulacion', 'correccion'] as const) {
+          const respuesta = await accion(tokenAdminTienda, 'tienda', objetivo, tipo).send(
+            tipo === 'correccion' ? { nombre: 'Otro', correo: delAdministrador } : {},
+          );
+          const vistas = respuestas.get(tipo) ?? new Set<string>();
+          vistas.add(`${respuesta.status} ${respuesta.text}`);
+          respuestas.set(tipo, vistas);
+        }
+      }
+      await tareas.esperar();
+      for (const vistas of respuestas.values()) {
+        expect(vistas.size).toBe(1);
+        expect([...vistas][0]).toMatch(/^202 /);
+      }
+      await como(
+        tokenAdminTienda,
+        'post',
+        '/solicitudes-invitacion/tienda/no-es-uuid/reintento',
+      ).expect(400);
+      expect(await cuenta(id)).toMatchObject({ rol: 'administrador_tienda', activadaEn: null });
+      expect(vigentes(await enlacesDe(id, 'invitacion_empleado'))).toHaveLength(1);
+      expect((await solicitudPorId(tokenDueno, 'empresa', solicitudAjena.id)).estado).toBe(
+        'solicitada',
+      );
+      desactivarMfaAutomatico();
+      try {
+        const activada = await activar(enlaceAjeno).expect(200);
+        expect(activada.body).toHaveProperty('mfa');
+      } finally {
+        reactivarMfaAutomatico();
+      }
+    });
+
+    it('invitaciones y reintentos simultáneos de la tienda no cambian el rol ni invalidan la invitación del Administrador (D251)', async function () {
+      const correo = correoNuevo('concurrente');
+      await invitarComoAdministrador({ correo, rolId: await rolId('encargada') }).expect(202);
+      const id = await idInvitado(correo);
+      const delAdministrador = enlaceRecibido(buzon, correo);
+      await invitarComoTienda({ correo }).expect(202);
+      const deTienda = await ultimaSolicitud(tokenAdminTienda, 'tienda');
+      await tareas.esperar();
+
+      const respuestas = await Promise.all([
+        invitarComoTienda({ correo, nombre: 'Uno' }),
+        invitarComoTienda({ correo, nombre: 'Dos' }),
+        accion(tokenAdminTienda, 'tienda', deTienda.id, 'reintento'),
+        accion(tokenAdminTienda, 'tienda', deTienda.id, 'reintento'),
+        accion(tokenAdminTienda, 'tienda', deTienda.id, 'correccion').send({
+          nombre: 'Cuatro',
+          correo,
+        }),
+      ]);
+      await tareas.esperar();
+      for (const respuesta of respuestas) {
+        expect(respuesta.status).toBe(202);
+      }
+      expect(await cuenta(id)).toMatchObject({ rol: 'encargada', activadaEn: null });
+      const enlaces = vigentes(await enlacesDe(id, 'invitacion_empleado'));
+      expect(enlaces).toHaveLength(1);
+      expect(mensajesPara(buzon, correo)).toHaveLength(1);
+      const { rows } = await poolPropietario().query<{ nombre: string }>(
+        'SELECT nombre FROM usuarios WHERE id = $1',
+        [id],
+      );
+      expect(rows[0].nombre).toBe('Persona invitada');
+      await activar(delAdministrador).expect(200);
+      expect(await cuenta(id)).toMatchObject({ rol: 'encargada', activo: true });
+    });
+
+    it('una invitación simultánea del Administrador y de la tienda al mismo correo termina con el rol del Administrador y un solo enlace (D251)', async function () {
+      const correo = correoNuevo('carrera');
+      const rol = await rolId('encargada');
+      const inicio = new Date();
+      const respuestas = await Promise.all([
+        invitarComoTienda({ correo }),
+        invitarComoAdministrador({ correo, rolId: rol }),
+        invitarComoTienda({ correo }),
+      ]);
+      for (const respuesta of respuestas) {
+        expect(respuesta.status).toBe(202);
+      }
+      const id = await idInvitado(correo);
+      expect((await cuenta(id)).rol).toBe('encargada');
+      expect(vigentes(await enlacesDe(id, 'invitacion_empleado'))).toHaveLength(1);
+      const { rows: deTienda } = await poolPropietario().query<{ id: string }>(
+        `SELECT id::text AS id FROM solicitudes_invitacion
+         WHERE alcance = 'tienda' AND solicitada_en >= $1`,
+        [inicio],
+      );
+      expect(deTienda).toHaveLength(2);
+      for (const solicitud of deTienda) {
+        await accion(tokenAdminTienda, 'tienda', solicitud.id, 'reintento').expect(202);
+        await accion(tokenAdminTienda, 'tienda', solicitud.id, 'anulacion').expect(202);
+      }
+      await tareas.esperar();
+      expect((await cuenta(id)).rol).toBe('encargada');
+      const vigente = vigentes(await enlacesDe(id, 'invitacion_empleado'));
+      expect(vigente).toHaveLength(1);
+      await activar(enlaceRecibido(buzon, correo)).expect(200);
+      expect(await cuenta(id)).toMatchObject({ rol: 'encargada', activo: true });
     });
 
     it('si el proveedor falla, quien invita recibe lo mismo y la alerta no lleva datos de la cuenta (D248)', async function () {

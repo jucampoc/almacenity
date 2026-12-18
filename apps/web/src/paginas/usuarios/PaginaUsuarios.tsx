@@ -153,8 +153,9 @@ export function PaginaUsuarios() {
       {aviso && <AvisoExito mensaje={aviso} />}
       {dueno && (
         <p className="max-w-3xl text-cuerpo-pequeno text-texto-suave">
-          Las invitaciones no aparecen aquí: la cuenta se muestra cuando la persona la activa. Si no
-          recibió el enlace, vuelve a invitarla con el mismo correo.
+          Las invitaciones no aparecen aquí: la cuenta se muestra cuando la persona la activa.
+          Sigue, reintenta o corrige tus solicitudes en «Solicitudes de invitación», en la página de
+          invitar.
         </p>
       )}
       <div className="flex flex-col gap-3 sm:flex-row">

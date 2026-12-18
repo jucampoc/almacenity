@@ -34,5 +34,9 @@ export const MENSAJE_INVITACION_SOLICITADA =
   'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 72 horas.';
 export const MENSAJE_INVITACION_ADMINISTRADOR_SOLICITADA =
   'Recibimos la solicitud. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 24 horas.';
-export const MENSAJE_INVITACION_ANULADA =
-  'Recibimos la solicitud. Si había una invitación pendiente para ese correo, su enlace deja de servir.';
+export const MENSAJE_REINTENTO_SOLICITADO =
+  'Recibimos la solicitud. Si la invitación se puede enviar, enviaremos un enlace nuevo que vence en 72 horas.';
+export const MENSAJE_SOLICITUD_ANULADA =
+  'Recibimos la solicitud. Si había una invitación pendiente, su enlace deja de servir.';
+export const MENSAJE_CORRECCION_SOLICITADA =
+  'Recibimos la corrección. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 72 horas.';

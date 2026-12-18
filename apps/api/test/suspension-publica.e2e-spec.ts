@@ -147,25 +147,15 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     });
   });
 
-  it('el registro en B suspendida responde 403 EMPRESA_SUSPENDIDA sin crear usuario ni cliente', async function () {
-    await cambiarEstadoB('suspendida');
-    const respuesta = await registro(HOST_EMPRESA_B).expect(403);
-    expect(codigo(respuesta.body)).toBe(CODIGO_EMPRESA_SUSPENDIDA);
-    expect(respuesta.body).not.toHaveProperty('tokenAcceso');
+  it('el registro heredado ya no existe: responde 404 con la empresa activa o suspendida y no crea nada (D249)', async function () {
+    for (const estado of ['suspendida', 'activa'] as const) {
+      await cambiarEstadoB(estado);
+      const respuesta = await registro(HOST_EMPRESA_B).expect(404);
+      expect(codigo(respuesta.body)).toBeUndefined();
+      expect(respuesta.body).not.toHaveProperty('tokenAcceso');
+    }
     expect(await prisma.usuario.count({ where: { telefono: TELEFONO_REGISTRO } })).toBe(0);
     expect(await prisma.cliente.count({ where: { telefono: TELEFONO_REGISTRO } })).toBe(0);
-  });
-
-  it('después de reactivar, el registro en B vuelve a funcionar', async function () {
-    await cambiarEstadoB('suspendida');
-    await registro(HOST_EMPRESA_B).expect(403);
-    await cambiarEstadoB('activa');
-    await registro(HOST_EMPRESA_B).expect(201);
-    expect(
-      await prisma.usuario.count({
-        where: { telefono: TELEFONO_REGISTRO, empresaId: semilla.empresaId },
-      }),
-    ).toBe(1);
   });
 
   it('la aceptación heredada por subdominio ya no existe y activar en B suspendida responde el mismo 400 genérico', async function () {
@@ -225,7 +215,7 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     }
   });
 
-  it('A no se ve afectada: catálogo, configuración con compras y registro siguen igual', async function () {
+  it('A no se ve afectada: catálogo y configuración con compras siguen igual', async function () {
     await cambiarEstadoB('suspendida');
     await servidor().get('/api/catalogo/categorias').set('Host', HOST_A).expect(200);
     const configuracion = await servidor()
@@ -233,7 +223,5 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
       .set('Host', HOST_A)
       .expect(200);
     expect(configuracion.body).toEqual(expect.objectContaining({ comprasDisponibles: true }));
-    const respuesta = await registro(HOST_A).expect(201);
-    expect(codigo(respuesta.body)).toBeUndefined();
   });
 });

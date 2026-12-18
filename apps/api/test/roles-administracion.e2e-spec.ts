@@ -12,7 +12,12 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
-import { datosActivacion, enlaceRecibido, peticionCentral } from './cuentas-e2e';
+import {
+  borrarSolicitudesInvitacionE2e,
+  datosActivacion,
+  enlaceRecibido,
+  peticionCentral,
+} from './cuentas-e2e';
 import { hostDeToken } from './dominio-e2e';
 
 const PREFIJO_TELEFONO = '3990056';
@@ -97,6 +102,21 @@ describe('Administración de roles por empresa (e2e)', function () {
   }
 
   async function borrarDatosDeCuentas(): Promise<void> {
+    const cliente = await poolPropietario().connect();
+    try {
+      await cliente.query('BEGIN');
+      await borrarSolicitudesInvitacionE2e(
+        cliente,
+        'SELECT id FROM usuarios WHERE telefono LIKE $1',
+        [`${PREFIJO_TELEFONO}%`],
+      );
+      await cliente.query('COMMIT');
+    } catch (error) {
+      await cliente.query('ROLLBACK');
+      throw error;
+    } finally {
+      cliente.release();
+    }
     for (const tabla of ['enlaces_cuenta', 'aceptaciones_cuenta', 'sesiones_cuenta']) {
       await poolPropietario().query(
         `DELETE FROM ${tabla} WHERE usuario_id IN (SELECT id FROM usuarios WHERE telefono LIKE $1)`,

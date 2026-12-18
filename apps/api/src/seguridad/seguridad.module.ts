@@ -22,7 +22,6 @@ import { EmpleadosRepository } from './empleados/empleados.repository';
 import { EmpleadosService } from './empleados/empleados.service';
 import { ActivacionController } from './cuentas/activacion.controller';
 import { ActivacionService } from './cuentas/activacion.service';
-import { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { CambioCorreoService } from './cuentas/cambio-correo.service';
 import { CentralCuentasService } from './cuentas/central-cuentas.service';
 import {
@@ -30,8 +29,10 @@ import {
   EmpleadosCuentasController,
   RestablecimientoController,
   UsuariosCuentasController,
+  SolicitudesInvitacionController,
 } from './cuentas/cuentas.controller';
 import { CuentasRepository } from './cuentas/cuentas.repository';
+import { SolicitudesInvitacionRepository } from './cuentas/solicitudes-invitacion.repository';
 import { GestionCuentasService } from './cuentas/gestion-cuentas.service';
 import { ReautenticacionCuentaService } from './cuentas/reautenticacion-cuenta.service';
 import { RestablecimientoService } from './cuentas/restablecimiento.service';
@@ -106,6 +107,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     PermisosController,
     RolesController,
     UsuariosCuentasController,
+    SolicitudesInvitacionController,
     EmpleadosCuentasController,
     EmpleadosController,
     ActivacionController,
@@ -127,13 +129,13 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     RolesService,
     RolesRepository,
     CuentasRepository,
+    SolicitudesInvitacionRepository,
     CentralCuentasService,
     TextosLegalesService,
     AceptacionesAccesoService,
     AceptacionesAccesoRepository,
     ActivacionService,
     GestionCuentasService,
-    AvisoRegistroService,
     RestablecimientoService,
     CambioCorreoService,
     ReautenticacionCuentaService,

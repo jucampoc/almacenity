@@ -16,22 +16,15 @@ import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.re
 import { Publico } from '../comun/decoradores/publico.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
-import { LimitarAltas, LimitarIntentos, LimitePublico } from '../comun/limites/limites';
-import type {
-  PerfilPropio,
-  RespuestaInicioSesion,
-  ResultadoInicioSesion,
-  UsuarioResumen,
-} from '@almacenity/tipos';
+import { LimitarIntentos } from '../comun/limites/limites';
+import type { PerfilPropio, ResultadoInicioSesion, UsuarioResumen } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
-import { CompraLocalGuard } from '../comun/guards/compra-local.guard';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
 import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { CambiarContrasenaDto } from './dto/cambiar-contrasena.dto';
-import { RegistroClienteDto } from './dto/registro-cliente.dto';
 import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
 import { SeguridadService } from './seguridad.service';
@@ -56,21 +49,6 @@ export class SeguridadController {
     @EmpresaDelHost() empresa: EmpresaPublica,
   ): Promise<ResultadoInicioSesion> {
     return this.servicio.iniciarSesion(solicitud, empresa.id, esEmpresaSuspendida(empresa));
-  }
-
-  @Publico()
-  @LimitePublico()
-  @LimitarIntentos()
-  @LimitarAltas()
-  @UseGuards(EmpresaPublicaGuard, CompraLocalGuard)
-  @LimiteOperacion('registro')
-  @IdentificadorLimite('telefono')
-  @Post('registro')
-  registrarCliente(
-    @Body() solicitud: RegistroClienteDto,
-    @EmpresaDelHost() empresa: EmpresaPublica,
-  ): Promise<RespuestaInicioSesion> {
-    return this.servicio.registrarCliente(solicitud, empresa.id, esEmpresaSuspendida(empresa));
   }
 
   @SoloSesion()

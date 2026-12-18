@@ -54,6 +54,7 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import { AutenticadorWebauthn, type OpcionesDesafio } from './autenticador-webauthn';
 import {
+  borrarSolicitudesInvitacionE2e,
   cookieDeSesionCentral,
   enlaceRecibido,
   mensajesPara,
@@ -545,6 +546,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
       await cliente.query('ALTER TABLE enlaces_cuenta DISABLE TRIGGER USER');
       await cliente.query(`DELETE FROM enlaces_cuenta WHERE usuario_id IN (${cuentas})`);
       await cliente.query('ALTER TABLE enlaces_cuenta ENABLE TRIGGER USER');
+      await borrarSolicitudesInvitacionE2e(cliente, cuentas);
       await cliente.query(`DELETE FROM aceptaciones_cuenta WHERE usuario_id IN (${cuentas})`);
       await cliente.query(`DELETE FROM clientes WHERE id IN (${perfiles})`);
       await cliente.query(`DELETE FROM usuarios WHERE id IN (${cuentas})`);

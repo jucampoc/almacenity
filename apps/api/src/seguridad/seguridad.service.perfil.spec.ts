@@ -1,4 +1,3 @@
-import type { AvisoRegistroService } from './cuentas/aviso-registro.service';
 import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { hashSync } from 'bcryptjs';
 import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
@@ -87,7 +86,6 @@ describe('SeguridadService: perfil propio', function () {
       repositorio as unknown as SeguridadRepository,
       {} as JwtService,
       {} as IngresosMfaService,
-      {} as AvisoRegistroService,
     );
   });
 

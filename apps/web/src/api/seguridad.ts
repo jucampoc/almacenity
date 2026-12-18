@@ -1,26 +1,15 @@
 import type {
   PerfilPropio,
   PerfilUsuario,
-  RespuestaInicioSesion,
   ResultadoInicioSesion,
   SolicitudInicioSesion,
   SolicitudActualizarPerfil,
   SolicitudCambiarContrasena,
-  SolicitudRegistroCliente,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
 export function iniciarSesion(solicitud: SolicitudInicioSesion): Promise<ResultadoInicioSesion> {
   return solicitar<ResultadoInicioSesion>('/seguridad/iniciar-sesion', {
-    metodo: 'POST',
-    cuerpo: solicitud,
-  });
-}
-
-export function registrarCliente(
-  solicitud: SolicitudRegistroCliente,
-): Promise<RespuestaInicioSesion> {
-  return solicitar<RespuestaInicioSesion>('/seguridad/registro', {
     metodo: 'POST',
     cuerpo: solicitud,
   });
