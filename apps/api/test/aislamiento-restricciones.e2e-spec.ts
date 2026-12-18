@@ -1083,7 +1083,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass,
              'aprobaciones_reclamo_operador'::regclass,
              'aprobaciones_correccion_operador'::regclass,
-             'reanudaciones_cola_correo'::regclass)
+             'reanudaciones_cola_correo'::regclass, 'suscripciones'::regclass)
            AND c."confrelid" <> 'reanudaciones_cola_correo'::regclass
            AND c."confrelid" <> 'operadores_plataforma'::regclass
          ORDER BY c."conname"::text COLLATE "C"`,

@@ -12,6 +12,7 @@ import { AutenticacionPlataformaService } from './autenticacion/autenticacion-pl
 import { OrigenPlataformaService } from './autenticacion/origen-plataforma.service';
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
 import { EmpresasPlataformaController } from './empresas/empresas-plataforma.controller';
+import { PlanesPlataformaController } from './empresas/planes-plataforma.controller';
 import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
 import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
@@ -58,6 +59,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     MfaPlataformaController,
     PasskeysPlataformaController,
     EmpresasPlataformaController,
+    PlanesPlataformaController,
     ReclamosPlataformaController,
     CorreccionesVinculoController,
     AvisosPlataformaController,

@@ -18,13 +18,17 @@ import { EtiquetasEmpresa } from './EtiquetasEmpresa';
 import { InvitacionAdministrador } from './InvitacionAdministrador';
 import { SinPermisoEmpresas } from './SinPermisoEmpresas';
 import { SubdominioEmpresa } from './SubdominioEmpresa';
+import { SuscripcionEmpresa } from './SuscripcionEmpresa';
 import {
   CLASES_TARJETA,
   PERMISO_EMPRESAS_CREAR,
   PERMISO_EMPRESAS_SUBDOMINIO,
+  PERMISO_EMPRESAS_SUSCRIPCION,
   PERMISO_EMPRESAS_SUSPENDER,
   PERMISO_EMPRESAS_VER,
   RUTA_EMPRESAS,
+  TEXTO_ESTADO_EMPRESA,
+  TEXTO_SUSCRIPCION,
   siONo,
 } from './textos';
 import { useOperador } from './useOperador';
@@ -49,6 +53,16 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           </Dato>
           <Dato etiqueta="Subdominio">{empresa.subdominio}</Dato>
           <Dato etiqueta="Identificador">{empresa.identificador}</Dato>
+          <Dato etiqueta="Estado operativo">{TEXTO_ESTADO_EMPRESA[empresa.estadoOperativo]}</Dato>
+          <Dato etiqueta="Suscripción">{TEXTO_SUSCRIPCION[empresa.situacionSuscripcion]}</Dato>
+          {empresa.suscripcion && (
+            <>
+              <Dato etiqueta="Plan">{empresa.suscripcion.plan}</Dato>
+              <Dato etiqueta="Suscripción registrada">
+                {formatearFechaHora(empresa.suscripcion.registradaEn)}
+              </Dato>
+            </>
+          )}
           <Dato etiqueta="Publicada">{siONo(empresa.activa)}</Dato>
           <Dato etiqueta="Creada">{formatearFechaHora(empresa.creadoEn)}</Dato>
         </dl>
@@ -62,6 +76,10 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
         {puedeCrear && !sinCodigo && !empresa.interna && (
           <InvitacionAdministrador empresaId={empresa.id} />
         )}
+        {permisos.includes(PERMISO_EMPRESAS_SUSCRIPCION) &&
+          empresa.situacionSuscripcion === 'sin_suscripcion' && (
+            <SuscripcionEmpresa empresa={empresa} />
+          )}
         {permisos.includes(PERMISO_EMPRESAS_SUBDOMINIO) && <SubdominioEmpresa empresa={empresa} />}
         {permisos.includes(PERMISO_EMPRESAS_SUSPENDER) && !empresa.interna && (
           <EstadoEmpresa empresa={empresa} />

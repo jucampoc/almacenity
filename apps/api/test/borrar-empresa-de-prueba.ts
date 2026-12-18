@@ -90,6 +90,7 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       'cambios_subdominio_empresa_inmutables',
       ids,
     );
+    await borrarConTriggerApagado(cliente, 'suscripciones', 'suscripciones_reglas', ids);
     await borrarConTriggerApagado(
       cliente,
       'eventos_estado_empresa',

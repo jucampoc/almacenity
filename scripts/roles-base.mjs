@@ -28,6 +28,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'rechazos_accion_suprimidos',
   'detecciones_acceso',
   'direcciones_correo_empresa',
+  'planes',
+  'suscripciones',
 ];
 export const FUNCIONES_APP = [
   'contar_desarrolladores_activos()',
@@ -36,7 +38,12 @@ export const FUNCIONES_APP = [
   'cupo_avisos_disponible(text, integer)',
   'registrar_plazo_correo(text, text, double precision)',
 ];
-export const TABLAS_LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
+export const TABLAS_LECTURA_PLATAFORMA = [
+  'empresas',
+  'operadores_plataforma',
+  'planes',
+  'suscripciones',
+];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
   'crear_sesion_operador(integer, text)',
@@ -64,6 +71,7 @@ export const FUNCIONES_PLATAFORMA = [
   'borrar_limite_plataforma(text)',
   'purgar_limites_plataforma(integer)',
   'asignar_codigo_empresa(text, integer, text)',
+  'registrar_suscripcion_empresa(text, integer, integer)',
   'reautenticar_totp_operador(text, bigint)',
   'crear_desafio_reautenticacion_operador(text, text)',
   'reautenticar_passkey_operador(text, text, text, bigint)',

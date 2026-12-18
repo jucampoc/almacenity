@@ -5,8 +5,10 @@ import { Link } from 'react-router';
 import {
   ESTADOS_OPERATIVOS_EMPRESA,
   LONGITUD_NOMBRE_EMPRESA,
+  SITUACIONES_SUSCRIPCION,
   type EmpresaPlataforma,
   type EstadoOperativoEmpresa,
+  type SituacionSuscripcion,
 } from '@almacenity/tipos';
 import { clavesEmpresas, listarEmpresas } from '../../api/empresasPlataforma';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
@@ -32,6 +34,7 @@ import {
   RUTA_EMPRESAS,
   RUTA_NUEVA_EMPRESA,
   TEXTO_ESTADO_EMPRESA,
+  TEXTO_SUSCRIPCION,
 } from './textos';
 import { useOperador } from './useOperador';
 
@@ -41,6 +44,14 @@ function estadoValido(texto: string | null): EstadoOperativoEmpresa | '' {
   return (
     ESTADOS_OPERATIVOS_EMPRESA.find(function (estado) {
       return estado === texto;
+    }) ?? ''
+  );
+}
+
+function suscripcionValida(texto: string | null): SituacionSuscripcion | '' {
+  return (
+    SITUACIONES_SUSCRIPCION.find(function (situacion) {
+      return situacion === texto;
     }) ?? ''
   );
 }
@@ -59,6 +70,9 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
       </h2>
       <EtiquetasEmpresa empresa={empresa} />
       <dl className="flex flex-col gap-2">
+        <Dato etiqueta="Suscripción">
+          {empresa.suscripcion?.plan ?? TEXTO_SUSCRIPCION[empresa.situacionSuscripcion]}
+        </Dato>
         <Dato etiqueta="Código de empresa">{empresa.codigoEmpresa ?? 'Pendiente de asignar'}</Dato>
         <Dato etiqueta="Subdominio">{empresa.subdominio}</Dato>
         <Dato etiqueta="Creada">{formatearFechaHora(empresa.creadoEn)}</Dato>
@@ -81,12 +95,13 @@ function ListaEmpresas() {
   const { permisos } = useOperador();
   const nombre = busqueda.slice(0, LONGITUD_NOMBRE_EMPRESA);
   const estado = estadoValido(parametros.get('estado'));
-  const filtro = `${estado}:${nombre}`;
+  const suscripcion = suscripcionValida(parametros.get('suscripcion'));
+  const filtro = `${estado}:${suscripcion}:${nombre}`;
   const [seleccion, asignarSeleccion] = useState({ filtro, pagina: 1 });
   const consulta = useQuery({
-    queryKey: clavesEmpresas.lista(nombre, estado),
+    queryKey: clavesEmpresas.lista(nombre, estado, suscripcion),
     queryFn: function () {
-      return listarEmpresas(nombre, estado);
+      return listarEmpresas(nombre, estado, suscripcion);
     },
   });
 
@@ -106,7 +121,7 @@ function ListaEmpresas() {
     contenido = (
       <EstadoVacio
         mensaje={
-          nombre || estado
+          nombre || estado || suscripcion
             ? 'Ninguna empresa coincide con los filtros.'
             : 'Todavía no hay empresas.'
         }
@@ -158,7 +173,10 @@ function ListaEmpresas() {
           </Link>
         )}
       </header>
-      <div role="search" className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_16rem]">
+      <div
+        role="search"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 @4xl:grid-cols-[minmax(0,1fr)_14rem_14rem]"
+      >
         <CampoTexto
           id="buscar-empresa"
           type="search"
@@ -171,7 +189,7 @@ function ListaEmpresas() {
         />
         <div className="flex flex-col gap-1">
           <label htmlFor="estado-empresa" className={CLASES_ETIQUETA}>
-            Estado
+            Estado operativo
           </label>
           <select
             id="estado-empresa"
@@ -186,6 +204,28 @@ function ListaEmpresas() {
               return (
                 <option key={opcion} value={opcion}>
                   {TEXTO_ESTADO_EMPRESA[opcion]}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="suscripcion-empresa" className={CLASES_ETIQUETA}>
+            Suscripción
+          </label>
+          <select
+            id="suscripcion-empresa"
+            value={suscripcion}
+            onChange={function (evento) {
+              actualizarParametro('suscripcion', evento.target.value);
+            }}
+            className={CLASES_CONTROL}
+          >
+            <option value="">Todas</option>
+            {SITUACIONES_SUSCRIPCION.map(function (opcion) {
+              return (
+                <option key={opcion} value={opcion}>
+                  {TEXTO_SUSCRIPCION[opcion]}
                 </option>
               );
             })}

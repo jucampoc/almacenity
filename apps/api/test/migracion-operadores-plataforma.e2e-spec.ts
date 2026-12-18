@@ -120,6 +120,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       { nombre: 'operadores_plataforma_permisos_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_pkey', tipo: 'p' },
       { nombre: 'operadores_plataforma_soporte_separado_check', tipo: 'c' },
+      { nombre: 'operadores_plataforma_suscripcion_separada_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_version_credencial_check', tipo: 'c' },
     ]);
     expect(resultado.indices).toEqual([
@@ -255,6 +256,7 @@ describe('Migración de operadores de plataforma (e2e)', function () {
 
   it('la migración retira los privilegios por omisión al crear la tabla, sin esperar a db:roles', async function () {
     const concedidos = await conTransaccionRevertida(async function (cliente) {
+      await cliente.query('DROP TABLE suscripciones');
       await cliente.query('DROP TABLE rechazos_accion_soporte');
       await cliente.query('DROP TABLE rechazos_reenvio_aviso');
       await cliente.query('DROP TABLE reenvios_aviso_vinculo');

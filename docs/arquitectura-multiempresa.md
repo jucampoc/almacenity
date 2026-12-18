@@ -123,7 +123,7 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 
 - `empresas`: nombre visible, `identificador` interno, estable y no reutilizable (D8, D19), `subdominio` público, distinto del identificador (D2, D19), `activa` como indicador de publicación y un estado operativo separado (D20), marca de empresa interna (D8) y datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`. Hoy `identificador` hace también de subdominio; la subfase 15d los separa (sección 10.1).
 - `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
-- `planes`, `suscripciones`, `eventos_facturacion` (webhooks de la pasarela).
+- `planes` y `suscripciones` (creadas en la primera parte de la fase 18, sección 10.3), y `eventos_facturacion` (webhooks de la pasarela, sin crear).
 - `operadores_plataforma`, sus sesiones, factores de MFA y códigos de recuperación (D22 a D24, subfase 15b), y `accesos_soporte` (sección 10). El MFA de las cuentas de empresa no está aquí: usa tablas propias con `empresa_id` y RLS (`mfa_totp_cuenta`, `mfa_passkeys_cuenta`, `mfa_codigos_recuperacion_cuenta`, `mfa_desafios_cuenta` y `mfa_ingresos_cuenta`), separadas de las de los operadores (entrega 6, `autenticacion-centralizada.md`, sección 8.6).
 - `identidades` e `identidad_proveedores`: cuentas globales y sus vínculos con Google (D44 a D47, sección 5.12). *Diseño histórico reemplazado por D97: no hay cuentas globales; D109 vincula Google a cuentas de empresa.*
 - El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla. Con los roles por empresa (sección 5.5, diseñados y sin implementar), cada permiso declara además su ámbito, y los roles de cada empresa solo guardan códigos de ese catálogo.
@@ -2809,6 +2809,7 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 | Asignar el código pendiente | `PATCH …/:id/codigo` | `plataforma.empresas.crear` | Existía (D133, D146); ahora con interfaz |
 | Cambiar el subdominio | `PATCH …/:id/subdominio` | `plataforma.empresas.subdominio` | Existía (D19); ahora con interfaz |
 | Suspender y reactivar | `POST …/:id/suspender` y `…/:id/reactivar` | `plataforma.empresas.suspender` | Existía (15h); ahora con interfaz |
+| Listar planes y registrar la suscripción | Sección 10.3 | Sección 10.3 | Nuevas (fase 18, primera parte) |
 
 **API.**
 - `nombre` (hasta 80 caracteres) busca por coincidencia parcial sin distinguir mayúsculas; sí distingue tildes. `%` y `_` se tratan como texto. `estado` es `activa` o `suspendida`, el estado operativo de D20. Otro valor o un parámetro desconocido responde 400.
@@ -2821,7 +2822,7 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 **Bloqueado: datos internos de una empresa.** El panel no muestra pedidos, clientes, productos, facturas, usuarios ni totales. D6 solo los permite con un acceso de soporte temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño y auditado en `accesos_soporte`, y nada de eso existe (fase 16). Antes de implementarlo falta decidir la duración de esas sesiones (pendiente en la sección 14) y diseñar cómo aprueba el Administrador de la empresa, qué datos abarca cada acceso y el acceso de emergencia.
 
 **Límites.**
-- Muestra todas las empresas registradas, no solo las que pagan: no hay planes, contratos ni suscripciones (fases 18 a 20), así que tampoco hay filtro por plan ni por pago.
+- Muestra todas las empresas registradas. La sección 10.3 agrega la suscripción y su filtro; no hay filtro por pago, porque no se registran pagos.
 - No hay estado «cancelada» (fase 21), ni rutas para renombrar una empresa, publicarla o retirarla, ni para consultar los eventos de suspensión.
 - La API no informa si una empresa ya tiene Administrador: invitar responde 409 en ese caso.
 - Suspender, cambiar el subdominio, crear e invitar exigen sesión con MFA, pero no una reautenticación reciente como las decisiones del soporte central. Exigirla sería una decisión nueva.
@@ -2829,6 +2830,56 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 **Pruebas.** E2E `test/panel-empresas-plataforma.e2e-spec.ts` (búsqueda, filtro, validación, ficha, aislamiento entre empresas, permisos con llamadas directas, MFA y cuentas de empresa), `separacion-plataforma` y el inventario de rutas actualizados; unitarias del servicio; web `empresas.test.tsx`. Sin revisión visual.
 
 **Resultados (2026-12-18, PostgreSQL desechable con datos ficticios).** E2E: 147 suites y 3339 pruebas. Unitarias de la API: 166 y 2530. Web: 150 archivos y 2186 pruebas. Compilación, lint, tipos y formato sin errores.
+
+### 10.3 Planes y suscripciones (fases 18 a 20)
+
+**Estado.** De la fase 18 está implementada la primera parte: el modelo de planes y el registro de qué empresa contrató qué plan. El resto de la 18 y las fases 19 y 20 están **bloqueadas** por las decisiones de más abajo. No hay decisiones nuevas. La migración no se ha aplicado en la base de desarrollo ni en ninguna base real.
+
+**Lo aprobado y lo que falta.**
+
+| Tema | Aprobado | Sin definir |
+|---|---|---|
+| Planes (D4) | Dos, en COP, con cobro mensual, límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido | Nombres, precios, valores de los límites, impuestos y periodo de prueba |
+| Cobros (D4) | Los primeros se registran a mano; la pasarela, después de validar la recurrencia | Qué se registra, periodo que cubre un pago, pagos parciales, correcciones y qué cuenta como recurrencia validada |
+| Impago (D5) | 7 días de gracia desde un pago vencido y después suspensión, distinta de la cancelación | Cuándo vence un pago, cuándo se reactiva y los avisos |
+| Empresa interna (D8) | No facturable y fuera de los límites | Nada |
+
+**Implementado.**
+- **Migración** `20270210120000_planes_suscripciones`, aditiva, con reversión en `apps/api/prisma/reversiones/` que se detiene si hay planes, suscripciones u operadores con el permiso nuevo.
+  - `planes`: nombre, precio mensual en COP y los tres límites, todos obligatorios y mayores que cero. Nace **vacía**. No hay ruta para crear ni editar planes: los aprobados entrarán con una migración propia.
+  - `suscripciones`: empresa (única), plan, operador que la registró y fecha. Un trigger rechaza a la empresa interna e impide cambiarla, borrarla o vaciar la tabla, porque cambiar de plan y cancelar no están definidos. No guarda estado, periodo, precio pactado ni vencimiento.
+  - `registrar_suscripcion_empresa(hash_sesion, empresa, plan)`, acotada según D16. El rol de plataforma solo lee las dos tablas; el de la API no tiene acceso.
+  - Permiso `plataforma.empresas.suscripcion`, que la migración no concede a nadie y que no se combina con los del soporte central (D170, D195). Es una decisión de implementación reversible, como los permisos de 15c a 15h.
+- **API.**
+  - `GET /api/plataforma/planes` (`plataforma.empresas.ver`).
+  - `POST /api/plataforma/empresas/:id/suscripcion` con `{ planId }` (`plataforma.empresas.suscripcion`). Repetir el mismo plan responde 200 sin duplicar; otro plan o la empresa interna, 409; un plan inexistente, 400; una empresa inexistente, 404.
+  - El listado y la ficha agregan `suscripcion` (plan y fecha, o nulo) y `situacionSuscripcion`; el listado admite `?suscripcion=`.
+- **Situación de suscripción.** `con_suscripcion`, `sin_suscripcion` o `no_facturable` (la interna). Se calcula al consultar, según exista o no el registro. **No son estados comerciales**: «con suscripción» no significa que la empresa esté al día.
+- **Estado operativo aparte.** `estado_operativo` no cambia al registrar una suscripción, y suspender no toca la suscripción. Una empresa sin suscripción funciona igual que antes.
+- **Web.** En `/plataforma/empresas`, filtros separados de «Estado operativo» y «Suscripción», y el plan en cada tarjeta. En la ficha, los dos datos por separado y el registro, solo con su permiso. Sin planes lo explica y no deja registrar.
+
+**Efecto actual.** Mientras no haya planes aprobados, ninguna empresa puede quedar con suscripción: el filtro muestra todas como «Sin suscripción», salvo la interna.
+
+**Decisiones que faltan y recomendación.** Son propuestas, no decisiones aprobadas.
+
+1. **Nombres, precios y límites de los dos planes** (bloquea el uso de lo implementado). Opciones: fijar valores definitivos o valores de piloto. Recomendación: valores de piloto aprobados por escrito, cargados con una migración.
+2. **Precio para quien ya contrató, si el plan cambia.** Opciones: que siga el precio del plan o que conserve el pactado. Recomendación: guardar el precio pactado en la suscripción. Debe decidirse antes de editar cualquier plan.
+3. **Cambiar de plan, cancelar y corregir un registro equivocado.** Opciones: permitirlo con historial o reemplazar la suscripción por otra. Recomendación: cerrar la vigente con motivo y fecha y abrir otra, sin borrar nada. Hasta decidirlo, un registro equivocado no se puede corregir desde el panel.
+4. **Periodo y vencimiento.** Opciones: mes calendario, o aniversario desde la contratación, por adelantado o vencido. Recomendación: aniversario y por adelantado, para no prorratear.
+5. **Cobro manual.** Recomendación: monto, fecha, referencia, periodo cubierto y operador, inmutable y con anulación registrada; sin pagos parciales al principio.
+6. **Estados comerciales.** Dependen de 3 a 5. Recomendación: derivarlos de los vencimientos y pagos en vez de guardarlos a mano.
+7. **Superar un límite.** Opciones: avisar, impedir crear más o bloquear. Recomendación: impedir crear más, sin tocar lo existente. Hoy los límites no se aplican.
+8. **Orden de las fases 19 y 20: hay un conflicto.** La tabla de fases hace depender la 20 (gracia y suspensión) de la 19 (pasarela), y D4 aplaza la pasarela hasta validar la recurrencia con cobros manuales. Así, la gracia de D5 no podría aplicarse a los primeros clientes. Recomendación: que la 20 dependa solo de la 18.
+9. **Suspensión automática.** `eventos_estado_empresa` exige un operador y una empresa suspendida no guarda si fue por impago. Falta decidir cómo se registra una suspensión del sistema y si un pago reactiva. Recomendación: registrar el origen y la causa, y reactivar por pago solo las suspendidas por impago.
+10. **Pasarela (fase 19).** Faltan el proveedor y el criterio para dar por validada la recurrencia.
+
+**Riesgos.**
+- El listado y la ficha leen las tablas nuevas: hay que aplicar la migración y `db:roles` **antes** de desplegar esta versión de la API. Si no, las dos responden 503.
+- Una suscripción equivocada queda fija (punto 3).
+
+**Pruebas.** E2E `test/suscripciones-plataforma.e2e-spec.ts` (registro, repetición, carrera, filtros, independencia del estado operativo, empresa interna, validación, permisos con llamadas directas, privilegios de los roles de base, inmutabilidad y reversión) y las suites de separación, privilegios e inventario de rutas actualizadas; unitarias del servicio; web `empresas.test.tsx`. Los planes de las pruebas son ficticios. Sin revisión visual.
+
+**Resultados (2026-12-18, PostgreSQL desechable con datos ficticios).** E2E: 148 suites y 3364 pruebas. Unitarias de la API: 166 y 2536. Web: 150 archivos y 2190 pruebas. Compilación, lint, tipos y formato sin errores.
 
 ## 11. Migración de la bodega actual
 
@@ -3203,9 +3254,9 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D42); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D42 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
-| 18 | Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
-| 19 | Pasarela, webhooks idempotentes y fallos de pago; se implementa después de validar la recurrencia con los cobros manuales (D4) | 18, D4 | `feat(billing): integrate recurring payments` |
-| 20 | Tareas programadas: vencimientos, gracia de 7 días y suspensión por impago, distinta de la cancelación (D5) | 19, D5 | `feat(billing): schedule subscription lifecycle` |
+| 18 | (Implementada en parte; el resto, bloqueado por decisiones: sección 10.3) Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8 | `feat(billing): add plans and subscriptions` |
+| 19 | (Bloqueada por decisiones: sección 10.3) Pasarela, webhooks idempotentes y fallos de pago; se implementa después de validar la recurrencia con los cobros manuales (D4) | 18, D4 | `feat(billing): integrate recurring payments` |
+| 20 | (Bloqueada por decisiones: sección 10.3) Tareas programadas: vencimientos, gracia de 7 días y suspensión por impago, distinta de la cancelación (D5) | 19, D5 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar: CSV, JSON completo y ZIP de fotos con manifiesto; período de descarga y política de eliminación sin borrar datos con conservación legal; fijar los plazos con revisión legal y operativa antes de implementarla (D7, D9) | 15, D7, D9 | `feat(platform): export and close company data` |
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |

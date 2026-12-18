@@ -139,7 +139,9 @@ describe('Permisos de plataforma (e2e)', function () {
           'identificador',
           'interna',
           'nombre',
+          'situacionSuscripcion',
           'subdominio',
+          'suscripcion',
           'versionEstado',
         ].sort(),
       );

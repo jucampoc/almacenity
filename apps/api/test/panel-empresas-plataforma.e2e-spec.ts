@@ -30,7 +30,9 @@ const CAMPOS = [
   'identificador',
   'interna',
   'nombre',
+  'situacionSuscripcion',
   'subdominio',
+  'suscripcion',
   'versionEstado',
 ];
 

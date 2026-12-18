@@ -628,6 +628,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         'plataforma.empresas.crear',
         'plataforma.empresas.subdominio',
         'plataforma.empresas.suspender',
+        'plataforma.empresas.suscripcion',
       ]);
       const revision = { decision: 'no_resuelto', motivo: MOTIVO, evidenciaId: null };
       const aprobacion = { revisionId: 1, decision: 'aprobada', motivo: MOTIVO };

@@ -10,6 +10,7 @@ import { rutas } from '../../rutas/enrutador';
 import {
   PERMISO_EMPRESAS_CREAR,
   PERMISO_EMPRESAS_SUBDOMINIO,
+  PERMISO_EMPRESAS_SUSCRIPCION,
   PERMISO_EMPRESAS_SUSPENDER,
   PERMISO_EMPRESAS_VER,
   PERMISO_VER,
@@ -23,6 +24,7 @@ const TODOS = [
   PERMISO_EMPRESAS_CREAR,
   PERMISO_EMPRESAS_SUBDOMINIO,
   PERMISO_EMPRESAS_SUSPENDER,
+  PERMISO_EMPRESAS_SUSCRIPCION,
 ];
 
 const NORTE: EmpresaPlataforma = {
@@ -35,6 +37,8 @@ const NORTE: EmpresaPlataforma = {
   activa: true,
   estadoOperativo: 'activa',
   versionEstado: 2,
+  situacionSuscripcion: 'con_suscripcion',
+  suscripcion: { planId: 3, plan: 'Plan ficticio', registradaEn: '2026-12-05T15:00:00.000Z' },
   creadoEn: '2026-12-01T15:00:00.000Z',
 };
 const SUR: EmpresaPlataforma = {
@@ -46,6 +50,8 @@ const SUR: EmpresaPlataforma = {
   codigoEmpresa: null,
   estadoOperativo: 'suspendida',
   versionEstado: 1,
+  situacionSuscripcion: 'sin_suscripcion',
+  suscripcion: null,
 };
 
 function sesionCon(permisos: string[]): EstadoSesionOperador {
@@ -73,6 +79,7 @@ function renderizar(ruta: string, permisos = TODOS) {
 describe('Panel de empresas de la plataforma', function () {
   beforeEach(function () {
     vi.resetAllMocks();
+    vi.mocked(api.listarPlanes).mockResolvedValue([]);
     vi.mocked(api.listarEmpresas).mockResolvedValue([NORTE, SUR]);
     vi.mocked(api.obtenerEmpresa).mockImplementation(function (id) {
       return Promise.resolve(id === SUR.id ? SUR : NORTE);
@@ -102,14 +109,20 @@ describe('Panel de empresas de la plataforma', function () {
     vi.mocked(api.listarEmpresas).mockResolvedValue([]);
     await userEvent.type(screen.getByLabelText('Buscar por nombre'), 'norte');
     await waitFor(function () {
-      expect(api.listarEmpresas).toHaveBeenLastCalledWith('norte', '');
+      expect(api.listarEmpresas).toHaveBeenLastCalledWith('norte', '', '');
     });
-    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'suspendida');
+    await userEvent.selectOptions(screen.getByLabelText('Estado operativo'), 'suspendida');
     await waitFor(function () {
-      expect(api.listarEmpresas).toHaveBeenLastCalledWith('norte', 'suspendida');
+      expect(api.listarEmpresas).toHaveBeenLastCalledWith('norte', 'suspendida', '');
+    });
+    await userEvent.selectOptions(screen.getByLabelText('Suscripción'), 'sin_suscripcion');
+    await waitFor(function () {
+      expect(api.listarEmpresas).toHaveBeenLastCalledWith('norte', 'suspendida', 'sin_suscripcion');
     });
     expect(await screen.findByText('Ninguna empresa coincide con los filtros.')).toBeVisible();
-    expect(enrutador.state.location.search).toBe('?busqueda=norte&estado=suspendida');
+    expect(enrutador.state.location.search).toBe(
+      '?busqueda=norte&estado=suspendida&suscripcion=sin_suscripcion',
+    );
   });
 
   it('pagina las listas largas y vuelve a la primera página al filtrar', async function () {
@@ -126,7 +139,7 @@ describe('Panel de empresas de la plataforma', function () {
     expect(await screen.findAllByRole('link', { name: /^Gestionar / })).toHaveLength(24);
     await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
     expect(screen.getAllByRole('link', { name: /^Gestionar / })).toHaveLength(6);
-    await userEvent.selectOptions(screen.getByLabelText('Estado'), 'activa');
+    await userEvent.selectOptions(screen.getByLabelText('Estado operativo'), 'activa');
     expect(await screen.findByText('Página 1 de 2')).toBeVisible();
   });
 
@@ -301,6 +314,75 @@ describe('Panel de empresas de la plataforma', function () {
       nombre: 'Ana',
       correo: 'ana@prueba.co',
     });
+  });
+
+  it('muestra por separado el estado operativo y la suscripción', async function () {
+    renderizar('/plataforma/empresas');
+    const tarjetas = await screen.findAllByRole('listitem');
+    expect(within(tarjetas[0]).getByText('Suspendida')).toBeVisible();
+    expect(within(tarjetas[0]).getByText('Sin suscripción')).toBeVisible();
+    expect(within(tarjetas[1]).getByText('Activa')).toBeVisible();
+    expect(within(tarjetas[1]).getByText('Plan ficticio')).toBeVisible();
+  });
+
+  it('registra la suscripción y deja de ofrecerla', async function () {
+    vi.mocked(api.listarPlanes).mockResolvedValue([
+      {
+        id: 3,
+        nombre: 'Plan ficticio',
+        precioMensualCop: 1000,
+        limiteUsuarios: 1,
+        limiteProductosActivos: 1,
+        limiteAlmacenamientoBytes: 1,
+      },
+    ]);
+    vi.mocked(api.registrarSuscripcion).mockImplementation(function () {
+      vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+        ...SUR,
+        situacionSuscripcion: NORTE.situacionSuscripcion,
+        suscripcion: NORTE.suscripcion,
+      });
+      return Promise.resolve({ id: 6, planId: 3, registrada: true });
+    });
+    renderizar('/plataforma/empresas/6');
+    const boton = await screen.findByRole('button', { name: 'Registrar suscripción' });
+    expect(boton).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Plan'), '3');
+    await userEvent.click(boton);
+    expect(await screen.findByText('Con suscripción')).toBeVisible();
+    expect(api.registrarSuscripcion).toHaveBeenCalledWith(6, 3);
+    expect(screen.queryByRole('button', { name: 'Registrar suscripción' })).not.toBeInTheDocument();
+  });
+
+  it('sin planes definidos no deja registrar la suscripción', async function () {
+    renderizar('/plataforma/empresas/6');
+    expect(await screen.findByText(/Todavía no hay planes definidos/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Registrar suscripción' })).not.toBeInTheDocument();
+  });
+
+  it('no ofrece la suscripción sin su permiso, a quien ya la tiene ni a la interna', async function () {
+    renderizar(
+      '/plataforma/empresas/6',
+      TODOS.filter(function (permiso) {
+        return permiso !== PERMISO_EMPRESAS_SUSCRIPCION;
+      }),
+    );
+    await screen.findByRole('heading', { name: 'Almacén Sur', level: 1 });
+    renderizar('/plataforma/empresas/5');
+    await screen.findByRole('heading', { name: 'Bodega Norte', level: 1 });
+    vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+      ...NORTE,
+      nombre: 'Interna',
+      interna: true,
+      situacionSuscripcion: 'no_facturable',
+      suscripcion: null,
+    });
+    renderizar('/plataforma/empresas/1');
+    await screen.findByText('No facturable');
+    expect(
+      screen.queryByRole('heading', { name: 'Registrar la suscripción' }),
+    ).not.toBeInTheDocument();
+    expect(api.listarPlanes).not.toHaveBeenCalled();
   });
 
   it('crea una empresa y abre su gestión', async function () {

@@ -2,10 +2,13 @@ import type {
   EmpresaCreadaPlataforma,
   EmpresaPlataforma,
   EstadoOperativoEmpresa,
+  PlanPlataforma,
   RespuestaSolicitudEnviada,
   ResultadoCodigoEmpresa,
   ResultadoEstadoEmpresa,
   ResultadoSubdominioEmpresa,
+  ResultadoSuscripcionEmpresa,
+  SituacionSuscripcion,
   SolicitudCrearEmpresa,
   SolicitudEstadoEmpresa,
   SolicitudInvitacionAdministrador,
@@ -16,8 +19,13 @@ const RUTA = '/plataforma/empresas';
 
 export const clavesEmpresas = {
   todas: ['plataforma', 'empresas'] as const,
-  lista: function (nombre: string, estado: EstadoOperativoEmpresa | '') {
-    return ['plataforma', 'empresas', { nombre, estado }] as const;
+  planes: ['plataforma', 'planes'] as const,
+  lista: function (
+    nombre: string,
+    estado: EstadoOperativoEmpresa | '',
+    suscripcion: SituacionSuscripcion | '',
+  ) {
+    return ['plataforma', 'empresas', { nombre, estado, suscripcion }] as const;
   },
   empresa: function (id: number) {
     return ['plataforma', 'empresas', id] as const;
@@ -31,6 +39,7 @@ function enviar<T>(metodo: 'POST' | 'PATCH', ruta: string, cuerpo: unknown): Pro
 export function listarEmpresas(
   nombre: string,
   estado: EstadoOperativoEmpresa | '',
+  suscripcion: SituacionSuscripcion | '',
 ): Promise<EmpresaPlataforma[]> {
   const parametros = new URLSearchParams();
   if (nombre) {
@@ -39,12 +48,26 @@ export function listarEmpresas(
   if (estado) {
     parametros.set('estado', estado);
   }
+  if (suscripcion) {
+    parametros.set('suscripcion', suscripcion);
+  }
   const consulta = parametros.toString();
   return solicitar(consulta ? `${RUTA}?${consulta}` : RUTA, { sinSesion: true });
 }
 
 export function obtenerEmpresa(id: number): Promise<EmpresaPlataforma> {
   return solicitar(`${RUTA}/${id}`, { sinSesion: true });
+}
+
+export function listarPlanes(): Promise<PlanPlataforma[]> {
+  return solicitar('/plataforma/planes', { sinSesion: true });
+}
+
+export function registrarSuscripcion(
+  id: number,
+  planId: number,
+): Promise<ResultadoSuscripcionEmpresa> {
+  return enviar('POST', `/${id}/suscripcion`, { planId });
 }
 
 export function crearEmpresa(solicitud: SolicitudCrearEmpresa): Promise<EmpresaCreadaPlataforma> {

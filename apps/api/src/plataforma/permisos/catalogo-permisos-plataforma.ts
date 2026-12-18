@@ -3,6 +3,7 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.empresas.crear',
   'plataforma.empresas.subdominio',
   'plataforma.empresas.suspender',
+  'plataforma.empresas.suscripcion',
   'plataforma.reclamos.ver',
   'plataforma.reclamos.revisar',
   'plataforma.reclamos.aprobar',

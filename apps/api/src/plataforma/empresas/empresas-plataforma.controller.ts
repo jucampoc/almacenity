@@ -11,7 +11,7 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import type { RespuestaSolicitudEnviada } from '@almacenity/tipos';
+import type { RespuestaSolicitudEnviada, ResultadoSuscripcionEmpresa } from '@almacenity/tipos';
 import {
   ControladorPlataforma,
   PermisoPlataforma,
@@ -26,6 +26,7 @@ import { CambiarSubdominioDto } from './dto/cambiar-subdominio.dto';
 import { CrearEmpresaDto } from './dto/crear-empresa.dto';
 import { InvitarDuenoDto } from './dto/invitar-dueno.dto';
 import { ListarEmpresasDto } from './dto/listar-empresas.dto';
+import { RegistrarSuscripcionDto } from './dto/registrar-suscripcion.dto';
 import type { EmpresaPlataforma } from './empresas-plataforma.repository';
 import {
   EmpresasPlataformaService,
@@ -114,6 +115,21 @@ export class EmpresasPlataformaController {
       id,
       'activa',
       cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post(':id/suscripcion')
+  @HttpCode(200)
+  registrarSuscripcion(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: RegistrarSuscripcionDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoSuscripcionEmpresa> {
+    return this.empresas.registrarSuscripcion(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo.planId,
     );
   }
 

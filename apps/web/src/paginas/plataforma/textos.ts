@@ -12,6 +12,7 @@ import type {
   MotivoCasoReclamo,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
+  SituacionSuscripcion,
   ResultadoCierreAviso,
   UltimoIntentoAviso,
 } from '@almacenity/tipos';
@@ -38,6 +39,7 @@ export const PERMISO_EMPRESAS_VER = 'plataforma.empresas.ver';
 export const PERMISO_EMPRESAS_CREAR = 'plataforma.empresas.crear';
 export const PERMISO_EMPRESAS_SUBDOMINIO = 'plataforma.empresas.subdominio';
 export const PERMISO_EMPRESAS_SUSPENDER = 'plataforma.empresas.suspender';
+export const PERMISO_EMPRESAS_SUSCRIPCION = 'plataforma.empresas.suscripcion';
 export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
@@ -54,6 +56,12 @@ export const TEXTO_ESTADO_EMPRESA: Record<EstadoOperativoEmpresa, string> = {
 export const VARIANTE_ESTADO_EMPRESA: Record<EstadoOperativoEmpresa, VarianteEtiqueta> = {
   activa: 'exito',
   suspendida: 'advertencia',
+};
+
+export const TEXTO_SUSCRIPCION: Record<SituacionSuscripcion, string> = {
+  con_suscripcion: 'Con suscripción',
+  sin_suscripcion: 'Sin suscripción',
+  no_facturable: 'No facturable',
 };
 
 export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {

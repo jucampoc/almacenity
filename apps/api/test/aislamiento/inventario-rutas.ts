@@ -83,6 +83,14 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (15e): emite la invitación del primer dueño con una función acotada; no lee datos de negocio.',
   },
+  'GET /api/plataforma/planes': {
+    exclusion:
+      'Ruta de plataforma (fase 18): lista los planes de Almacenity, comunes a todas las empresas; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/suscripcion': {
+    exclusion:
+      'Ruta de plataforma (fase 18): registra el plan que contrató una empresa con una función acotada; no lee datos de negocio.',
+  },
   'POST /api/plataforma/empresas/:id/suspender': {
     exclusion:
       'Ruta de plataforma (15h): suspende una empresa con una función acotada, versión e idempotencia; no lee datos de negocio.',

@@ -9,7 +9,9 @@ import {
 import {
   RUTA_ACTIVAR_CUENTA,
   type FiltroEmpresasPlataforma,
+  type PlanPlataforma,
   type RespuestaSolicitudEnviada,
+  type ResultadoSuscripcionEmpresa,
 } from '@almacenity/tipos';
 import { MENSAJE_ENLACES_NO_DISPONIBLES } from '../../seguridad/cuentas/central-cuentas.service';
 import {
@@ -64,6 +66,12 @@ export const MENSAJE_TRANSICION_ESTADO_REACTIVAR = 'La empresa no está suspendi
 export const MENSAJE_CLAVE_ESTADO_EN_USO =
   'La clave de idempotencia ya se usó con otra solicitud. Genera una nueva.';
 export const MENSAJE_ESTADO_INVALIDO = 'Revisa el motivo, la versión y la clave de la solicitud.';
+
+export const MENSAJE_EMPRESA_NO_FACTURABLE =
+  'La empresa interna no es facturable y no lleva suscripción.';
+export const MENSAJE_EMPRESA_CON_OTRO_PLAN =
+  'La empresa ya tiene una suscripción con otro plan. El cambio de plan todavía no está disponible.';
+export const MENSAJE_PLAN_INEXISTENTE = 'El plan no existe.';
 
 export interface SolicitudCambioEstado {
   motivo: string;
@@ -286,7 +294,7 @@ export class EmpresasPlataformaService {
     const repositorio = this.repositorio;
     const nombre = (filtro.nombre ?? '').normalize('NFC').trim();
     return disponible(function () {
-      return repositorio.listar(nombre, filtro.estado ?? null);
+      return repositorio.listar(nombre, filtro.estado ?? null, filtro.suscripcion ?? null);
     });
   }
 
@@ -302,6 +310,46 @@ export class EmpresasPlataformaService {
       throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
     }
     return empresa;
+  }
+
+  listarPlanes(): Promise<PlanPlataforma[]> {
+    const repositorio = this.repositorio;
+    return disponible(function () {
+      return repositorio.listarPlanes();
+    });
+  }
+
+  async registrarSuscripcion(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    planId: number,
+  ): Promise<ResultadoSuscripcionEmpresa> {
+    if (empresaId > ENTERO_MAXIMO) {
+      throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+    }
+    const repositorio = this.repositorio;
+    const resultado = await disponible(function () {
+      return repositorio.registrarSuscripcion(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        planId,
+      );
+    });
+    switch (resultado) {
+      case 'registrada':
+      case 'sin_cambios':
+        return { id: empresaId, planId, registrada: resultado === 'registrada' };
+      case 'con_otro_plan':
+        throw new ConflictException(MENSAJE_EMPRESA_CON_OTRO_PLAN);
+      case 'interna':
+        throw new ConflictException(MENSAJE_EMPRESA_NO_FACTURABLE);
+      case 'plan_inexistente':
+        throw new BadRequestException(MENSAJE_PLAN_INEXISTENTE);
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
   }
 
   async cambiarSubdominio(

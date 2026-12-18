@@ -308,6 +308,7 @@ model Empresa {
   cambiosSubdominio       CambioSubdominioEmpresa[]
   invitacionesDueno       InvitacionDueno[]
   eventosEstado           EventoEstadoEmpresa[]
+  suscripcion             Suscripcion?
   historialPermisos       UsuarioPermisoHistorial[]
   suscripcionesPush       SuscripcionPush[]
   roles                   RolEmpresa[]
@@ -371,6 +372,7 @@ model OperadorPlataforma {
   cambiosSubdominio      CambioSubdominioEmpresa[]
   invitacionesDueno      InvitacionDueno[]
   eventosEstado          EventoEstadoEmpresa[]
+  suscripciones          Suscripcion[]
   codigosEmpresa         CodigoEmpresa[]
   revisionesReclamo      RevisionReclamoOperador[]
   aprobacionesReclamo    AprobacionReclamoOperador[]
@@ -2297,6 +2299,37 @@ model EventoEstadoEmpresa {
   @@unique([empresaId, version])
   @@index([operadorId])
   @@map("eventos_estado_empresa")
+}
+
+model Plan {
+  id                        Int      @id @default(autoincrement())
+  nombre                    String   @unique
+  precioMensualCop          Decimal  @map("precio_mensual_cop") @db.Decimal(12, 2)
+  limiteUsuarios            Int      @map("limite_usuarios")
+  limiteProductosActivos    Int      @map("limite_productos_activos")
+  limiteAlmacenamientoBytes BigInt   @map("limite_almacenamiento_bytes")
+  creadoEn                  DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn             DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  suscripciones Suscripcion[]
+
+  @@map("planes")
+}
+
+model Suscripcion {
+  id            Int      @id @default(autoincrement())
+  empresaId     Int      @unique @map("empresa_id")
+  planId        Int      @map("plan_id")
+  registradaPor Int      @map("registrada_por")
+  registradaEn  DateTime @default(now()) @map("registrada_en") @db.Timestamptz(3)
+
+  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan     Plan               @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador OperadorPlataforma @relation(fields: [registradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([planId])
+  @@index([registradaPor])
+  @@map("suscripciones")
 }
 
 model LimitePlataforma {

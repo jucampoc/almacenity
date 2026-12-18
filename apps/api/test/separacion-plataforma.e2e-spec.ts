@@ -53,8 +53,10 @@ const TABLAS_PLATAFORMA = [
   'rechazos_accion_soporte',
   'rechazos_accion_suprimidos',
   'detecciones_acceso',
+  'planes',
+  'suscripciones',
 ];
-const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma'];
+const LECTURA_PLATAFORMA = ['empresas', 'operadores_plataforma', 'planes', 'suscripciones'];
 const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/avisos-vinculo/en-revision',
   'GET /api/plataforma/cola-correo',
@@ -66,6 +68,7 @@ const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/empresas/:id',
   'GET /api/plataforma/metricas-auditoria',
   'GET /api/plataforma/mfa',
+  'GET /api/plataforma/planes',
   'GET /api/plataforma/rechazos-telefono',
   'GET /api/plataforma/reclamos',
   'GET /api/plataforma/reclamos/:id',
@@ -81,6 +84,7 @@ const RUTAS_PLATAFORMA = [
   'POST /api/plataforma/empresas',
   'POST /api/plataforma/empresas/:id/invitaciones',
   'POST /api/plataforma/empresas/:id/reactivar',
+  'POST /api/plataforma/empresas/:id/suscripcion',
   'POST /api/plataforma/empresas/:id/suspender',
   'POST /api/plataforma/mfa/codigos-recuperacion',
   'POST /api/plataforma/mfa/passkeys/opciones-reautenticacion',
@@ -133,6 +137,11 @@ const CAMPOS_PERMITIDOS = new Set([
   'estadoOperativo',
   'versionEstado',
   'repetido',
+  'situacionSuscripcion',
+  'suscripcion',
+  'planId',
+  'plan',
+  'registradaEn',
 ]);
 
 function urlDe(variable: string): string {
@@ -427,7 +436,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso/.test(
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso|^planes$|^suscripciones$/.test(
             tabla,
           );
         }),
