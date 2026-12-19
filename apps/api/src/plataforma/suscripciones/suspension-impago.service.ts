@@ -9,6 +9,8 @@ export const VARIABLE_SUSPENSION_IMPAGO = 'SUSPENSION_IMPAGO';
 export const SUSPENSION_IMPAGO_DESACTIVADA = 'desactivada';
 export const MENSAJE_REVISION_IMPAGO_FALLIDA =
   'No se pudo revisar las suscripciones vencidas. Se intentará en la próxima revisión.';
+export const MENSAJE_AVISOS_SIN_PROGRAMAR =
+  'No se pudieron programar los avisos de suscripción. Se intentará en la próxima revisión.';
 
 @Injectable()
 export class SuspensionImpagoService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -64,6 +66,11 @@ export class SuspensionImpagoService implements OnApplicationBootstrap, OnModule
   }
 
   private async suspender(): Promise<number> {
+    try {
+      await this.repositorio.programarAvisos();
+    } catch {
+      this.registro.warn(MENSAJE_AVISOS_SIN_PROGRAMAR);
+    }
     try {
       const suspendidas = await this.repositorio.suspenderPorImpago();
       if (suspendidas > 0) {

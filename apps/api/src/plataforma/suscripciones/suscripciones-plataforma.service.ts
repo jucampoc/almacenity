@@ -6,14 +6,21 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type {
+  PeriodoPorCobrar,
   ResultadoAnulacionCobro,
+  ResultadoAnulacionSaldo,
   ResultadoCobroSuscripcion,
   ResultadoReemplazoSuscripcion,
+  ResultadoSaldoSuscripcion,
   ResultadoSuscripcionEmpresa,
+  ResultadoTerminacionSuscripcion,
   SolicitudAnularCobro,
+  SolicitudAnularSaldo,
   SolicitudReemplazarSuscripcion,
   SolicitudRegistrarCobro,
+  SolicitudRegistrarSaldo,
   SolicitudRegistrarSuscripcion,
+  SolicitudTerminarSuscripcion,
   SuscripcionHistorial,
 } from '@almacenity/tipos';
 import { MENSAJE_PERMISO_PLATAFORMA } from '../autenticacion/mensajes-plataforma';
@@ -25,7 +32,10 @@ import {
 } from '../empresas/empresas-plataforma.service';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import { ENTERO_MAXIMO } from './dto/limites-suscripciones';
-import { SuscripcionesPlataformaRepository } from './suscripciones-plataforma.repository';
+import {
+  SuscripcionesPlataformaRepository,
+  type ResultadoAnular,
+} from './suscripciones-plataforma.repository';
 
 export const MENSAJE_EMPRESA_NO_FACTURABLE =
   'La empresa interna no es facturable y no lleva suscripción.';
@@ -48,6 +58,15 @@ export const MENSAJE_COBRO_PERIODO =
 export const MENSAJE_COBRO_CLAVE_EN_USO =
   'La clave de idempotencia ya se usó con otro cobro. Genera una nueva.';
 export const MENSAJE_COBRO_INEXISTENTE = 'El cobro no existe en esta empresa.';
+export const MENSAJE_TERMINACION_FECHA =
+  'La fecha efectiva no puede ser futura ni anterior a la contratación.';
+export const MENSAJE_SUSCRIPCION_INEXISTENTE = 'La suscripción no existe en esta empresa.';
+export const MENSAJE_SALDO_ABIERTA =
+  'Solo se registran saldos de una suscripción cerrada. Reemplázala o termínala primero.';
+export const MENSAJE_SALDO_INVALIDO = 'Revisa el saldo, el monto y el motivo.';
+export const MENSAJE_SALDO_CLAVE_EN_USO =
+  'La clave de idempotencia ya se usó con otro saldo. Genera una nueva.';
+export const MENSAJE_SALDO_INEXISTENTE = 'El saldo no existe en esta empresa.';
 
 type RechazoContratacion = 'plan_inexistente' | 'fecha_invalida' | 'precio_cambiado';
 
@@ -65,6 +84,20 @@ function rechazarContratacion(resultado: RechazoContratacion): never {
 function exigirId(id: number, mensaje: string): void {
   if (id < 1 || id > ENTERO_MAXIMO) {
     throw new NotFoundException(mensaje);
+  }
+}
+
+function seAnulo(resultado: ResultadoAnular | null, inexistente: string): boolean {
+  switch (resultado) {
+    case 'anulado':
+    case 'ya_anulado':
+      return resultado === 'anulado';
+    case 'invalido':
+      throw new BadRequestException(MENSAJE_MOTIVO_SUSCRIPCION);
+    case 'inexistente':
+      throw new NotFoundException(inexistente);
+    default:
+      throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
   }
 }
 
@@ -145,6 +178,106 @@ export class SuscripcionesPlataformaService {
     }
   }
 
+  async terminar(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    datos: SolicitudTerminarSuscripcion,
+  ): Promise<ResultadoTerminacionSuscripcion> {
+    exigirId(empresaId, MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+    const repositorio = this.repositorio;
+    const resultado = await disponible(function () {
+      return repositorio.terminar(hashDeIdentificadorSesion(sesion.identificador), empresaId, {
+        ...datos,
+        motivo: datos.motivo.normalize('NFC').trim(),
+      });
+    });
+    switch (resultado) {
+      case 'terminada':
+        return { id: empresaId, suscripcionId: datos.suscripcionId };
+      case 'sin_suscripcion':
+        throw new ConflictException(MENSAJE_EMPRESA_SIN_SUSCRIPCION);
+      case 'suscripcion_cambiada':
+        throw new ConflictException(MENSAJE_SUSCRIPCION_CAMBIADA);
+      case 'fecha_invalida':
+        throw new BadRequestException(MENSAJE_TERMINACION_FECHA);
+      case 'invalido':
+        throw new BadRequestException(MENSAJE_MOTIVO_SUSCRIPCION);
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async registrarSaldo(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    suscripcionId: number,
+    datos: SolicitudRegistrarSaldo,
+  ): Promise<ResultadoSaldoSuscripcion> {
+    exigirId(empresaId, MENSAJE_SUSCRIPCION_INEXISTENTE);
+    exigirId(suscripcionId, MENSAJE_SUSCRIPCION_INEXISTENTE);
+    const repositorio = this.repositorio;
+    const registrado = await disponible(function () {
+      return repositorio.registrarSaldo(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        suscripcionId,
+        { ...datos, motivo: datos.motivo.normalize('NFC').trim() },
+      );
+    });
+    switch (registrado?.resultado) {
+      case 'registrado':
+      case 'repetido':
+        return {
+          id: registrado.saldo as number,
+          repetido: registrado.resultado === 'repetido',
+        };
+      case 'clave_en_uso':
+        throw new ConflictException(MENSAJE_SALDO_CLAVE_EN_USO);
+      case 'abierta':
+        throw new ConflictException(MENSAJE_SALDO_ABIERTA);
+      case 'invalido':
+        throw new BadRequestException(MENSAJE_SALDO_INVALIDO);
+      case 'inexistente':
+        throw new NotFoundException(MENSAJE_SUSCRIPCION_INEXISTENTE);
+      default:
+        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+    }
+  }
+
+  async anularSaldo(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    saldoId: number,
+    datos: SolicitudAnularSaldo,
+  ): Promise<ResultadoAnulacionSaldo> {
+    exigirId(empresaId, MENSAJE_SALDO_INEXISTENTE);
+    exigirId(saldoId, MENSAJE_SALDO_INEXISTENTE);
+    const repositorio = this.repositorio;
+    const resultado = await disponible(function () {
+      return repositorio.anularSaldo(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        saldoId,
+        datos.motivo.normalize('NFC').trim(),
+      );
+    });
+    return { id: saldoId, anulado: seAnulo(resultado, MENSAJE_SALDO_INEXISTENTE) };
+  }
+
+  async periodoPorCobrar(empresaId: number, fechaPago: string): Promise<PeriodoPorCobrar> {
+    await this.empresas.obtener(empresaId);
+    const repositorio = this.repositorio;
+    const periodo = await disponible(function () {
+      return repositorio.periodoPorCobrar(empresaId, fechaPago);
+    });
+    if (!periodo) {
+      throw new ConflictException(MENSAJE_EMPRESA_SIN_SUSCRIPCION);
+    }
+    return periodo;
+  }
+
   async registrarCobro(
     sesion: SesionPlataformaActual,
     empresaId: number,
@@ -197,7 +330,7 @@ export class SuscripcionesPlataformaService {
     exigirId(empresaId, MENSAJE_COBRO_INEXISTENTE);
     exigirId(cobroId, MENSAJE_COBRO_INEXISTENTE);
     const repositorio = this.repositorio;
-    const resultado = await disponible(function () {
+    const anulacion = await disponible(function () {
       return repositorio.anularCobro(
         hashDeIdentificadorSesion(sesion.identificador),
         empresaId,
@@ -205,16 +338,10 @@ export class SuscripcionesPlataformaService {
         datos.motivo.normalize('NFC').trim(),
       );
     });
-    switch (resultado) {
-      case 'anulado':
-      case 'ya_anulado':
-        return { id: cobroId, anulado: resultado === 'anulado' };
-      case 'invalido':
-        throw new BadRequestException(MENSAJE_MOTIVO_SUSCRIPCION);
-      case 'inexistente':
-        throw new NotFoundException(MENSAJE_COBRO_INEXISTENTE);
-      default:
-        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
-    }
+    return {
+      id: cobroId,
+      anulado: seAnulo(anulacion?.resultado ?? null, MENSAJE_COBRO_INEXISTENTE),
+      empresaSuspendida: anulacion?.suspendida ?? false,
+    };
   }
 }

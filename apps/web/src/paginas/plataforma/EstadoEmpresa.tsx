@@ -58,8 +58,8 @@ export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
       </p>
       {empresa.suspendidaPorImpago && (
         <p className="text-cuerpo text-texto">
-          Se suspendió automáticamente por impago. Se reactiva sola cuando los cobros registrados la
-          sacan de vencida; mientras siga vencida, no se puede reactivar a mano.
+          Se suspendió automáticamente por impago. Se reactiva sola al registrar un pago que la
+          ponga al día. Mientras tenga una suscripción abierta, no se puede reactivar a mano.
         </p>
       )}
       {cambio.isSuccess && motivo === '' && (

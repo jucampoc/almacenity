@@ -67,7 +67,7 @@ export const MENSAJE_CLAVE_ESTADO_EN_USO =
 export const MENSAJE_ESTADO_INVALIDO = 'Revisa el motivo, la versión y la clave de la solicitud.';
 
 export const MENSAJE_REACTIVACION_IMPAGO =
-  'La empresa está suspendida automáticamente por impago y su suscripción sigue vencida. Se reactiva al registrar el cobro pendiente.';
+  'La empresa está suspendida automáticamente por impago. Se reactiva al registrar un pago que la ponga al día.';
 
 export interface SolicitudCambioEstado {
   motivo: string;

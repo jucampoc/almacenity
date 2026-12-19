@@ -3,22 +3,29 @@ import type {
   EmpresaPlataforma,
   EstadoOperativoEmpresa,
   FiltroSuscripcion,
+  PeriodoPorCobrar,
   PlanPlataforma,
   RespuestaSolicitudEnviada,
   ResultadoAnulacionCobro,
+  ResultadoAnulacionSaldo,
   ResultadoCobroSuscripcion,
   ResultadoReemplazoSuscripcion,
   ResultadoCodigoEmpresa,
   ResultadoEstadoEmpresa,
+  ResultadoSaldoSuscripcion,
   ResultadoSubdominioEmpresa,
   ResultadoSuscripcionEmpresa,
+  ResultadoTerminacionSuscripcion,
   SolicitudAnularCobro,
+  SolicitudAnularSaldo,
   SolicitudCrearEmpresa,
   SolicitudEstadoEmpresa,
   SolicitudInvitacionAdministrador,
   SolicitudReemplazarSuscripcion,
   SolicitudRegistrarCobro,
+  SolicitudRegistrarSaldo,
   SolicitudRegistrarSuscripcion,
+  SolicitudTerminarSuscripcion,
   SuscripcionHistorial,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -40,6 +47,9 @@ export const clavesEmpresas = {
   },
   suscripciones: function (id: number) {
     return ['plataforma', 'empresas', id, 'suscripciones'] as const;
+  },
+  periodo: function (id: number, suscripcionId: number, fechaPago: string) {
+    return ['plataforma', 'empresas', id, 'periodo', suscripcionId, fechaPago] as const;
   },
 };
 
@@ -90,6 +100,35 @@ export function reemplazarSuscripcion(
   solicitud: SolicitudReemplazarSuscripcion,
 ): Promise<ResultadoReemplazoSuscripcion> {
   return enviar('POST', `/${id}/suscripcion/reemplazo`, solicitud);
+}
+
+export function terminarSuscripcion(
+  id: number,
+  solicitud: SolicitudTerminarSuscripcion,
+): Promise<ResultadoTerminacionSuscripcion> {
+  return enviar('POST', `/${id}/suscripcion/terminacion`, solicitud);
+}
+
+export function registrarSaldo(
+  id: number,
+  suscripcionId: number,
+  solicitud: SolicitudRegistrarSaldo,
+): Promise<ResultadoSaldoSuscripcion> {
+  return enviar('POST', `/${id}/suscripciones/${suscripcionId}/saldos`, solicitud);
+}
+
+export function anularSaldo(
+  id: number,
+  saldoId: number,
+  solicitud: SolicitudAnularSaldo,
+): Promise<ResultadoAnulacionSaldo> {
+  return enviar('POST', `/${id}/saldos/${saldoId}/anulacion`, solicitud);
+}
+
+export function obtenerPeriodoPorCobrar(id: number, fechaPago: string): Promise<PeriodoPorCobrar> {
+  return solicitar(`${RUTA}/${id}/cobros/periodo?fechaPago=${encodeURIComponent(fechaPago)}`, {
+    sinSesion: true,
+  });
 }
 
 export function registrarCobro(

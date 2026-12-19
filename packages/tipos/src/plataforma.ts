@@ -18,7 +18,13 @@ export const FILTROS_SUSCRIPCION = [...SITUACIONES_SUSCRIPCION, ...ESTADOS_COMER
 
 export type FiltroSuscripcion = (typeof FILTROS_SUSCRIPCION)[number];
 
-export interface SuscripcionEmpresa {
+export interface LimitesContratados {
+  limiteUsuarios: number;
+  limiteProductosActivos: number;
+  limiteAlmacenamientoBytes: number;
+}
+
+export interface SuscripcionEmpresa extends LimitesContratados {
   id: number;
   planId: number;
   plan: string;
@@ -45,7 +51,57 @@ export interface CobroSuscripcion {
   motivoAnulacion: string | null;
 }
 
-export interface SuscripcionHistorial {
+export const TIPOS_CIERRE_SUSCRIPCION = ['reemplazo', 'terminacion'] as const;
+
+export type TipoCierreSuscripcion = (typeof TIPOS_CIERRE_SUSCRIPCION)[number];
+
+export const SENTIDOS_SALDO = ['a_favor', 'a_cargo'] as const;
+
+export type SentidoSaldo = (typeof SENTIDOS_SALDO)[number];
+
+export interface SaldoSuscripcion {
+  id: number;
+  sentido: SentidoSaldo;
+  montoCop: number;
+  motivo: string;
+  registradoPor: string;
+  registradoEn: string;
+  anuladoPor: string | null;
+  anuladoEn: string | null;
+  motivoAnulacion: string | null;
+}
+
+export const TIPOS_AVISO_SUSCRIPCION = [
+  'vencimiento',
+  'inicio_gracia',
+  'fin_gracia',
+  'suspension',
+  'pago_confirmado',
+] as const;
+
+export type TipoAvisoSuscripcion = (typeof TIPOS_AVISO_SUSCRIPCION)[number];
+
+export const ESTADOS_AVISO_SUSCRIPCION = [
+  'pendiente',
+  'en_curso',
+  'enviado',
+  'no_entregado',
+  'incierto',
+  'descartado',
+] as const;
+
+export type EstadoAvisoSuscripcion = (typeof ESTADOS_AVISO_SUSCRIPCION)[number];
+
+export interface AvisoSuscripcion {
+  id: number;
+  tipo: TipoAvisoSuscripcion;
+  estado: EstadoAvisoSuscripcion;
+  periodoDesde: string;
+  creadoEn: string;
+  resueltoEn: string | null;
+}
+
+export interface SuscripcionHistorial extends LimitesContratados {
   id: number;
   planId: number;
   plan: string;
@@ -56,16 +112,17 @@ export interface SuscripcionHistorial {
   cerradaPor: string | null;
   cerradaEn: string | null;
   motivoCierre: string | null;
+  cerradaEl: string | null;
+  tipoCierre: TipoCierreSuscripcion | null;
   cobros: CobroSuscripcion[];
+  saldos: SaldoSuscripcion[];
+  avisos: AvisoSuscripcion[];
 }
 
-export interface PlanPlataforma {
+export interface PlanPlataforma extends LimitesContratados {
   id: number;
   nombre: string;
   precioMensualCop: number;
-  limiteUsuarios: number;
-  limiteProductosActivos: number;
-  limiteAlmacenamientoBytes: number;
 }
 
 export interface SolicitudRegistrarSuscripcion {
@@ -82,6 +139,45 @@ export interface SolicitudReemplazarSuscripcion extends SolicitudRegistrarSuscri
 export interface ResultadoReemplazoSuscripcion {
   id: number;
   planId: number;
+}
+
+export interface SolicitudTerminarSuscripcion {
+  suscripcionId: number;
+  fechaEfectiva: string;
+  motivo: string;
+}
+
+export interface ResultadoTerminacionSuscripcion {
+  id: number;
+  suscripcionId: number;
+}
+
+export interface SolicitudRegistrarSaldo {
+  sentido: SentidoSaldo;
+  montoCop: number;
+  motivo: string;
+  claveIdempotencia: string;
+}
+
+export interface ResultadoSaldoSuscripcion {
+  id: number;
+  repetido: boolean;
+}
+
+export interface SolicitudAnularSaldo {
+  motivo: string;
+}
+
+export interface ResultadoAnulacionSaldo {
+  id: number;
+  anulado: boolean;
+}
+
+export interface PeriodoPorCobrar {
+  suscripcionId: number;
+  periodoDesde: string;
+  periodoHasta: string;
+  cicloNuevo: boolean;
 }
 
 export interface SolicitudRegistrarCobro {
@@ -106,6 +202,7 @@ export interface SolicitudAnularCobro {
 export interface ResultadoAnulacionCobro {
   id: number;
   anulado: boolean;
+  empresaSuspendida: boolean;
 }
 
 export interface ResultadoSuscripcionEmpresa {

@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type {
+  AvisoSuscripcion,
   CobroSuscripcion,
+  PeriodoPorCobrar,
+  SaldoSuscripcion,
   SolicitudReemplazarSuscripcion,
   SolicitudRegistrarCobro,
+  SolicitudRegistrarSaldo,
   SolicitudRegistrarSuscripcion,
+  SolicitudTerminarSuscripcion,
   SuscripcionHistorial,
 } from '@almacenity/tipos';
 import { ConexionPlataformaService } from '../conexion/conexion-plataforma.service';
@@ -44,9 +49,40 @@ export interface CobroRegistrado {
   reactivada: boolean;
 }
 
-export type ResultadoAnularCobro = 'anulado' | 'ya_anulado' | 'invalido' | 'inexistente' | null;
+export type ResultadoAnular = 'anulado' | 'ya_anulado' | 'invalido' | 'inexistente';
 
-type FilaCobro = CobroSuscripcion & { suscripcionId: number };
+export interface CobroAnulado {
+  resultado: ResultadoAnular;
+  suspendida: boolean;
+}
+
+export type ResultadoTerminarSuscripcion =
+  | 'terminada'
+  | 'sin_suscripcion'
+  | 'suscripcion_cambiada'
+  | 'fecha_invalida'
+  | 'invalido'
+  | 'inexistente'
+  | null;
+
+export interface SaldoRegistrado {
+  resultado: 'registrado' | 'repetido' | 'clave_en_uso' | 'abierta' | 'invalido' | 'inexistente';
+  saldo: number | null;
+}
+
+type DeSuscripcion<T> = T & { suscripcionId: number };
+
+function deSuscripcion<T>(filas: DeSuscripcion<T>[], id: number): T[] {
+  return filas
+    .filter(function (fila) {
+      return fila.suscripcionId === id;
+    })
+    .map(function (fila) {
+      const propia: Partial<DeSuscripcion<T>> = { ...fila };
+      delete propia.suscripcionId;
+      return propia as T;
+    });
+}
 
 @Injectable()
 export class SuscripcionesPlataformaRepository {
@@ -54,19 +90,25 @@ export class SuscripcionesPlataformaRepository {
 
   historial(empresaId: number): Promise<SuscripcionHistorial[]> {
     return this.conexion.ejecutar(async function (cliente) {
-      const suscripciones = await cliente.$queryRaw<Omit<SuscripcionHistorial, 'cobros'>[]>`
+      const suscripciones = await cliente.$queryRaw<
+        Omit<SuscripcionHistorial, 'cobros' | 'saldos' | 'avisos'>[]
+      >`
         SELECT s."id", s."plan_id" AS "planId", p."nombre" AS "plan",
                s."precio_pactado_cop"::float8 AS "precioPactadoCop",
+               s."limite_usuarios" AS "limiteUsuarios",
+               s."limite_productos_activos" AS "limiteProductosActivos",
+               s."limite_almacenamiento_bytes"::float8 AS "limiteAlmacenamientoBytes",
                s."contratada_el"::text AS "contratadaEl", r."nombre" AS "registradaPor",
                s."registrada_en" AS "registradaEn", c."nombre" AS "cerradaPor",
-               s."cerrada_en" AS "cerradaEn", s."motivo_cierre" AS "motivoCierre"
+               s."cerrada_en" AS "cerradaEn", s."motivo_cierre" AS "motivoCierre",
+               s."cerrada_el"::text AS "cerradaEl", s."tipo_cierre" AS "tipoCierre"
         FROM public."suscripciones" s
         JOIN public."planes" p ON p."id" = s."plan_id"
         JOIN public."operadores_plataforma" r ON r."id" = s."registrada_por"
         LEFT JOIN public."operadores_plataforma" c ON c."id" = s."cerrada_por"
         WHERE s."empresa_id" = ${empresaId}::integer
         ORDER BY s."id" DESC`;
-      const cobros = await cliente.$queryRaw<FilaCobro[]>`
+      const cobros = await cliente.$queryRaw<DeSuscripcion<CobroSuscripcion>[]>`
         SELECT c."id", c."suscripcion_id" AS "suscripcionId",
                c."periodo_desde"::text AS "periodoDesde", c."periodo_hasta"::text AS "periodoHasta",
                c."monto_cop"::float8 AS "montoCop", c."fecha_pago"::text AS "fechaPago",
@@ -79,17 +121,30 @@ export class SuscripcionesPlataformaRepository {
         LEFT JOIN public."operadores_plataforma" a ON a."id" = c."anulado_por"
         WHERE s."empresa_id" = ${empresaId}::integer
         ORDER BY c."id" DESC`;
+      const saldos = await cliente.$queryRaw<DeSuscripcion<SaldoSuscripcion>[]>`
+        SELECT b."id", b."suscripcion_id" AS "suscripcionId", b."sentido",
+               b."monto_cop"::float8 AS "montoCop", b."motivo", r."nombre" AS "registradoPor",
+               b."registrado_en" AS "registradoEn", a."nombre" AS "anuladoPor",
+               b."anulado_en" AS "anuladoEn", b."motivo_anulacion" AS "motivoAnulacion"
+        FROM public."saldos_suscripcion" b
+        JOIN public."suscripciones" s ON s."id" = b."suscripcion_id"
+        JOIN public."operadores_plataforma" r ON r."id" = b."registrado_por"
+        LEFT JOIN public."operadores_plataforma" a ON a."id" = b."anulado_por"
+        WHERE s."empresa_id" = ${empresaId}::integer
+        ORDER BY b."id" DESC`;
+      const avisos = await cliente.$queryRaw<DeSuscripcion<AvisoSuscripcion>[]>`
+        SELECT "id", "suscripcion_id" AS "suscripcionId", "tipo", "estado",
+               "periodo_desde"::text AS "periodoDesde", "creado_en" AS "creadoEn",
+               "resuelto_en" AS "resueltoEn"
+        FROM public."avisos_suscripcion"
+        WHERE "empresa_id" = ${empresaId}::integer
+        ORDER BY "id" DESC`;
       return suscripciones.map(function (suscripcion) {
         return {
           ...suscripcion,
-          cobros: cobros
-            .filter(function (cobro) {
-              return cobro.suscripcionId === suscripcion.id;
-            })
-            .map(function ({ suscripcionId, ...cobro }) {
-              void suscripcionId;
-              return cobro;
-            }),
+          cobros: deSuscripcion(cobros, suscripcion.id),
+          saldos: deSuscripcion(saldos, suscripcion.id),
+          avisos: deSuscripcion(avisos, suscripcion.id),
         };
       });
     });
@@ -124,6 +179,62 @@ export class SuscripcionesPlataformaRepository {
     return filas[0]?.resultado ?? null;
   }
 
+  async terminar(
+    hashSesion: string,
+    empresaId: number,
+    datos: SolicitudTerminarSuscripcion,
+  ): Promise<ResultadoTerminarSuscripcion> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ resultado: ResultadoTerminarSuscripcion }[]>`
+        SELECT public.terminar_suscripcion_empresa(${hashSesion}, ${empresaId}::integer,
+          ${datos.suscripcionId}::integer, ${datos.fechaEfectiva}::text::date,
+          ${datos.motivo}) AS "resultado"`;
+    });
+    return filas[0]?.resultado ?? null;
+  }
+
+  async registrarSaldo(
+    hashSesion: string,
+    empresaId: number,
+    suscripcionId: number,
+    datos: SolicitudRegistrarSaldo,
+  ): Promise<SaldoRegistrado | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<SaldoRegistrado[]>`
+        SELECT "resultado", "saldo"
+        FROM public.registrar_saldo_suscripcion(${hashSesion}, ${empresaId}::integer,
+          ${suscripcionId}::integer, ${datos.sentido}, ${String(datos.montoCop)}::text::numeric,
+          ${datos.motivo}, ${datos.claveIdempotencia})`;
+    });
+    return filas[0] ?? null;
+  }
+
+  async anularSaldo(
+    hashSesion: string,
+    empresaId: number,
+    saldoId: number,
+    motivo: string,
+  ): Promise<ResultadoAnular | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ resultado: ResultadoAnular | null }[]>`
+        SELECT public.anular_saldo_suscripcion(${hashSesion}, ${empresaId}::integer,
+          ${saldoId}::integer, ${motivo}) AS "resultado"`;
+    });
+    return filas[0]?.resultado ?? null;
+  }
+
+  async periodoPorCobrar(empresaId: number, fechaPago: string): Promise<PeriodoPorCobrar | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<PeriodoPorCobrar[]>`
+        SELECT s."id" AS "suscripcionId", x."desde"::text AS "periodoDesde",
+               x."hasta"::text AS "periodoHasta", x."ciclo_nuevo" AS "cicloNuevo"
+        FROM public."suscripciones" s
+        CROSS JOIN LATERAL public.periodo_por_cobrar(s."id", ${fechaPago}::text::date) x
+        WHERE s."empresa_id" = ${empresaId}::integer AND s."cerrada_en" IS NULL`;
+    });
+    return filas[0] ?? null;
+  }
+
   async registrarCobro(
     hashSesion: string,
     empresaId: number,
@@ -145,13 +256,20 @@ export class SuscripcionesPlataformaRepository {
     empresaId: number,
     cobroId: number,
     motivo: string,
-  ): Promise<ResultadoAnularCobro> {
+  ): Promise<CobroAnulado | null> {
     const filas = await this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw<{ resultado: ResultadoAnularCobro }[]>`
-        SELECT public.anular_cobro_suscripcion(${hashSesion}, ${empresaId}::integer,
-          ${cobroId}::integer, ${motivo}) AS "resultado"`;
+      return cliente.$queryRaw<CobroAnulado[]>`
+        SELECT "resultado", "suspendida"
+        FROM public.anular_cobro_suscripcion(${hashSesion}, ${empresaId}::integer,
+          ${cobroId}::integer, ${motivo})`;
     });
-    return filas[0]?.resultado ?? null;
+    return filas[0] ?? null;
+  }
+
+  async programarAvisos(): Promise<void> {
+    await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw`SELECT public.programar_avisos_suscripcion()`;
+    });
   }
 
   async suspenderPorImpago(): Promise<number> {

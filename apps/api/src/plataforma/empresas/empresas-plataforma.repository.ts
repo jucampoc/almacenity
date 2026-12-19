@@ -190,7 +190,10 @@ export class EmpresasPlataformaRepository {
                ${SITUACION} AS "situacionSuscripcion", s."id" AS "suscripcionId",
                s."registrada_en" AS "registradaEn", e."creado_en" AS "creadoEn",
                json_build_object('id', s."id", 'planId', s."plan_id", 'plan', p."nombre",
-                 'precioPactadoCop', s."precio_pactado_cop", 'contratadaEl', s."contratada_el",
+                 'precioPactadoCop', s."precio_pactado_cop",
+                 'limiteUsuarios', s."limite_usuarios",
+                 'limiteProductosActivos', s."limite_productos_activos",
+                 'limiteAlmacenamientoBytes', s."limite_almacenamiento_bytes", 'contratadaEl', s."contratada_el",
                  'estadoComercial', x."estado", 'periodoPendienteDesde', x."desde",
                  'periodoPendienteHasta', x."hasta", 'graciaHasta', x."gracia_hasta"
                ) AS "datosSuscripcion"

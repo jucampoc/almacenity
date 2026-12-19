@@ -79,6 +79,7 @@ process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
 process.env.SUSPENSION_IMPAGO = 'desactivada';
 process.env.AVISOS_VINCULO = 'desactivados';
+process.env.AVISOS_SUSCRIPCION = 'desactivados';
 process.env.AVISOS_VINCULO_ESPERAS_SEGUNDOS = '60,300,900,3600,21600';
 process.env.AVISOS_VINCULO_POR_MINUTO = '1000';
 process.env.LIMITES_PLATAFORMA_ALMACEN = 'memoria';

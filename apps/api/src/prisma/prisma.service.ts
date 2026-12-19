@@ -28,6 +28,7 @@ export const MOTIVOS_SIN_EMPRESA = [
   'resolucion-de-empresa',
   'empresas-con-avisos-pendientes',
   'plazo-del-correo',
+  'avisos-de-suscripcion',
 ] as const;
 
 export type MotivoSinEmpresa = (typeof MOTIVOS_SIN_EMPRESA)[number];

@@ -23,6 +23,7 @@ import { InvitacionAdministrador } from './InvitacionAdministrador';
 import { SinPermisoEmpresas } from './SinPermisoEmpresas';
 import { SubdominioEmpresa } from './SubdominioEmpresa';
 import { SuscripcionEmpresa } from './SuscripcionEmpresa';
+import { TerminacionSuscripcion } from './TerminacionSuscripcion';
 import {
   CLASES_TARJETA,
   PERMISO_EMPRESAS_CREAR,
@@ -33,6 +34,7 @@ import {
   RUTA_EMPRESAS,
   TEXTO_ESTADO_EMPRESA,
   TEXTO_SUSCRIPCION,
+  formatearLimites,
   siONo,
 } from './textos';
 import { useOperador } from './useOperador';
@@ -66,6 +68,7 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
               <Dato etiqueta="Precio pactado">
                 {formatearPesos(empresa.suscripcion.precioPactadoCop)} al mes
               </Dato>
+              <Dato etiqueta="Límites contratados">{formatearLimites(empresa.suscripcion)}</Dato>
               <Dato etiqueta="Contratada">{formatearDia(empresa.suscripcion.contratadaEl)}</Dato>
               <Dato etiqueta="Estado comercial">
                 {TEXTO_SUSCRIPCION[empresa.suscripcion.estadoComercial]}
@@ -98,6 +101,13 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           <SuscripcionEmpresa
             key={`suscripcion:${empresa.suscripcion?.id ?? 0}`}
             empresa={empresa}
+          />
+        )}
+        {gestionaSuscripcion && empresa.suscripcion && (
+          <TerminacionSuscripcion
+            key={`terminacion:${empresa.suscripcion.id}`}
+            empresaId={empresa.id}
+            suscripcion={empresa.suscripcion}
           />
         )}
         {permisos.includes(PERMISO_EMPRESAS_SUBDOMINIO) && <SubdominioEmpresa empresa={empresa} />}

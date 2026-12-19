@@ -23,7 +23,7 @@ import {
 import { hoyEnZona } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { CargandoSoporte } from './CargandoSoporte';
-import { CLASES_TARJETA } from './textos';
+import { CLASES_TARJETA, formatearLimites } from './textos';
 
 function FormularioSuscripcion({
   empresa,
@@ -75,8 +75,8 @@ function FormularioSuscripcion({
     >
       <p className="text-cuerpo text-texto">
         {actual
-          ? 'Cierra la suscripción actual y registra otra, también para corregir un error. La anterior y sus cobros quedan en el historial, pero los cobros no pasan a la nueva.'
-          : 'Registra el plan que contrató la empresa. El precio de hoy queda pactado aunque después cambie el del plan. No cobra nada.'}
+          ? 'Cierra la suscripción actual en la fecha efectiva y abre otra ese día, también para corregir un error. La anterior queda en el historial. Los pagos y las deudas no pasan a la nueva: si hay un saldo, regístralo después en la suscripción cerrada.'
+          : 'Registra el plan que contrató la empresa. El precio y los límites de hoy quedan pactados aunque después cambie el plan. No cobra nada.'}
       </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="plan-empresa" className={CLASES_ETIQUETA}>
@@ -104,7 +104,7 @@ function FormularioSuscripcion({
       <CampoTexto
         id="contratada-el"
         type="date"
-        etiqueta="Fecha de contratación"
+        etiqueta={actual ? 'Fecha efectiva del cambio' : 'Fecha de contratación'}
         ayuda="Los periodos son mensuales desde este día y se pagan por adelantado."
         required
         max={hoyEnZona()}
@@ -113,6 +113,11 @@ function FormularioSuscripcion({
           asignarContratadaEl(evento.target.value);
         }}
       />
+      {elegido && (
+        <p className="text-cuerpo-pequeno text-texto-suave">
+          Límites: {formatearLimites(elegido)}.
+        </p>
+      )}
       {actual && (
         <CampoTexto
           id="motivo-reemplazo"

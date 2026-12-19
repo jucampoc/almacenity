@@ -103,6 +103,22 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (fase 18): anula un cobro manual con una función acotada; no lee datos de negocio.',
   },
+  'GET /api/plataforma/empresas/:id/cobros/periodo': {
+    exclusion:
+      'Ruta de plataforma (fase 18): periodo que cubriría un pago con esa fecha; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/suscripcion/terminacion': {
+    exclusion:
+      'Ruta de plataforma (fase 18): cierra la suscripción de una empresa con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/suscripciones/:suscripcionId/saldos': {
+    exclusion:
+      'Ruta de plataforma (fase 18): registra un saldo de una suscripción cerrada con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/saldos/:saldoId/anulacion': {
+    exclusion:
+      'Ruta de plataforma (fase 18): anula un saldo con una función acotada; no lee datos de negocio.',
+  },
   'POST /api/plataforma/empresas/:id/suscripcion': {
     exclusion:
       'Ruta de plataforma (fase 18): registra el plan que contrató una empresa con una función acotada; no lee datos de negocio.',

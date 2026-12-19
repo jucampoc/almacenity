@@ -48,6 +48,9 @@ const NORTE: EmpresaPlataforma = {
     planId: 3,
     plan: 'Plan ficticio',
     precioPactadoCop: 900,
+    limiteUsuarios: 4,
+    limiteProductosActivos: 50,
+    limiteAlmacenamientoBytes: 2_500_000,
     contratadaEl: '2026-11-05',
     registradaEn: '2026-11-05T15:00:00.000Z',
     estadoComercial: 'en_gracia',
@@ -86,12 +89,28 @@ const HISTORIAL: SuscripcionHistorial[] = [
     planId: 3,
     plan: 'Plan ficticio',
     precioPactadoCop: 900,
+    limiteUsuarios: 4,
+    limiteProductosActivos: 50,
+    limiteAlmacenamientoBytes: 2_500_000,
     contratadaEl: '2026-11-05',
     registradaPor: 'Operadora',
     registradaEn: '2026-11-05T15:00:00.000Z',
     cerradaPor: null,
     cerradaEn: null,
     motivoCierre: null,
+    cerradaEl: null,
+    tipoCierre: null,
+    saldos: [],
+    avisos: [
+      {
+        id: 41,
+        tipo: 'inicio_gracia',
+        estado: 'pendiente',
+        periodoDesde: '2026-12-05',
+        creadoEn: '2026-12-06T10:00:00.000Z',
+        resueltoEn: null,
+      },
+    ],
     cobros: [
       {
         id: 21,
@@ -126,12 +145,31 @@ const HISTORIAL: SuscripcionHistorial[] = [
     planId: 2,
     plan: 'Plan anterior',
     precioPactadoCop: 500,
+    limiteUsuarios: 4,
+    limiteProductosActivos: 50,
+    limiteAlmacenamientoBytes: 2_500_000,
     contratadaEl: '2026-10-05',
     registradaPor: 'Operadora',
     registradaEn: '2026-10-05T15:00:00.000Z',
     cerradaPor: 'Operadora',
     cerradaEn: '2026-11-05T15:00:00.000Z',
     motivoCierre: 'Cambió de plan',
+    cerradaEl: '2026-11-04',
+    tipoCierre: 'reemplazo',
+    saldos: [
+      {
+        id: 51,
+        sentido: 'a_favor',
+        montoCop: 100,
+        motivo: 'Días pagados sin usar',
+        registradoPor: 'Operadora',
+        registradoEn: '2026-11-05T16:00:00.000Z',
+        anuladoPor: null,
+        anuladoEn: null,
+        motivoAnulacion: null,
+      },
+    ],
+    avisos: [],
     cobros: [],
   },
 ];
@@ -163,6 +201,12 @@ describe('Panel de empresas de la plataforma', function () {
     vi.resetAllMocks();
     vi.mocked(api.listarPlanes).mockResolvedValue([]);
     vi.mocked(api.listarSuscripciones).mockResolvedValue([]);
+    vi.mocked(api.obtenerPeriodoPorCobrar).mockResolvedValue({
+      suscripcionId: 8,
+      periodoDesde: '2026-12-05',
+      periodoHasta: '2027-01-04',
+      cicloNuevo: false,
+    });
     vi.mocked(api.listarEmpresas).mockResolvedValue([NORTE, SUR]);
     vi.mocked(api.obtenerEmpresa).mockImplementation(function (id) {
       return Promise.resolve(id === SUR.id ? SUR : NORTE);
@@ -490,7 +534,8 @@ describe('Panel de empresas de la plataforma', function () {
     renderizar('/plataforma/empresas/5');
     const boton = await screen.findByRole('button', { name: 'Reemplazar suscripción' });
     await userEvent.selectOptions(screen.getByLabelText('Plan'), '3');
-    fireEvent.change(screen.getByLabelText('Fecha de contratación'), {
+    expect(screen.getByText(/Los pagos y las deudas no pasan a la nueva/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Fecha efectiva del cambio'), {
       target: { value: '2026-12-06' },
     });
     expect(boton).toBeDisabled();
@@ -534,6 +579,8 @@ describe('Panel de empresas de la plataforma', function () {
     expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Fecha del pago'), { target: { value: '2026-12-07' } });
     await userEvent.type(screen.getByLabelText('Referencia'), ' TR-2 ');
+    expect(await screen.findByText(/5\/12\/2026 – 4\/01\/2027/)).toBeVisible();
+    expect(api.obtenerPeriodoPorCobrar).toHaveBeenLastCalledWith(5, '2026-12-07');
     await userEvent.click(boton);
     expect(
       await screen.findByText('El cobro quedó registrado y la empresa se reactivó.'),
@@ -568,7 +615,11 @@ describe('Panel de empresas de la plataforma', function () {
 
   it('muestra el historial y anula un cobro vigente con motivo', async function () {
     vi.mocked(api.listarSuscripciones).mockResolvedValue(HISTORIAL);
-    vi.mocked(api.anularCobro).mockResolvedValue({ id: 21, anulado: true });
+    vi.mocked(api.anularCobro).mockResolvedValue({
+      id: 21,
+      anulado: true,
+      empresaSuspendida: true,
+    });
     renderizar('/plataforma/empresas/5');
     const historial = await screen.findByRole('region', { name: 'Suscripciones y cobros' });
     expect(await within(historial).findByText('Cambió de plan')).toBeVisible();
@@ -576,6 +627,7 @@ describe('Panel de empresas de la plataforma', function () {
     const anular = within(historial).getAllByRole('button', { name: /^Anular el cobro/ });
     expect(anular).toHaveLength(1);
     await userEvent.click(anular[0]);
+    expect(within(historial).getByText(/la empresa se suspende de inmediato/)).toBeVisible();
     const confirmar = within(historial).getByRole('button', { name: 'Confirmar anulación' });
     expect(confirmar).toBeDisabled();
     await userEvent.type(
@@ -585,6 +637,110 @@ describe('Panel de empresas de la plataforma', function () {
     await userEvent.click(confirmar);
     await waitFor(function () {
       expect(api.anularCobro).toHaveBeenCalledWith(5, 21, { motivo: 'Monto equivocado' });
+    });
+  });
+
+  it('con el servicio suspendido cobra el periodo nuevo que indica la API', async function () {
+    vi.mocked(api.obtenerPeriodoPorCobrar).mockResolvedValue({
+      suscripcionId: 8,
+      periodoDesde: '2026-12-18',
+      periodoHasta: '2027-01-17',
+      cicloNuevo: true,
+    });
+    vi.mocked(api.registrarCobro).mockResolvedValue({
+      id: 30,
+      repetido: false,
+      empresaReactivada: true,
+    });
+    renderizar('/plataforma/empresas/5');
+    expect(await screen.findByText(/empieza un periodo nuevo y no se cobra lo/)).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Referencia'), 'TR-3');
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar cobro' }));
+    await waitFor(function () {
+      expect(api.registrarCobro).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({ periodoDesde: '2026-12-18' }),
+      );
+    });
+  });
+
+  it('sin el periodo de la API no deja registrar el cobro', async function () {
+    vi.mocked(api.obtenerPeriodoPorCobrar).mockRejectedValue(
+      new ErrorApi(503, ['No disponible ahora']),
+    );
+    renderizar('/plataforma/empresas/5');
+    await userEvent.type(await screen.findByLabelText('Referencia'), 'TR-3');
+    expect(await screen.findByText('No disponible ahora')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Registrar cobro' })).toBeDisabled();
+  });
+
+  it('termina la suscripción con motivo y fecha efectiva', async function () {
+    vi.mocked(api.terminarSuscripcion).mockImplementation(function () {
+      vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+        ...NORTE,
+        situacionSuscripcion: 'sin_suscripcion',
+        suscripcion: null,
+      });
+      return Promise.resolve({ id: 5, suscripcionId: 8 });
+    });
+    renderizar('/plataforma/empresas/5');
+    const boton = await screen.findByRole('button', { name: 'Terminar suscripción' });
+    expect(boton).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Fecha efectiva de la terminación'), {
+      target: { value: '2026-12-10' },
+    });
+    await userEvent.type(screen.getByLabelText('Motivo de la terminación'), ' Se retira ');
+    await userEvent.click(boton);
+    expect(await screen.findByText('Sin suscripción')).toBeVisible();
+    expect(api.terminarSuscripcion).toHaveBeenCalledWith(5, {
+      suscripcionId: 8,
+      fechaEfectiva: '2026-12-10',
+      motivo: 'Se retira',
+    });
+    expect(screen.queryByRole('button', { name: 'Terminar suscripción' })).not.toBeInTheDocument();
+  });
+
+  it('muestra los límites contratados, el cierre y los avisos', async function () {
+    vi.mocked(api.listarSuscripciones).mockResolvedValue(HISTORIAL);
+    renderizar('/plataforma/empresas/5');
+    const datos = await screen.findByRole('region', { name: 'Datos de la empresa' });
+    expect(datos).toHaveTextContent(
+      /4 usuarios del personal, 50 productos activos y 2,5 MB de fotos/,
+    );
+    const historial = await screen.findByRole('region', { name: 'Suscripciones y cobros' });
+    expect(await within(historial).findByText(/4\/11\/2026, por reemplazo/)).toBeVisible();
+    expect(
+      within(historial).getByText(/Inicio de la gracia, periodo del 5\/12\/2026: pendiente/),
+    ).toBeVisible();
+  });
+
+  it('registra y anula saldos solo en una suscripción cerrada', async function () {
+    vi.mocked(api.listarSuscripciones).mockResolvedValue(HISTORIAL);
+    vi.mocked(api.registrarSaldo).mockResolvedValue({ id: 52, repetido: false });
+    vi.mocked(api.anularSaldo).mockResolvedValue({ id: 51, anulado: true });
+    renderizar('/plataforma/empresas/5');
+    await userEvent.click(await screen.findByRole('button', { name: 'Registrar un saldo' }));
+    const guardar = screen.getByRole('button', { name: 'Guardar saldo' });
+    await userEvent.selectOptions(screen.getByLabelText('Saldo'), 'a_cargo');
+    await userEvent.type(screen.getByLabelText('Motivo del saldo'), ' Quedó debiendo ');
+    await userEvent.type(screen.getByLabelText('Monto del saldo'), '0');
+    expect(guardar).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Monto del saldo'));
+    await userEvent.type(screen.getByLabelText('Monto del saldo'), '1.500');
+    await userEvent.click(guardar);
+    await waitFor(function () {
+      expect(api.registrarSaldo).toHaveBeenCalledWith(5, 7, {
+        sentido: 'a_cargo',
+        montoCop: 1500,
+        motivo: 'Quedó debiendo',
+        claveIdempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
+      });
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^Anular el saldo/ }));
+    await userEvent.type(screen.getByLabelText('Motivo de la anulación'), 'Error');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar anulación' }));
+    await waitFor(function () {
+      expect(api.anularSaldo).toHaveBeenCalledWith(5, 51, { motivo: 'Error' });
     });
   });
 

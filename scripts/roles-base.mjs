@@ -31,6 +31,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'planes',
   'suscripciones',
   'cobros_suscripcion',
+  'saldos_suscripcion',
+  'avisos_suscripcion',
 ];
 export const FUNCIONES_APP = [
   'limite_usuarios_alcanzado()',
@@ -39,6 +41,8 @@ export const FUNCIONES_APP = [
   'plazo_correo_vigente(text)',
   'cupo_avisos_disponible(text, integer)',
   'registrar_plazo_correo(text, text, double precision)',
+  'tomar_aviso_suscripcion(integer[])',
+  'resolver_aviso_suscripcion(integer, integer, text, integer)',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = [
   'empresas',
@@ -46,6 +50,8 @@ export const TABLAS_LECTURA_PLATAFORMA = [
   'planes',
   'suscripciones',
   'cobros_suscripcion',
+  'saldos_suscripcion',
+  'avisos_suscripcion',
 ];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
@@ -75,13 +81,19 @@ export const FUNCIONES_PLATAFORMA = [
   'purgar_limites_plataforma(integer)',
   'asignar_codigo_empresa(text, integer, text)',
   'inicio_periodo_suscripcion(date, integer)',
+  'ancla_suscripcion(integer)',
   'situacion_suscripcion(integer)',
+  'periodo_por_cobrar(integer, date)',
   'suspendida_por_impago(integer)',
   'suspender_empresas_por_impago()',
+  'programar_avisos_suscripcion()',
   'registrar_suscripcion_empresa(text, integer, integer, date, numeric)',
   'reemplazar_suscripcion_empresa(text, integer, integer, integer, date, numeric, text)',
   'registrar_cobro_suscripcion(text, integer, integer, date, numeric, date, text, text)',
   'anular_cobro_suscripcion(text, integer, integer, text)',
+  'terminar_suscripcion_empresa(text, integer, integer, date, text)',
+  'registrar_saldo_suscripcion(text, integer, integer, text, numeric, text, text)',
+  'anular_saldo_suscripcion(text, integer, integer, text)',
   'reautenticar_totp_operador(text, bigint)',
   'crear_desafio_reautenticacion_operador(text, text)',
   'reautenticar_passkey_operador(text, text, text, bigint)',

@@ -7,13 +7,18 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import type {
+  PeriodoPorCobrar,
   ResultadoAnulacionCobro,
+  ResultadoAnulacionSaldo,
   ResultadoCobroSuscripcion,
   ResultadoReemplazoSuscripcion,
+  ResultadoSaldoSuscripcion,
   ResultadoSuscripcionEmpresa,
+  ResultadoTerminacionSuscripcion,
   SuscripcionHistorial,
 } from '@almacenity/tipos';
 import {
@@ -24,8 +29,17 @@ import type {
   SesionPlataformaActual,
   SolicitudPlataforma,
 } from '../autenticacion/solicitud-plataforma';
-import { AnularCobroDto, RegistrarCobroDto } from './dto/cobro-suscripcion.dto';
-import { RegistrarSuscripcionDto, ReemplazarSuscripcionDto } from './dto/registrar-suscripcion.dto';
+import {
+  AnularCobroDto,
+  ConsultaPeriodoCobroDto,
+  RegistrarCobroDto,
+} from './dto/cobro-suscripcion.dto';
+import {
+  RegistrarSuscripcionDto,
+  ReemplazarSuscripcionDto,
+  TerminarSuscripcionDto,
+} from './dto/registrar-suscripcion.dto';
+import { AnularSaldoDto, RegistrarSaldoDto } from './dto/saldo-suscripcion.dto';
 import { SuscripcionesPlataformaService } from './suscripciones-plataforma.service';
 
 @ControladorPlataforma()
@@ -68,6 +82,65 @@ export class SuscripcionesPlataformaController {
       id,
       cuerpo,
     );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post('suscripcion/terminacion')
+  @HttpCode(200)
+  terminar(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: TerminarSuscripcionDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoTerminacionSuscripcion> {
+    return this.suscripciones.terminar(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post('suscripciones/:suscripcionId/saldos')
+  @HttpCode(200)
+  registrarSaldo(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('suscripcionId', ParseIntPipe) suscripcionId: number,
+    @Body() cuerpo: RegistrarSaldoDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoSaldoSuscripcion> {
+    return this.suscripciones.registrarSaldo(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      suscripcionId,
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post('saldos/:saldoId/anulacion')
+  @HttpCode(200)
+  anularSaldo(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('saldoId', ParseIntPipe) saldoId: number,
+    @Body() cuerpo: AnularSaldoDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoAnulacionSaldo> {
+    return this.suscripciones.anularSaldo(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      saldoId,
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Header('Cache-Control', 'no-store')
+  @Get('cobros/periodo')
+  periodoPorCobrar(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() consulta: ConsultaPeriodoCobroDto,
+  ): Promise<PeriodoPorCobrar> {
+    return this.suscripciones.periodoPorCobrar(id, consulta.fechaPago);
   }
 
   @PermisoPlataforma('plataforma.empresas.suscripcion')

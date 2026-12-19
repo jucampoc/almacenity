@@ -3,6 +3,7 @@ import type {
   BloqueoAvisos,
   ColaCorreo,
   DetalleCasoReclamo,
+  EstadoAvisoSuscripcion,
   EstadoCasoReclamo,
   EstadoComercial,
   EstadoCorreccionVinculo,
@@ -11,10 +12,14 @@ import type {
   FiltroSuscripcion,
   ImpedimentoCorreccion,
   ImpedimentoVinculo,
+  LimitesContratados,
   MotivoCasoReclamo,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
   ResultadoCierreAviso,
+  SentidoSaldo,
+  TipoAvisoSuscripcion,
+  TipoCierreSuscripcion,
   UltimoIntentoAviso,
 } from '@almacenity/tipos';
 import type { VarianteEtiqueta } from '../../componentes/Etiqueta';
@@ -73,6 +78,39 @@ export const VARIANTE_ESTADO_COMERCIAL: Record<EstadoComercial, VarianteEtiqueta
   en_gracia: 'advertencia',
   vencida: 'peligro',
 };
+
+export const TEXTO_CIERRE_SUSCRIPCION: Record<TipoCierreSuscripcion, string> = {
+  reemplazo: 'por reemplazo',
+  terminacion: 'por terminación',
+};
+
+export const TEXTO_SENTIDO_SALDO: Record<SentidoSaldo, string> = {
+  a_favor: 'A favor de la empresa',
+  a_cargo: 'A cargo de la empresa',
+};
+
+export const TEXTO_AVISO_SUSCRIPCION: Record<TipoAvisoSuscripcion, string> = {
+  vencimiento: 'Vencimiento',
+  inicio_gracia: 'Inicio de la gracia',
+  fin_gracia: 'Fin de la gracia',
+  suspension: 'Suspensión',
+  pago_confirmado: 'Pago confirmado',
+};
+
+export const TEXTO_ESTADO_AVISO_SUSCRIPCION: Record<EstadoAvisoSuscripcion, string> = {
+  pendiente: 'pendiente',
+  en_curso: 'enviándose',
+  enviado: 'enviado',
+  no_entregado: 'no se pudo entregar',
+  incierto: 'no se sabe si llegó',
+  descartado: 'no se envió porque dejó de ser cierto',
+};
+
+const FORMATO_MEGABYTES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+export function formatearLimites(limites: LimitesContratados): string {
+  return `${limites.limiteUsuarios} usuarios del personal, ${limites.limiteProductosActivos} productos activos y ${FORMATO_MEGABYTES.format(limites.limiteAlmacenamientoBytes / 1_000_000)} MB de fotos (este último todavía no se exige)`;
+}
 
 export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {
   return (

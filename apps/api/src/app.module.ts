@@ -15,6 +15,7 @@ import { FinanzasModule } from './finanzas/finanzas.module';
 import { InventarioModule } from './inventario/inventario.module';
 import { PlataformaModule } from './plataforma/plataforma.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { AvisosSuscripcionModule } from './seguridad/avisos-suscripcion/avisos-suscripcion.module';
 import { SeguridadModule } from './seguridad/seguridad.module';
 import { VentasModule } from './ventas/ventas.module';
 import { CompraModule } from './ventas/compra/compra.module';
@@ -28,6 +29,7 @@ import { CompraModule } from './ventas/compra/compra.module';
     AlmacenamientoModule,
     ConfiguracionModule,
     SeguridadModule,
+    AvisosSuscripcionModule,
     InventarioModule,
     VentasModule,
     CompraModule,

@@ -1,96 +1,22 @@
-import { useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  LONGITUD_MOTIVO_SUSCRIPCION,
-  type CobroSuscripcion,
-  type SuscripcionHistorial,
-} from '@almacenity/tipos';
+import { useQuery } from '@tanstack/react-query';
+import type { AvisoSuscripcion, CobroSuscripcion, SuscripcionHistorial } from '@almacenity/tipos';
 import { anularCobro, clavesEmpresas, listarSuscripciones } from '../../api/empresasPlataforma';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearDia } from '../reportes/formato';
+import { AnulacionConMotivo } from './AnulacionConMotivo';
 import { CargandoSoporte } from './CargandoSoporte';
 import { Dato } from './Dato';
-import { CLASES_TARJETA } from './textos';
-
-function AnulacionCobro({ empresaId, cobro }: { empresaId: number; cobro: CobroSuscripcion }) {
-  const clienteConsultas = useQueryClient();
-  const [abierta, asignarAbierta] = useState(false);
-  const [motivo, asignarMotivo] = useState('');
-  const anulacion = useMutation({
-    mutationFn: function () {
-      return anularCobro(empresaId, cobro.id, { motivo: motivo.trim() });
-    },
-    onSettled: function () {
-      return clienteConsultas.invalidateQueries({ queryKey: clavesEmpresas.todas });
-    },
-  });
-  const periodo = formatearDia(cobro.periodoDesde);
-
-  if (!abierta) {
-    return (
-      <button
-        type="button"
-        aria-label={`Anular el cobro del periodo que empieza el ${periodo}`}
-        onClick={function () {
-          asignarAbierta(true);
-        }}
-        className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}
-      >
-        Anular cobro
-      </button>
-    );
-  }
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={function (evento: FormEvent<HTMLFormElement>) {
-        evento.preventDefault();
-        anulacion.mutate();
-      }}
-    >
-      <CampoTexto
-        id={`motivo-anulacion-${cobro.id}`}
-        etiqueta="Motivo de la anulación"
-        ayuda="El periodo vuelve a quedar pendiente. Si con eso la suscripción queda vencida, la empresa se suspende en la próxima revisión."
-        required
-        maxLength={LONGITUD_MOTIVO_SUSCRIPCION}
-        value={motivo}
-        onChange={function (evento) {
-          asignarMotivo(evento.target.value);
-        }}
-      />
-      <ErroresApi error={anulacion.error} />
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="submit"
-          disabled={motivo.trim() === '' || anulacion.isPending}
-          className={CLASES_BOTON_PELIGRO}
-        >
-          {anulacion.isPending ? 'Anulando…' : 'Confirmar anulación'}
-        </button>
-        <button
-          type="button"
-          onClick={function () {
-            asignarAbierta(false);
-          }}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
-          Volver
-        </button>
-      </div>
-    </form>
-  );
-}
+import { SaldosSuscripcion } from './SaldosSuscripcion';
+import {
+  CLASES_TARJETA,
+  TEXTO_AVISO_SUSCRIPCION,
+  TEXTO_CIERRE_SUSCRIPCION,
+  TEXTO_ESTADO_AVISO_SUSCRIPCION,
+  formatearLimites,
+} from './textos';
 
 function Cobro({ empresaId, cobro }: { empresaId: number; cobro: CobroSuscripcion }) {
   return (
@@ -116,12 +42,39 @@ function Cobro({ empresaId, cobro }: { empresaId: number; cobro: CobroSuscripcio
       </dl>
       <div className="mt-auto flex flex-col gap-3">
         {cobro.anuladoEn === null ? (
-          <AnulacionCobro empresaId={empresaId} cobro={cobro} />
+          <AnulacionConMotivo
+            id={`motivo-anulacion-${cobro.id}`}
+            texto="Anular cobro"
+            descripcion={`Anular el cobro del periodo que empieza el ${formatearDia(cobro.periodoDesde)}`}
+            ayuda="El periodo vuelve a quedar pendiente. Si con eso la suscripción queda vencida, la empresa se suspende de inmediato."
+            anular={function (motivo) {
+              return anularCobro(empresaId, cobro.id, { motivo });
+            }}
+          />
         ) : (
           <Etiqueta variante="neutra">Anulado</Etiqueta>
         )}
       </div>
     </li>
+  );
+}
+
+function Avisos({ avisos }: { avisos: AvisoSuscripcion[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 className="text-cuerpo font-semibold text-texto">Avisos al Administrador</h4>
+      <ul className="flex flex-col gap-1">
+        {avisos.map(function (aviso) {
+          return (
+            <li key={aviso.id} className="text-cuerpo-pequeno text-texto">
+              {TEXTO_AVISO_SUSCRIPCION[aviso.tipo]}, periodo del {formatearDia(aviso.periodoDesde)}:{' '}
+              {TEXTO_ESTADO_AVISO_SUSCRIPCION[aviso.estado]} (
+              {formatearFechaHora(aviso.resueltoEn ?? aviso.creadoEn)})
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -144,12 +97,17 @@ function Suscripcion({
       </div>
       <dl className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3">
         <Dato etiqueta="Precio pactado">{formatearPesos(suscripcion.precioPactadoCop)} al mes</Dato>
+        <Dato etiqueta="Límites contratados">{formatearLimites(suscripcion)}</Dato>
         <Dato etiqueta="Contratada">{formatearDia(suscripcion.contratadaEl)}</Dato>
         <Dato etiqueta="Registrada por">
           {suscripcion.registradaPor}, {formatearFechaHora(suscripcion.registradaEn)}
         </Dato>
         {suscripcion.cerradaEn !== null && (
           <>
+            <Dato etiqueta="Fecha efectiva del cierre">
+              {suscripcion.cerradaEl && formatearDia(suscripcion.cerradaEl)}
+              {suscripcion.tipoCierre && `, ${TEXTO_CIERRE_SUSCRIPCION[suscripcion.tipoCierre]}`}
+            </Dato>
             <Dato etiqueta="Cerrada por">
               {suscripcion.cerradaPor}, {formatearFechaHora(suscripcion.cerradaEn)}
             </Dato>
@@ -166,6 +124,10 @@ function Suscripcion({
           })}
         </ul>
       )}
+      {suscripcion.cerradaEn !== null && (
+        <SaldosSuscripcion empresaId={empresaId} suscripcion={suscripcion} />
+      )}
+      {suscripcion.avisos.length > 0 && <Avisos avisos={suscripcion.avisos} />}
     </li>
   );
 }

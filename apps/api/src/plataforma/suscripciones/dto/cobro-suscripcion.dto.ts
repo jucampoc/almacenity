@@ -53,6 +53,13 @@ export class RegistrarCobroDto implements SolicitudRegistrarCobro {
   claveIdempotencia: string;
 }
 
+export class ConsultaPeriodoCobroDto {
+  @Matches(FORMATO_DIA, { message: 'La fecha del pago debe tener el formato AAAA-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'La fecha del pago no es válida' })
+  @IsDefined({ message: 'La fecha del pago es obligatoria' })
+  fechaPago: string;
+}
+
 export class AnularCobroDto implements SolicitudAnularCobro {
   @MaxLength(LONGITUD_MOTIVO_SUSCRIPCION, {
     message: `El motivo admite máximo ${LONGITUD_MOTIVO_SUSCRIPCION} caracteres`,

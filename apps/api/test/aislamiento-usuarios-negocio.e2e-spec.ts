@@ -33,6 +33,7 @@ const LLAVES_DE_RELACION = [
   'usuario_permisos_historial_usuario_id_fkey',
   'suscripciones_push_usuario_id_fkey',
   'invitaciones_dueno_usuario_id_fkey',
+  'avisos_suscripcion_empresa_id_usuario_id_fkey',
 ];
 
 type Valor = number | null;

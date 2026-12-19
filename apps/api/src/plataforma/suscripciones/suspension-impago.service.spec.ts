@@ -5,19 +5,25 @@ import type { SuscripcionesPlataformaRepository } from './suscripciones-platafor
 import {
   ESPERA_PRIMERA_REVISION_IMPAGO_MS,
   INTERVALO_REVISION_IMPAGO_MS,
+  MENSAJE_AVISOS_SIN_PROGRAMAR,
   MENSAJE_REVISION_IMPAGO_FALLIDA,
   SUSPENSION_IMPAGO_DESACTIVADA,
   SuspensionImpagoService,
   VARIABLE_SUSPENSION_IMPAGO,
 } from './suspension-impago.service';
 
-function preparar(suspenderPorImpago: jest.Mock, url = 'postgresql://x/y', interruptor?: string) {
+function preparar(
+  suspenderPorImpago: jest.Mock,
+  url = 'postgresql://x/y',
+  interruptor?: string,
+  programarAvisos = jest.fn().mockResolvedValue(undefined),
+) {
   const variables: Record<string, string | undefined> = {
     [VARIABLE_URL_PLATAFORMA]: url,
     [VARIABLE_SUSPENSION_IMPAGO]: interruptor,
   };
   return new SuspensionImpagoService(
-    { suspenderPorImpago } as unknown as SuscripcionesPlataformaRepository,
+    { suspenderPorImpago, programarAvisos } as unknown as SuscripcionesPlataformaRepository,
     {
       get: function (variable: string) {
         return variables[variable];
@@ -76,5 +82,25 @@ describe('SuspensionImpagoService', function () {
     expect(await servicio.revisar()).toBe(0);
     expect(await servicio.revisar()).toBe(0);
     expect(aviso.mock.calls).toEqual([[MENSAJE_REVISION_IMPAGO_FALLIDA]]);
+  });
+
+  it('programa los avisos antes de suspender y un fallo suyo no impide suspender', async function () {
+    const aviso = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const orden: string[] = [];
+    const servicio = preparar(
+      jest.fn(function () {
+        orden.push('suspender');
+        return Promise.resolve(0);
+      }),
+      undefined,
+      undefined,
+      jest.fn(function () {
+        orden.push('avisar');
+        return Promise.reject(new Error('postgresql://u:clave@h/b'));
+      }),
+    );
+    await servicio.revisar();
+    expect(orden).toEqual(['avisar', 'suspender']);
+    expect(aviso.mock.calls).toEqual([[MENSAJE_AVISOS_SIN_PROGRAMAR]]);
   });
 });

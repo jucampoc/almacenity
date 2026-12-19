@@ -1,11 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LONGITUD_REFERENCIA_COBRO,
   type ResultadoCobroSuscripcion,
   type SuscripcionEmpresa,
 } from '@almacenity/tipos';
-import { clavesEmpresas, registrarCobro } from '../../api/empresasPlataforma';
+import {
+  clavesEmpresas,
+  obtenerPeriodoPorCobrar,
+  registrarCobro,
+} from '../../api/empresasPlataforma';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -30,11 +34,18 @@ function FormularioCobro({
   const [fechaPago, asignarFechaPago] = useState(hoyEnZona);
   const [referencia, asignarReferencia] = useState('');
   const [clave, asignarClave] = useState(generarUuid);
+  const periodo = useQuery({
+    queryKey: clavesEmpresas.periodo(empresaId, suscripcion.id, fechaPago),
+    queryFn: function () {
+      return obtenerPeriodoPorCobrar(empresaId, fechaPago);
+    },
+    enabled: fechaPago !== '',
+  });
   const cobro = useMutation({
-    mutationFn: function () {
+    mutationFn: function (periodoDesde: string) {
       return registrarCobro(empresaId, {
         suscripcionId: suscripcion.id,
-        periodoDesde: suscripcion.periodoPendienteDesde,
+        periodoDesde,
         montoCop: suscripcion.precioPactadoCop,
         fechaPago,
         referencia: referencia.trim(),
@@ -52,7 +63,9 @@ function FormularioCobro({
       className="flex flex-col gap-4"
       onSubmit={function (evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
-        cobro.mutate();
+        if (periodo.data) {
+          cobro.mutate(periodo.data.periodoDesde);
+        }
       }}
     >
       <CampoTexto
@@ -79,10 +92,24 @@ function FormularioCobro({
           asignarClave(generarUuid());
         }}
       />
-      <ErroresApi error={cobro.error} />
+      {periodo.data && (
+        <dl className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
+          <Dato etiqueta="Periodo que cubre">
+            {formatearDia(periodo.data.periodoDesde)} – {formatearDia(periodo.data.periodoHasta)}
+          </Dato>
+          <Dato etiqueta="Monto">{formatearPesos(suscripcion.precioPactadoCop)}</Dato>
+        </dl>
+      )}
+      {periodo.data?.cicloNuevo && (
+        <p className="text-cuerpo-pequeno text-texto">
+          El pago se hizo con el servicio suspendido: empieza un periodo nuevo y no se cobra lo
+          anterior. Si el pago fue antes de la suspensión, corrige su fecha.
+        </p>
+      )}
+      <ErroresApi error={periodo.error ?? cobro.error} />
       <button
         type="submit"
-        disabled={fechaPago === '' || referencia.trim() === '' || cobro.isPending}
+        disabled={!periodo.data || referencia.trim() === '' || cobro.isPending}
         className={CLASES_BOTON_PRINCIPAL}
       >
         {cobro.isPending ? 'Registrando…' : 'Registrar cobro'}
@@ -104,13 +131,6 @@ export function CobroEmpresa({
       <h2 id="titulo-cobro" className="text-subtitulo font-semibold text-texto">
         Registrar un cobro
       </h2>
-      <dl className="grid grid-cols-1 gap-3 @lg:grid-cols-2">
-        <Dato etiqueta="Periodo que cubre">
-          {formatearDia(suscripcion.periodoPendienteDesde)} –{' '}
-          {formatearDia(suscripcion.periodoPendienteHasta)}
-        </Dato>
-        <Dato etiqueta="Monto">{formatearPesos(suscripcion.precioPactadoCop)}</Dato>
-      </dl>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Cada cobro cubre un periodo completo por el precio pactado. No se registran pagos parciales.
       </p>

@@ -35,6 +35,7 @@
     "archivos:copiar": "npm run archivos:copiar -w @almacenity/api --",
     "roles:verificar": "npm run roles:verificar -w @almacenity/api",
     "identidades:auditar": "npm run identidades:auditar -w @almacenity/api",
+    "fotos:medir": "npm run fotos:medir -w @almacenity/api --",
     "cuentas:migrar": "npm run cuentas:migrar -w @almacenity/api --",
     "operadores:aprovisionar": "npm run operadores:aprovisionar -w @almacenity/api --"
   },

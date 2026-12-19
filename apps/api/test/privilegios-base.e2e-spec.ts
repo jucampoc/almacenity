@@ -350,6 +350,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'planes',
             'suscripciones',
             'cobros_suscripcion',
+            'saldos_suscripcion',
+            'avisos_suscripcion',
           ],
         ],
       );
@@ -374,7 +376,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'aprobaciones_correccion_operador_id_seq', 'reenvios_aviso_vinculo_id_seq',
                                  'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
                                  'rechazos_accion_soporte_id_seq', 'planes_id_seq',
-                                 'suscripciones_id_seq', 'cobros_suscripcion_id_seq')`,
+                                 'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
+                                 'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -398,7 +401,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'aprobaciones_correccion_operador_id_seq', 'reenvios_aviso_vinculo_id_seq',
                            'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
                            'rechazos_accion_soporte_id_seq', 'planes_id_seq',
-                           'suscripciones_id_seq', 'cobros_suscripcion_id_seq']) AS s`,
+                           'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
+                           'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -423,7 +427,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'detecciones_acceso'::regclass,
                               'direcciones_correo_empresa'::regclass,
                               'planes'::regclass, 'suscripciones'::regclass,
-                              'cobros_suscripcion'::regclass)
+                              'cobros_suscripcion'::regclass,
+                              'saldos_suscripcion'::regclass, 'avisos_suscripcion'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -498,6 +503,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'planes',
         'suscripciones',
         'cobros_suscripcion',
+        'saldos_suscripcion',
+        'avisos_suscripcion',
       ].map(function (tabla) {
         return {
           tabla,
@@ -580,6 +587,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       { secuencia: 'planes_id_seq', uso: false, leer: false, actualizar: false },
       { secuencia: 'suscripciones_id_seq', uso: false, leer: false, actualizar: false },
       { secuencia: 'cobros_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
+      { secuencia: 'saldos_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
+      { secuencia: 'avisos_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -757,7 +766,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
-    it('solo tiene CONNECT en la base, USAGE en el esquema, SELECT sobre empresas, operadores, planes, suscripciones y cobros y EXECUTE sobre la función de consumo de tokens', async function () {
+    it('solo tiene CONNECT en la base, USAGE en el esquema, SELECT sobre empresas, operadores, planes, suscripciones, cobros, saldos y avisos y EXECUTE sobre la función de consumo de tokens', async function () {
       const concedidos = await privilegiosDe([rolPlataforma]);
 
       const baseActual = await conCliente(poolPlataforma, async function (cliente) {
@@ -771,7 +780,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'base', objeto: baseActual, rol: rolPlataforma, privilegio: 'CONNECT' },
         { tipo: 'esquema', objeto: 'public', rol: rolPlataforma, privilegio: 'USAGE' },
         ...[
+          'ancla_suscripcion(integer)',
           'anular_cobro_suscripcion(text,integer,integer,text)',
+          'anular_saldo_suscripcion(text,integer,integer,text)',
           'aprobar_correccion_vinculo_operador(text,integer,text,text)',
           'aprobar_reclamo_operador(text,integer,integer,text,text)',
           'asignar_codigo_empresa(text,integer,text)',
@@ -809,8 +820,10 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'metricas_auditoria_soporte(text,integer)',
           'metricas_detecciones_acceso(text,integer)',
           'passkeys_operador_sesion(text)',
+          'periodo_por_cobrar(integer,date)',
           'plazos_aviso_operador(text,integer,integer)',
           'preparar_cierre_aviso_operador(text,integer,integer)',
+          'programar_avisos_suscripcion()',
           'proponer_revinculacion_operador(text,integer,integer,text)',
           'proponer_separacion_perfil_operador(text,integer,text)',
           'purgar_limites_plataforma(integer)',
@@ -828,6 +841,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'registrar_fallos_limites_versionados(text[],integer,text)',
           'registrar_passkey_operador(text,text,text,text,bytea,bigint,text[],text[])',
           'registrar_rechazo_accion_operador(text,text,text,text,integer,integer)',
+          'registrar_saldo_suscripcion(text,integer,integer,text,numeric,text,text)',
           'registrar_suscripcion_empresa(text,integer,integer,date,numeric)',
           'registrar_totp_operador(text,text)',
           'resoluciones_avisos_operador(text,integer,integer)',
@@ -838,6 +852,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'sumar_deteccion_acceso(text,text)',
           'suspender_empresas_por_impago()',
           'suspendida_por_impago(integer)',
+          'terminar_suscripcion_empresa(text,integer,integer,date,text)',
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
@@ -846,6 +861,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         ].map(function (objeto) {
           return { tipo: 'rutina', objeto, rol: rolPlataforma, privilegio: 'EXECUTE' };
         }),
+        { tipo: 'tabla', objeto: 'avisos_suscripcion', rol: rolPlataforma, privilegio: 'SELECT' },
         { tipo: 'tabla', objeto: 'cobros_suscripcion', rol: rolPlataforma, privilegio: 'SELECT' },
         { tipo: 'tabla', objeto: 'empresas', rol: rolPlataforma, privilegio: 'SELECT' },
         {
@@ -855,6 +871,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           privilegio: 'SELECT',
         },
         { tipo: 'tabla', objeto: 'planes', rol: rolPlataforma, privilegio: 'SELECT' },
+        { tipo: 'tabla', objeto: 'saldos_suscripcion', rol: rolPlataforma, privilegio: 'SELECT' },
         { tipo: 'tabla', objeto: 'suscripciones', rol: rolPlataforma, privilegio: 'SELECT' },
       ]);
     });
@@ -908,10 +925,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
 
       expect(efectivos.tablas).toEqual([
+        { tabla: 'avisos_suscripcion', privilegios: ['SELECT'] },
         { tabla: 'cobros_suscripcion', privilegios: ['SELECT'] },
         { tabla: 'empresas', privilegios: ['SELECT'] },
         { tabla: 'operadores_plataforma', privilegios: ['SELECT'] },
         { tabla: 'planes', privilegios: ['SELECT'] },
+        { tabla: 'saldos_suscripcion', privilegios: ['SELECT'] },
         { tabla: 'suscripciones', privilegios: ['SELECT'] },
       ]);
       expect(efectivos.secuencias).toBe(0);
@@ -1039,7 +1058,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(79);
+      ).toHaveLength(87);
     }, 30_000);
   });
 
@@ -1788,7 +1807,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(79);
+      ).toHaveLength(87);
     }, 30_000);
   });
 });

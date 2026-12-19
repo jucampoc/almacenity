@@ -96,13 +96,16 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       'eventos_estado_empresa_inmutables',
       ids,
     );
-    await cliente.query('ALTER TABLE cobros_suscripcion DISABLE TRIGGER cobros_suscripcion_reglas');
-    await cliente.query(
-      `DELETE FROM cobros_suscripcion WHERE suscripcion_id IN
-         (SELECT id FROM suscripciones WHERE empresa_id = ANY($1::int[]))`,
-      [ids],
-    );
-    await cliente.query('ALTER TABLE cobros_suscripcion ENABLE TRIGGER cobros_suscripcion_reglas');
+    await borrarConTriggerApagado(cliente, 'avisos_suscripcion', 'avisos_suscripcion_reglas', ids);
+    for (const tabla of ['saldos_suscripcion', 'cobros_suscripcion']) {
+      await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER ${tabla}_reglas`);
+      await cliente.query(
+        `DELETE FROM ${tabla} WHERE suscripcion_id IN
+           (SELECT id FROM suscripciones WHERE empresa_id = ANY($1::int[]))`,
+        [ids],
+      );
+      await cliente.query(`ALTER TABLE ${tabla} ENABLE TRIGGER ${tabla}_reglas`);
+    }
     await borrarConTriggerApagado(cliente, 'suscripciones', 'suscripciones_reglas', ids);
     await borrarConTriggerApagado(
       cliente,
