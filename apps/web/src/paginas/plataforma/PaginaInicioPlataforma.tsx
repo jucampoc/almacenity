@@ -4,10 +4,12 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import {
   PERMISO_EMPRESAS_VER,
   PERMISO_RECHAZOS,
+  PERMISO_RECUPERACIONES_VER,
   PERMISO_VER,
   RUTA_EMPRESAS,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
+  RUTA_RECUPERACIONES,
   TITULO_PLATAFORMA,
 } from './textos';
 import { useOperador } from './useOperador';
@@ -20,6 +22,9 @@ export function PaginaInicioPlataforma() {
   }
   if (permisos.includes(PERMISO_VER)) {
     return <Navigate to={RUTA_RECLAMOS} replace />;
+  }
+  if (permisos.includes(PERMISO_RECUPERACIONES_VER)) {
+    return <Navigate to={RUTA_RECUPERACIONES} replace />;
   }
   if (permisos.includes(PERMISO_RECHAZOS)) {
     return <Navigate to={RUTA_RECHAZOS} replace />;

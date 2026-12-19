@@ -40,6 +40,9 @@ import { CorreoCobrosService } from './correo-cobros/correo-cobros.service';
 import { CorreccionesVinculoController } from './correcciones-vinculo/correcciones-vinculo.controller';
 import { CorreccionesVinculoRepository } from './correcciones-vinculo/correcciones-vinculo.repository';
 import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-vinculo.service';
+import { RecuperacionesPlataformaController } from './recuperaciones/recuperaciones-plataforma.controller';
+import { RecuperacionesPlataformaRepository } from './recuperaciones/recuperaciones-plataforma.repository';
+import { RecuperacionesPlataformaService } from './recuperaciones/recuperaciones-plataforma.service';
 import { ReclamosPlataformaController } from './reclamos/reclamos-plataforma.controller';
 import { ReclamosPlataformaRepository } from './reclamos/reclamos-plataforma.repository';
 import { ReclamosPlataformaService } from './reclamos/reclamos-plataforma.service';
@@ -71,6 +74,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     SuscripcionesPlataformaController,
     CorreoCobrosController,
     ReclamosPlataformaController,
+    RecuperacionesPlataformaController,
     CorreccionesVinculoController,
     AvisosPlataformaController,
     ColaCorreoController,
@@ -94,6 +98,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PasskeysPlataformaService,
     ReclamosPlataformaRepository,
     ReclamosPlataformaService,
+    RecuperacionesPlataformaRepository,
+    RecuperacionesPlataformaService,
     CorreccionesVinculoRepository,
     CorreccionesVinculoService,
     AvisosPlataformaRepository,

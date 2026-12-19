@@ -99,6 +99,85 @@ export interface DetalleCasoReclamo {
   bloqueoAvisos: BloqueoAvisos | null;
 }
 
+export const ESTADOS_RECUPERACION = [
+  'pendiente',
+  'por_aprobar',
+  'aprobada',
+  'enlace_vencido',
+  'completada',
+  'rechazada',
+  'anulada',
+] as const;
+export type EstadoRecuperacion = (typeof ESTADOS_RECUPERACION)[number];
+
+export type PerfilRecuperacion =
+  'empleado' | 'administrador_tienda' | 'administrador_empresa' | 'administrador_unico';
+
+export type ImpedimentoRecuperacion =
+  | 'empresa_no_disponible'
+  | 'cuenta_no_disponible'
+  | 'cuenta_cambiada'
+  | 'contacto_no_vigente'
+  | 'sin_prueba_de_contacto'
+  | 'sin_codigo_guardado'
+  | 'independencia_sin_regla';
+
+export type DecisionRevisionRecuperacion = 'favorable' | 'rechazada';
+
+export interface RecuperacionResumen {
+  id: number;
+  empresa: string;
+  perfil: PerfilRecuperacion | null;
+  estado: EstadoRecuperacion;
+  impedimento: ImpedimentoRecuperacion | null;
+  demostradaEn: string;
+}
+
+export interface PaginaRecuperaciones {
+  recuperaciones: RecuperacionResumen[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
+
+export interface DetalleRecuperacion extends RecuperacionResumen {
+  solicitadaEn: string;
+  correoEnmascarado: string;
+  contactoVerificadoEn: string;
+  codigoGuardadoEn: string | null;
+  completadaEn: string | null;
+  enlaceVenceEn: string | null;
+  revision: {
+    decision: DecisionRevisionRecuperacion;
+    motivo: string;
+    revisadaPor: string;
+    revisadaEn: string;
+    propia: boolean;
+  } | null;
+  aprobacion: {
+    decision: DecisionAprobacion;
+    motivo: string;
+    resueltaPor: string;
+    resueltaEn: string;
+  } | null;
+}
+
+export interface SolicitudRevisionRecuperacion {
+  decision: DecisionRevisionRecuperacion;
+  motivo: string;
+}
+
+export interface SolicitudAprobacionRecuperacion {
+  decision: DecisionAprobacion;
+  motivo: string;
+}
+
+export interface ResultadoDecisionRecuperacion {
+  id: number;
+  estado: EstadoRecuperacion;
+  enlaceEnviado: boolean | null;
+}
+
 export interface SolicitudRevisionReclamo {
   decision: DecisionRevision;
   motivo: string;

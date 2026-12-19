@@ -465,6 +465,16 @@ export class MfaCuentaRepository {
     return { version, correos: await direccionesDeAviso(tx, cuenta) };
   }
 
+  async retirarFactores(tx: Transaccion, { empresaId, usuarioId }: Cuenta): Promise<void> {
+    await tx.$executeRaw`
+      DELETE FROM mfa_totp_cuenta WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    await tx.$executeRaw`
+      DELETE FROM mfa_passkeys_cuenta WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+    await tx.$executeRaw`
+      DELETE FROM mfa_codigos_recuperacion_cuenta
+      WHERE empresa_id = ${empresaId} AND usuario_id = ${usuarioId}`;
+  }
+
   crearDesafio(cuenta: Cuenta, tipo: TipoDesafio, hashDesafio: string): Promise<boolean> {
     return this.prisma.enEmpresaDeSesion(cuenta.empresaId, async function (tx) {
       const filas = await tx.$executeRaw`

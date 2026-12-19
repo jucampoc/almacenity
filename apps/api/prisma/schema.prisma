@@ -58,6 +58,7 @@ enum PropositoCodigoCuenta {
   reclamo_perfil
   separacion_perfil
   correo_recuperacion
+  recuperacion_cuenta
 
   @@map("proposito_codigo_cuenta")
 }
@@ -123,6 +124,7 @@ enum PropositoEnlaceCuenta {
   cambio_correo
   registro_cliente
   migracion_cuenta
+  recuperacion_cuenta
 
   @@map("proposito_enlace_cuenta")
 }
@@ -329,6 +331,8 @@ model Empresa {
   traspasosCompra         TraspasoCompra[]
   codigosVerificacion     CodigoVerificacionCuenta[]
   correosRecuperacion     CorreoRecuperacionCuenta[]
+  recuperacionesCuenta    RecuperacionCuenta[]
+  revisionesRecuperacion  RevisionRecuperacionOperador[]
   solicitudesInvitacion   SolicitudInvitacion[]
   direccionesCorreo       DireccionCorreoEmpresa[]
   cambiosRecuperacion     CorreoRecuperacionHistorial[]
@@ -365,34 +369,36 @@ model OperadorPlataforma {
   creadoEn           DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn      DateTime  @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  verificacionesCorreo   VerificacionCorreoOperador[]
-  sesiones               SesionOperador[]
-  factorTotp             FactorTotpOperador?
-  codigosRecuperacion    CodigoRecuperacionOperador[]
-  passkeys               PasskeyOperador[]
-  cambiosSubdominio      CambioSubdominioEmpresa[]
-  invitacionesDueno      InvitacionDueno[]
-  eventosEstado          EventoEstadoEmpresa[]
-  suscripciones          Suscripcion[]                 @relation("SuscripcionRegistradaPor")
-  suscripcionesCerradas  Suscripcion[]                 @relation("SuscripcionCerradaPor")
-  cobrosRegistrados      CobroSuscripcion[]            @relation("CobroRegistradoPor")
-  cobrosAnulados         CobroSuscripcion[]            @relation("CobroAnuladoPor")
-  saldosRegistrados      SaldoSuscripcion[]            @relation("SaldoRegistradoPor")
-  saldosAnulados         SaldoSuscripcion[]            @relation("SaldoAnuladoPor")
-  saldosLiquidados       SaldoSuscripcion[]            @relation("SaldoLiquidadoPor")
-  terminacionesPedidas   TerminacionSuscripcion[]      @relation("TerminacionSolicitadaPor")
-  terminacionesAnuladas  TerminacionSuscripcion[]      @relation("TerminacionAnuladaPor")
-  pruebasCorreo          PruebaCorreoCobros[]
-  codigosEmpresa         CodigoEmpresa[]
-  revisionesReclamo      RevisionReclamoOperador[]
-  aprobacionesReclamo    AprobacionReclamoOperador[]
-  correccionesVinculo    CorreccionVinculoOperador[]
-  aprobacionesVinculo    AprobacionCorreccionVinculo[]
-  reenviosAviso          ReenvioAvisoVinculo[]
-  cierresAviso           CierreAvisoVinculo[]
-  rechazosAccion         RechazoAccionSoporte[]
-  rechazosReenvio        RechazoReenvioAviso[]
-  reanudacionColaCorreos ReanudacionColaCorreo[]
+  verificacionesCorreo     VerificacionCorreoOperador[]
+  sesiones                 SesionOperador[]
+  factorTotp               FactorTotpOperador?
+  codigosRecuperacion      CodigoRecuperacionOperador[]
+  passkeys                 PasskeyOperador[]
+  cambiosSubdominio        CambioSubdominioEmpresa[]
+  invitacionesDueno        InvitacionDueno[]
+  eventosEstado            EventoEstadoEmpresa[]
+  suscripciones            Suscripcion[]                    @relation("SuscripcionRegistradaPor")
+  suscripcionesCerradas    Suscripcion[]                    @relation("SuscripcionCerradaPor")
+  cobrosRegistrados        CobroSuscripcion[]               @relation("CobroRegistradoPor")
+  cobrosAnulados           CobroSuscripcion[]               @relation("CobroAnuladoPor")
+  saldosRegistrados        SaldoSuscripcion[]               @relation("SaldoRegistradoPor")
+  saldosAnulados           SaldoSuscripcion[]               @relation("SaldoAnuladoPor")
+  saldosLiquidados         SaldoSuscripcion[]               @relation("SaldoLiquidadoPor")
+  terminacionesPedidas     TerminacionSuscripcion[]         @relation("TerminacionSolicitadaPor")
+  terminacionesAnuladas    TerminacionSuscripcion[]         @relation("TerminacionAnuladaPor")
+  pruebasCorreo            PruebaCorreoCobros[]
+  codigosEmpresa           CodigoEmpresa[]
+  revisionesReclamo        RevisionReclamoOperador[]
+  aprobacionesReclamo      AprobacionReclamoOperador[]
+  revisionesRecuperacion   RevisionRecuperacionOperador[]
+  aprobacionesRecuperacion AprobacionRecuperacionOperador[]
+  correccionesVinculo      CorreccionVinculoOperador[]
+  aprobacionesVinculo      AprobacionCorreccionVinculo[]
+  reenviosAviso            ReenvioAvisoVinculo[]
+  cierresAviso             CierreAvisoVinculo[]
+  rechazosAccion           RechazoAccionSoporte[]
+  rechazosReenvio          RechazoReenvioAviso[]
+  reanudacionColaCorreos   ReanudacionColaCorreo[]
 
   @@map("operadores_plataforma")
 }
@@ -595,6 +601,7 @@ model Usuario {
   codigosVerificacion           CodigoVerificacionCuenta[]
   codigosResultadoCompra        CodigoResultadoCompra[]
   correosRecuperacion           CorreoRecuperacionCuenta[]
+  recuperacionesCuenta          RecuperacionCuenta[]
   direccionesCorreo             DireccionCorreoEmpresa[]
   cambiosRecuperacion           CorreoRecuperacionHistorial[]
   autorizacionesPromociones     AutorizacionPromociones[]
@@ -767,8 +774,9 @@ model EnlaceCuenta {
   invalidadoEn  DateTime?             @map("invalidado_en") @db.Timestamptz(3)
   actualizadoEn DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
-  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  usuario Usuario @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "enlaces_cuenta_usuario_id_fkey")
+  empresa                Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario                Usuario                         @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "enlaces_cuenta_usuario_id_fkey")
+  aprobacionRecuperacion AprobacionRecuperacionOperador?
 
   @@index([empresaId, usuarioId])
   @@map("enlaces_cuenta")
@@ -909,6 +917,7 @@ model CorreoRecuperacionCuenta {
   reemplazadoPor CorreoRecuperacionCuenta?     @relation("CorreoReemplazadoPor", fields: [empresaId, reemplazadoPorId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "correos_recuperacion_cuenta_reemplazado_por_id_fkey")
   reemplazados   CorreoRecuperacionCuenta[]    @relation("CorreoReemplazadoPor")
   historial      CorreoRecuperacionHistorial[]
+  recuperaciones RecuperacionCuenta[]
 
   @@unique([empresaId, id])
   @@index([empresaId, usuarioId])
@@ -1102,6 +1111,81 @@ model AprobacionReclamoOperador {
 
   @@index([resueltaPorId])
   @@map("aprobaciones_reclamo_operador")
+}
+
+enum DecisionRevisionRecuperacion {
+  favorable
+  rechazada
+
+  @@map("decision_revision_recuperacion")
+}
+
+enum DecisionAprobacionRecuperacion {
+  aprobada
+  rechazada
+
+  @@map("decision_aprobacion_recuperacion")
+}
+
+model RecuperacionCuenta {
+  id                   Int       @id @default(autoincrement())
+  empresaId            Int       @map("empresa_id")
+  usuarioId            Int       @map("usuario_id")
+  correoId             Int       @map("correo_id")
+  versionCredencial    Int       @map("version_credencial")
+  solicitadaEn         DateTime  @default(now()) @map("solicitada_en") @db.Timestamptz(3)
+  contactoDemostradoEn DateTime? @map("contacto_demostrado_en") @db.Timestamptz(3)
+  codigoGuardadoEn     DateTime? @map("codigo_guardado_en") @db.Timestamptz(3)
+  anuladaEn            DateTime? @map("anulada_en") @db.Timestamptz(3)
+  completadaEn         DateTime? @map("completada_en") @db.Timestamptz(3)
+  creadoEn             DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn        DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa  Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario                       @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_cuenta_usuario_id_fkey")
+  correo   CorreoRecuperacionCuenta      @relation(fields: [empresaId, correoId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_cuenta_correo_id_fkey")
+  revision RevisionRecuperacionOperador?
+
+  @@unique([empresaId, id])
+  @@index([empresaId, usuarioId])
+  @@index([empresaId, correoId])
+  @@map("recuperaciones_cuenta")
+}
+
+model RevisionRecuperacionOperador {
+  id             Int                          @id @default(autoincrement())
+  empresaId      Int                          @map("empresa_id")
+  recuperacionId Int                          @map("recuperacion_id")
+  decision       DecisionRevisionRecuperacion
+  motivo         String
+  revisadaPorId  Int                          @map("revisada_por")
+  revisadaEn     DateTime                     @default(now()) @map("revisada_en") @db.Timestamptz(3)
+
+  empresa      Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  recuperacion RecuperacionCuenta              @relation(fields: [empresaId, recuperacionId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "revisiones_recuperacion_operador_recuperacion_id_fkey")
+  revisadaPor  OperadorPlataforma              @relation(fields: [revisadaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  aprobacion   AprobacionRecuperacionOperador?
+
+  @@unique([empresaId, recuperacionId])
+  @@index([revisadaPorId])
+  @@map("revisiones_recuperacion_operador")
+}
+
+model AprobacionRecuperacionOperador {
+  id            Int                            @id @default(autoincrement())
+  revisionId    Int                            @unique @map("revision_id")
+  enlaceId      Int?                           @unique @map("enlace_id")
+  decision      DecisionAprobacionRecuperacion
+  motivo        String
+  resueltaPorId Int                            @map("resuelta_por")
+  resueltaEn    DateTime                       @default(now()) @map("resuelta_en") @db.Timestamptz(3)
+
+  revision    RevisionRecuperacionOperador @relation(fields: [revisionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  enlace      EnlaceCuenta?                @relation(fields: [enlaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resueltaPor OperadorPlataforma           @relation(fields: [resueltaPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([resueltaPorId])
+  @@map("aprobaciones_recuperacion_operador")
 }
 
 enum OperacionCorreccionVinculo {

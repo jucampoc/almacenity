@@ -28,6 +28,10 @@ export interface CodigosPreparados {
   hashes: string[];
 }
 
+export function conSal(guardado: CodigoGuardado): boolean {
+  return FORMATO.test(guardado.hash);
+}
+
 export async function hashearCodigoGuardado(codigo: string): Promise<string> {
   const normalizado = normalizarCodigoRecuperacion(codigo);
   if (!normalizado) {

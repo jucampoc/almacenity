@@ -16,6 +16,8 @@ export const TABLAS_SIN_ACCESO_APP = [
   'codigos_empresa',
   'revisiones_reclamo_operador',
   'aprobaciones_reclamo_operador',
+  'revisiones_recuperacion_operador',
+  'aprobaciones_recuperacion_operador',
   'correcciones_vinculo_operador',
   'aprobaciones_correccion_operador',
   'reenvios_aviso_vinculo',
@@ -46,6 +48,8 @@ export const FUNCIONES_APP = [
   'tomar_aviso_suscripcion(integer[])',
   'resolver_aviso_suscripcion(integer, integer, text, integer)',
   'aviso_suscripcion_panel()',
+  'perfil_para_recuperar(integer)',
+  'completar_recuperacion_cuenta(integer)',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = [
   'empresas',
@@ -115,6 +119,10 @@ export const FUNCIONES_PLATAFORMA = [
   'revisar_reclamo_operador(text, integer, text, text, integer)',
   'aprobar_reclamo_operador(text, integer, integer, text, text)',
   'consultar_rechazos_telefono_operador(text, integer, integer, integer)',
+  'consultar_recuperaciones_operador(text, text, integer, integer)',
+  'consultar_recuperacion_operador(text, integer)',
+  'revisar_recuperacion_operador(text, integer, text, text)',
+  'aprobar_recuperacion_operador(text, integer, text, text, text)',
   'cambios_contacto_reclamo_operador(text, integer)',
   'consultar_solicitudes_separacion_operador(text, integer, text, integer, integer)',
   'consultar_correcciones_vinculo_operador(text, integer, integer, integer, text, text, integer, integer)',

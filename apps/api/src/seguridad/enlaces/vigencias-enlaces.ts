@@ -10,6 +10,7 @@ export const VIGENCIA_ENLACE_MS: Record<PropositoEnlaceCuenta, number> = {
   cambio_correo: HORA_MS,
   registro_cliente: 30 * MINUTO_MS,
   migracion_cuenta: 72 * HORA_MS,
+  recuperacion_cuenta: HORA_MS,
 };
 
 export const PROPOSITOS_ACTIVACION: PropositoEnlaceCuenta[] = [

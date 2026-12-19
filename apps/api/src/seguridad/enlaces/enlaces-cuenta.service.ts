@@ -190,6 +190,9 @@ async function aplicar(
     await repositorio.cambiarCorreoVerificado(tx, solicitud.empresaId, cuenta.id, enlace.correo);
     return true;
   }
+  if (enlace.proposito === 'recuperacion_cuenta') {
+    return cuenta.correoVerificadoEn !== null;
+  }
   if (actual !== enlace.correo) {
     return false;
   }

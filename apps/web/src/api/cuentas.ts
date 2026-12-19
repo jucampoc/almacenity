@@ -4,15 +4,18 @@ import type {
   PaginaSolicitudesInvitacion,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
+  ResultadoRecuperacionCuenta,
   ResultadoRestablecimiento,
   SolicitudActivarCuenta,
   SolicitudCambioCorreo,
   SolicitudCompletarRestablecimiento,
+  SolicitudConfirmarRecuperacion,
   SolicitudCorreoRecuperacion,
   SolicitudCorregirInvitacion,
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
+  SolicitudRecuperacionCuenta,
   SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
@@ -46,6 +49,33 @@ export function completarRestablecimiento(
   solicitud: SolicitudCompletarRestablecimiento,
 ): Promise<ResultadoRestablecimiento> {
   return solicitar<ResultadoRestablecimiento>('/seguridad/restablecimiento/completar', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function solicitarRecuperacion(
+  solicitud: SolicitudRecuperacionCuenta,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/recuperacion-cuenta', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function confirmarRecuperacion(
+  solicitud: SolicitudConfirmarRecuperacion,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/recuperacion-cuenta/confirmar', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function completarRecuperacion(
+  solicitud: SolicitudCompletarRestablecimiento,
+): Promise<ResultadoRecuperacionCuenta> {
+  return solicitar<ResultadoRecuperacionCuenta>('/seguridad/recuperacion-cuenta/completar', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

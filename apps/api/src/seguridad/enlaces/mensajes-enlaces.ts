@@ -53,6 +53,13 @@ const PLANTILLAS: Record<PropositoEnlaceCuenta, Plantilla> = {
       'Tu cuenta y tu historial no cambian. Para confirmar este correo y elegir la contraseña de tu acceso nuevo, abre este enlace:',
     vigencia: 'El enlace vence a las 72 horas y solo se puede usar una vez.',
   },
+  recuperacion_cuenta: {
+    asunto: 'Se aprobó la recuperación de tu cuenta de Almacenity',
+    accion:
+      'El soporte de Almacenity aprobó la recuperación que pediste. Para elegir una contraseña nueva y terminarla, abre este enlace:',
+    vigencia:
+      'El enlace vence en una hora y solo se puede usar una vez. Si vence, tendrás que pedir la recuperación de nuevo.',
+  },
 };
 
 const EQUIPO_LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/;
@@ -112,6 +119,8 @@ export type AvisoCuenta =
   | 'google_retirado'
   | 'contrasena_cambiada'
   | 'contrasena_cambiada_sin_google'
+  | 'recuperacion_solicitada'
+  | 'cuenta_recuperada'
   | 'direccion_no_disponible';
 
 const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
@@ -190,6 +199,16 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     texto:
       'Se cambió la contraseña desde tu cuenta, quitamos el vínculo con Google y cerramos todas las sesiones abiertas. Entra con tu correo y tu contraseña nueva; después puedes volver a vincular Google. Si no fuiste tú, restablece tu contraseña con «Olvidé mi contraseña» y avisa de inmediato al Administrador de tu empresa.',
   },
+  recuperacion_solicitada: {
+    asunto: 'Se pidió recuperar tu cuenta de Almacenity',
+    texto:
+      'Se pidió recuperar tu cuenta y quedó en revisión del soporte de Almacenity. Tu acceso no ha cambiado. Si no fuiste tú, entra cuanto antes y cambia tu contraseña: eso detiene la recuperación. Avisa también al Administrador de tu empresa.',
+  },
+  cuenta_recuperada: {
+    asunto: 'Se recuperó tu cuenta de Almacenity',
+    texto:
+      'Se completó la recuperación de tu cuenta: cambió la contraseña, se retiraron los factores de verificación y el vínculo con Google si los había, y se cerraron todas las sesiones. Si no fuiste tú, avisa de inmediato al soporte de Almacenity y al Administrador de tu empresa.',
+  },
   direccion_no_disponible: {
     asunto: 'No se pudo usar tu correo en Almacenity',
     texto:
@@ -209,6 +228,22 @@ export function componerCodigoCorreoRecuperacion(
       '',
       `Tu código para verificar este correo como correo de recuperación es ${codigo}.`,
       'Vence en 10 minutos y solo sirve una vez. No lo compartas. Si no esperabas este correo, ignóralo: sin el código no cambia nada.',
+    ].join('\n'),
+  };
+}
+
+export function componerCodigoRecuperacionCuenta(
+  destinatario: string,
+  codigo: string,
+): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Tu código para recuperar tu cuenta de Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para pedir la recuperación de tu cuenta es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. No lo compartas: el soporte de Almacenity nunca te lo pedirá. Si no pediste recuperar tu cuenta, ignora este mensaje: sin el código no cambia nada.',
     ].join('\n'),
   };
 }

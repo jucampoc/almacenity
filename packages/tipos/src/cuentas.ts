@@ -13,6 +13,7 @@ export type FinalidadAceptacion = (typeof FINALIDADES_ACEPTACION)[number];
 export const RUTA_ACTIVAR_CUENTA = '/activar-cuenta';
 export const RUTA_RESTABLECER_CONTRASENA = '/restablecer-contrasena';
 export const RUTA_CONFIRMAR_CORREO = '/confirmar-correo';
+export const RUTA_COMPLETAR_RECUPERACION = '/completar-recuperacion';
 export const PARAMETRO_EMPRESA_ENLACE = 'empresa';
 
 export interface SolicitudInvitarUsuario {
@@ -119,6 +120,24 @@ export interface SolicitudCompletarRestablecimiento extends SolicitudEnlaceCuent
 export interface ResultadoRestablecimiento {
   codigoEmpresa: string;
   mfa: IngresoMfaPendiente | null;
+}
+
+export type SolicitudRecuperacionCuenta = SolicitudRestablecimientoPropio;
+
+export interface SolicitudConfirmarRecuperacion extends SolicitudRecuperacionCuenta {
+  codigo: string;
+  codigoGuardado?: string;
+}
+
+export const CODIGO_GUARDADO_REQUERIDO = 'codigo_guardado_requerido';
+
+export interface RespuestaCodigoGuardadoRequerido {
+  codigo: typeof CODIGO_GUARDADO_REQUERIDO;
+  message: string;
+}
+
+export interface ResultadoRecuperacionCuenta extends ResultadoRestablecimiento {
+  correoAcceso: string;
 }
 
 export interface SolicitudCambioCorreo {

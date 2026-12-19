@@ -69,6 +69,7 @@ export function FormularioDecision<T extends string>({
     onSettled: function () {
       asignarCodigo('');
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'reclamos'] });
+      void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'recuperaciones'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'correcciones'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'solicitudes'] });
       void clienteConsultas.invalidateQueries({

@@ -80,6 +80,9 @@ import { CodigosCuentaRepository } from './codigos-cuenta/codigos-cuenta.reposit
 import { CorreosRecuperacionController } from './correos-recuperacion/correos-recuperacion.controller';
 import { CorreosRecuperacionRepository } from './correos-recuperacion/correos-recuperacion.repository';
 import { CorreosRecuperacionService } from './correos-recuperacion/correos-recuperacion.service';
+import { RecuperacionCuentaController } from './recuperacion-cuenta/recuperacion-cuenta.controller';
+import { RecuperacionCuentaRepository } from './recuperacion-cuenta/recuperacion-cuenta.repository';
+import { RecuperacionCuentaService } from './recuperacion-cuenta/recuperacion-cuenta.service';
 import { PromocionesController } from './promociones/promociones.controller';
 import { PromocionesRepository } from './promociones/promociones.repository';
 import { PromocionesService } from './promociones/promociones.service';
@@ -126,6 +129,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     RegistroClientesController,
     PromocionesController,
     CorreosRecuperacionController,
+    RecuperacionCuentaController,
   ],
   providers: [
     SeguridadService,
@@ -167,6 +171,8 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     PromocionesRepository,
     CorreosRecuperacionService,
     CorreosRecuperacionRepository,
+    RecuperacionCuentaService,
+    RecuperacionCuentaRepository,
     EntradaCentralService,
     EntradaCentralRepository,
     { provide: FETCH_GOOGLE, useValue: fetch },

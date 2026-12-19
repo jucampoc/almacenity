@@ -2,9 +2,11 @@ import type {
   ColasCorreo,
   DetalleCasoReclamo,
   DetalleCorreccionVinculo,
+  DetalleRecuperacion,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
   EstadoMfaOperador,
+  EstadoRecuperacion,
   EstadoSesionOperador,
   EstadoSolicitudSeparacion,
   MotivoRevisionAviso,
@@ -13,19 +15,23 @@ import type {
   PaginaCasosReclamo,
   PaginaCorreccionesVinculo,
   PaginaRechazosTelefono,
+  PaginaRecuperaciones,
   PaginaSolicitudesSeparacion,
   RegistroTotpCuenta,
   ResultadoCasoReclamo,
   ResultadoCierreRegistrado,
   ResultadoCorreccionVinculo,
+  ResultadoDecisionRecuperacion,
   ResultadoReanudacionCola,
   ResultadoReenvioAviso,
   SolicitudAprobacionCorreccion,
   SolicitudAprobacionReclamo,
+  SolicitudAprobacionRecuperacion,
   SolicitudCierreAviso,
   SolicitudReenvioAviso,
   SolicitudRevincularPerfil,
   SolicitudRevisionReclamo,
+  SolicitudRevisionRecuperacion,
   SolicitudSeparacionSoporte,
   SolicitudSepararVinculo,
 } from '@almacenity/tipos';
@@ -44,6 +50,12 @@ export const clavesSoporte = {
   },
   caso: function (id: number) {
     return ['plataforma', 'reclamos', id] as const;
+  },
+  recuperaciones: function (estado: EstadoRecuperacion | '', pagina: number) {
+    return ['plataforma', 'recuperaciones', { estado, pagina }] as const;
+  },
+  recuperacion: function (id: number) {
+    return ['plataforma', 'recuperaciones', id] as const;
   },
   correcciones: function (filtro: FiltroCorrecciones) {
     return ['plataforma', 'correcciones', filtro] as const;
@@ -160,6 +172,35 @@ export function listarCasos(
 
 export function obtenerCaso(id: number): Promise<DetalleCasoReclamo> {
   return consultar(`reclamos/${id}`);
+}
+
+export function listarRecuperaciones(
+  estado: EstadoRecuperacion | '',
+  pagina: number,
+): Promise<PaginaRecuperaciones> {
+  const parametros = new URLSearchParams({ pagina: String(pagina) });
+  if (estado) {
+    parametros.set('estado', estado);
+  }
+  return consultar(`recuperaciones?${parametros.toString()}`);
+}
+
+export function obtenerRecuperacion(id: number): Promise<DetalleRecuperacion> {
+  return consultar(`recuperaciones/${id}`);
+}
+
+export function revisarRecuperacion(
+  id: number,
+  solicitud: SolicitudRevisionRecuperacion,
+): Promise<ResultadoDecisionRecuperacion> {
+  return enviar(`recuperaciones/${id}/revision`, solicitud);
+}
+
+export function aprobarRecuperacion(
+  id: number,
+  solicitud: SolicitudAprobacionRecuperacion,
+): Promise<ResultadoDecisionRecuperacion> {
+  return enviar(`recuperaciones/${id}/aprobacion`, solicitud);
 }
 
 export function revisarCaso(

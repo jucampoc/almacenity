@@ -1,5 +1,16 @@
 # Matriz de evidencia para recuperaciones centrales: propuesta
 
+> **Resuelta el 2026-12-19 por D284 a D288.** La matriz aprobada y su estado están en la sección 8.30 de `autenticacion-centralizada.md`:
+>
+> - **Empleado:** P1, con la aprobación de dos personas distintas del soporte.
+> - **Administradores de tienda, de la empresa y únicos:** P3, P5 o P7 y, además, un código de recuperación guardado, con las mismas dos aprobaciones.
+> - **P2, P4, P6 y P8:** solo corroboran.
+> - **Administrador único:** falta definir cómo se comprueba que su correo es independiente de la empresa. Su recuperación está bloqueada.
+> - **Sin un contacto verificado previamente:** no hay vía alternativa. La cuenta conserva temporalmente el acceso por teléfono.
+> - **Clientes y clase `desarrollador`:** fuera de alcance.
+>
+> Lo que sigue es la propuesta original y se conserva como historial. Sus estados «pendiente» y «sin implementar» ya no rigen.
+
 **Estado: propuesta pendiente de aprobación en su conjunto.** Este documento no es una decisión. D242 acepta el código a un contacto de recuperación (P1, P3, P5 y P7) y D243 exige además un código de recuperación guardado en las cuentas administrativas (P3, P5 y P7). De eso solo están implementados la corrección de los códigos guardados, su límite de fallos consecutivos (D244) y el registro y cambio del contacto, que es un correo secundario (D245), único dentro de la empresa (D246). Un conflicto entre direcciones lo resuelve cada titular; quien no pueda autenticarse queda bloqueado (D247). La recuperación no está implementada. Nada de lo que hay aquí se puede usar todavía para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D247, en `autenticacion-centralizada.md`.
 
 Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni factores se puede aprobar. La cuenta afectada no obtiene acceso central ni pierde el acceso heredado por teléfono.

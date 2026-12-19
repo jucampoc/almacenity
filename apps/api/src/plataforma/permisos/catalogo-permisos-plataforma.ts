@@ -7,6 +7,9 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.reclamos.ver',
   'plataforma.reclamos.revisar',
   'plataforma.reclamos.aprobar',
+  'plataforma.recuperaciones.ver',
+  'plataforma.recuperaciones.revisar',
+  'plataforma.recuperaciones.aprobar',
   'plataforma.avisos_vinculo.reenviar',
   'plataforma.avisos_vinculo.cerrar',
   'plataforma.cola_correo.reanudar',
@@ -27,6 +30,7 @@ export function mezclaSoporteYEmpresas(permisos: readonly string[]): boolean {
   }
   return (
     (tieneAlguno('plataforma.reclamos.') ||
+      tieneAlguno('plataforma.recuperaciones.') ||
       tieneAlguno('plataforma.avisos_vinculo.') ||
       tieneAlguno('plataforma.cola_correo.')) &&
     tieneAlguno('plataforma.empresas.')

@@ -206,7 +206,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 
 ## 5. Soporte y permisos
 
-- [ ] Designar al menos **dos** personas: quien revisa un caso no puede aprobarlo (D171, D174, D176).
+- [ ] Designar al menos **dos** personas: quien revisa un caso no puede aprobarlo (D171, D174, D176, D284).
 - [ ] Crear para cada una su propia cuenta de operador, con MFA. Nunca una cuenta compartida.
 - [ ] Asignar a mano solo lo que cada función necesita.
 
@@ -218,9 +218,11 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 | Cerrar avisos inciertos | `plataforma.reclamos.ver`, `plataforma.avisos_vinculo.cerrar` |
 | Reanudar colas detenidas | `plataforma.reclamos.ver`, `plataforma.cola_correo.reanudar` |
 | Consultar rechazos por teléfono | `plataforma.rechazos_telefono.ver` |
+| Revisar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.revisar` |
+| Aprobar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.aprobar` |
 
 - Una persona puede tener varias funciones. Aunque tenga las de revisar y aprobar, la base no le deja aprobar lo que ella misma revisó o propuso.
-- Ninguno de estos permisos de reclamos, avisos y colas se combina con los de administración de empresas: hace falta otra cuenta de operador.
+- Ninguno de estos permisos de reclamos, recuperaciones, avisos y colas se combina con los de administración de empresas: hace falta otra cuenta de operador.
 - Ninguna migración ni script concede permisos por su cuenta. Se asignan con el procedimiento de la sección 8.16, porque el comando reemplaza la lista completa.
 - [ ] Anotar quién recibió cada permiso, quién lo autorizó y cuándo. El sistema no guarda ese historial.
 - [ ] Definir qué hacer si una de las dos personas no está: sin la segunda, los casos que exigen aprobación quedan en espera.
@@ -303,18 +305,18 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
 - [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
-- [ ] Aprobar la matriz de evidencia por perfil que exige D240: empleados, Administradores de tienda, Administradores de la empresa y Administradores únicos. **Sin aprobar; bloquea la implementación y el retiro del acceso por teléfono en esos casos.** La propuesta para revisar está en `propuesta-matriz-evidencia.md`. P2, P4, P6 y P8 solo corroboran (D241). D242 ya acepta el código a un contacto de recuperación verificado antes y D243 exige además un código guardado en las cuentas administrativas; la matriz completa sigue pendiente.
+- [x] Aprobar la matriz de evidencia por perfil que exige D240. **Resuelto por D284 y D285** (sección 8.30 de `autenticacion-centralizada.md`).
 - [x] Decidir los detalles del contacto de recuperación que D242 dejó abiertos. **Resuelto por D245:** correo secundario, sesión central, MFA en las cuentas administrativas, espera de 24 horas y avisos a las direcciones verificadas.
 - [x] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta. **Resuelto por D246:** una sola cuenta por empresa, sin coincidir con ningún correo de acceso de ella; entre empresas puede repetirse. Implementado y probado en una base desechable.
-- [ ] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242). **Sin definir.** La pantalla solo lo recomienda.
+- [ ] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242, D286). **Sin definir; bloquea la recuperación de esas cuentas.** Un dominio personal no basta.
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270203120000_codigos_recuperacion_con_sal` antes de desplegar esa versión de la API. Sin ella, crear o reemplazar códigos falla. **Sin aplicar.**
 - [x] Limitar a 100 los fallos consecutivos de los códigos guardados (D244). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270204120000_limite_fallos_codigos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la API falla al consultar usuarios. **Sin aplicar.**
 - [ ] Decidir si los avisos de seguridad se reintentan y qué contacto de soporte llevan. **Sin decidir.** Ya llegan a todas las direcciones verificadas de la cuenta (D245).
-- [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243). **Sin implementar.**
-- [ ] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Sin decidir.** Mientras tanto, su recuperación no se aprueba.
+- [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243, D284). **Implementada, sin probar.** No cubre al Administrador único (D286).
+- [x] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Resuelto por D284 y D287:** no se recupera por el soporte y conserva temporalmente el acceso por teléfono.
 - [x] Implementar el registro, la verificación y el cambio de los correos de recuperación (D242, D245). **Implementado y probado en una base desechable** (sección 8.27). Sin revisión visual.
 - [ ] Aplicar `20270205120000_correos_recuperacion_cuenta` antes de desplegar esa versión de la API. Sin ella fallan el canje de códigos guardados, la lista nueva y el cambio del correo de acceso. **Sin aplicar.**
 - [ ] Antes de aplicar `20270206120000_unicidad_correos_recuperacion`, buscar direcciones en conflicto con la consulta de la sección 8.27. **Sin ejecutar.** Con algún conflicto, la migración se detiene sin cambios. Cada titular cambia su propia dirección con su sesión; ni el Administrador, ni el soporte, ni un script lo hacen por otra persona (D247). Quien no pueda autenticarse queda bloqueado, y la migración detenida, hasta que exista la recuperación aprobada.
@@ -327,10 +329,12 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Quitar `@LimitarAltas` y su configuración, sin uso desde que D249 retiró el registro heredado de clientes. **Sin hacer.**
 - [ ] Con el registro solo por correo (D249), configurar `CENTRAL_ORIGEN` antes de que los clientes puedan crear su cuenta. **Sin configurar.** Sin él, nadie se registra solo y la compra va por WhatsApp.
 - [ ] Aplicar `20270206120000_unicidad_correos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la regla de D246 no está protegida ante solicitudes simultáneas ni escrituras directas. **Sin aplicar.**
-- [ ] Implementar el uso de esos correos en la recuperación central (D242). **Sin implementar.**
-- [ ] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos, con evaluación de riesgos y revisión jurídica (D241). **Sin definir.** Hasta entonces siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
-- [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.**
-- [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239 y la matriz aprobada de D240. **Sin implementar.**
+- [ ] Implementar el uso de esos correos en la recuperación central (D242). **Implementado, sin probar** (sección 8.30).
+- [ ] Probar la recuperación central antes de habilitarla: funciones de la base, permisos, las dos personas distintas, enlaces, concurrencia y pantallas. **Sin probar.** También hay que actualizar las pruebas que enumeran tablas, rutas, permisos y propósitos.
+- [ ] Aplicar `20270215120000_propositos_recuperacion_cuenta` y `20270215130000_recuperacion_central_cuentas`, y ejecutar `db:roles`, antes de desplegar esa versión de la API. **Sin aplicar.**
+- [x] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos (D241). **Resuelto por D287: no hay ninguna.** Siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
+- [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.** D288 las deja fuera de la recuperación central.
+- [ ] Implementar la revisión central de las cuentas sin correo, sesión ni factores, y de las que tienen un correo sin verificar o sin control demostrable (D237, D238), con la comprobación de identidad de D239 y la matriz aprobada de D240. **En parte, sin probar:** solo las que tienen las pruebas de D284. Las demás siguen bloqueadas (D287).
 - [ ] Designar el equipo de soporte central de Almacenity, separado de los Administradores de las empresas, con al menos dos personas autorizadas distintas (D237, D239). **Sin designar.**
 - [ ] Definir los límites de acceso de ese equipo, sin acceso general a datos comerciales (D239). **Sin definir.**
 - [ ] Definir la retención de los registros de esas revisiones, con revisión jurídica (D213, D239). **Sin definir.**

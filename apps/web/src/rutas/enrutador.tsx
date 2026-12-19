@@ -3,6 +3,7 @@ import {
   RUTA_ACTIVAR_CUENTA,
   RUTA_COMPRA_CENTRAL,
   RUTA_CONFIRMAR_REGISTRO,
+  RUTA_COMPLETAR_RECUPERACION,
   RUTA_CONFIRMAR_CORREO,
   RUTA_RESTABLECER_CONTRASENA,
   RUTA_RESULTADO_TIENDA,
@@ -26,6 +27,8 @@ import { PaginaActivarCuenta } from '../paginas/cuentas/PaginaActivarCuenta';
 import { PaginaConfirmarCorreo } from '../paginas/cuentas/PaginaConfirmarCorreo';
 import { PaginaGoogle } from '../paginas/cuentas/PaginaGoogle';
 import { PaginaOlvideContrasena } from '../paginas/cuentas/PaginaOlvideContrasena';
+import { PaginaCompletarRecuperacion } from '../paginas/cuentas/PaginaCompletarRecuperacion';
+import { PaginaRecuperarCuenta } from '../paginas/cuentas/PaginaRecuperarCuenta';
 import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablecerContrasena';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
@@ -40,6 +43,8 @@ import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataf
 import { PaginaNuevaEmpresa } from '../paginas/plataforma/PaginaNuevaEmpresa';
 import { PaginaRechazosTelefono } from '../paginas/plataforma/PaginaRechazosTelefono';
 import { PaginaReclamo } from '../paginas/plataforma/PaginaReclamo';
+import { PaginaRecuperacion } from '../paginas/plataforma/PaginaRecuperacion';
+import { PaginaRecuperaciones } from '../paginas/plataforma/PaginaRecuperaciones';
 import { PaginaReclamos } from '../paginas/plataforma/PaginaReclamos';
 import { PaginaRevincular } from '../paginas/plataforma/PaginaRevincular';
 import { PaginaSolicitud } from '../paginas/plataforma/PaginaSolicitud';
@@ -52,6 +57,7 @@ import {
   RUTA_AVISOS_REVISION,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
+  RUTA_RECUPERACIONES,
   RUTA_REVINCULAR,
   RUTA_SOLICITUDES,
 } from '../paginas/plataforma/textos';
@@ -63,7 +69,7 @@ import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_SEGURIDAD_CUENTA, RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
-import { RUTA_OLVIDE_CONTRASENA } from './navegacion';
+import { RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -104,6 +110,8 @@ export const rutas: RouteObject[] = [
   { path: RUTA_RESTABLECER_CONTRASENA, Component: PaginaRestablecerContrasena },
   { path: RUTA_CONFIRMAR_CORREO, Component: PaginaConfirmarCorreo },
   { path: RUTA_OLVIDE_CONTRASENA, Component: PaginaOlvideContrasena },
+  { path: RUTA_RECUPERAR_CUENTA, Component: PaginaRecuperarCuenta },
+  { path: RUTA_COMPLETAR_RECUPERACION, Component: PaginaCompletarRecuperacion },
   { path: RUTA_RETORNO_GOOGLE_WEB, Component: PaginaGoogle },
   { path: '/verificar-correo', Component: PaginaVerificarCorreo },
   {
@@ -116,6 +124,8 @@ export const rutas: RouteObject[] = [
       { path: `${RUTA_EMPRESAS}/:id`, Component: PaginaEmpresa },
       { path: RUTA_RECLAMOS, Component: PaginaReclamos },
       { path: `${RUTA_RECLAMOS}/:id`, Component: PaginaReclamo },
+      { path: RUTA_RECUPERACIONES, Component: PaginaRecuperaciones },
+      { path: `${RUTA_RECUPERACIONES}/:id`, Component: PaginaRecuperacion },
       { path: RUTA_CORRECCIONES, Component: PaginaCorrecciones },
       { path: RUTA_SOLICITUDES, Component: PaginaSolicitudes },
       { path: `${RUTA_SOLICITUDES}/:id`, Component: PaginaSolicitud },

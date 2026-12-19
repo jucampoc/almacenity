@@ -15,6 +15,7 @@ import {
   componerCodigoCorreoRecuperacion,
   componerCodigoPruebaCobros,
   componerCodigoReclamo,
+  componerCodigoRecuperacionCuenta,
   componerCodigoSeparacion,
   componerMensajeEnlace,
   enlaceConToken,
@@ -127,6 +128,14 @@ export class EnvioEnlacesService {
     venceEn: Date,
   ): Promise<void> {
     return this.entregar(componerCodigoCorreoRecuperacion(destinatario, codigo), venceEn);
+  }
+
+  enviarCodigoRecuperacionCuenta(
+    destinatario: string,
+    codigo: string,
+    venceEn: Date,
+  ): Promise<void> {
+    return this.entregar(componerCodigoRecuperacionCuenta(destinatario, codigo), venceEn);
   }
 
   avisarDireccionNoDisponible(destinatario: string, venceEn: Date): Promise<void> {

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { solicitarRestablecimiento } from '../../api/cuentas';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { RUTA_RECUPERAR_CUENTA } from '../../rutas/navegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 export function PaginaOlvideContrasena() {
@@ -80,6 +82,12 @@ export function PaginaOlvideContrasena() {
           </button>
         </form>
       )}
+      <Link
+        to={RUTA_RECUPERAR_CUENTA}
+        className="flex min-h-12 items-center justify-center text-center text-cuerpo font-semibold text-texto-primario underline"
+      >
+        Trabajo en la empresa y no puedo usar ese correo o mi verificación en dos pasos
+      </Link>
     </MarcoPublico>
   );
 }

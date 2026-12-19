@@ -26,6 +26,7 @@ import type { AvisoCuenta } from '../enlaces/mensajes-enlaces';
 import type { Transaccion } from '../seguridad.repository';
 import {
   buscarCodigoGuardado,
+  conSal,
   hashearCodigoGuardado,
   prepararCodigosGuardados,
 } from './codigos-guardados';
@@ -172,9 +173,13 @@ export class FactoresMfaService {
     return paso === null ? null : this.repositorio.verificarTotp(cuenta, paso);
   }
 
-  async reconocerCodigo(cuenta: Cuenta, codigo: string): Promise<CodigoReconocido | null> {
+  async reconocerCodigo(
+    cuenta: Cuenta,
+    codigo: string,
+    soloConSal = false,
+  ): Promise<CodigoReconocido | null> {
     const { codigos, deshabilitados } = await this.repositorio.codigosVigentes(cuenta);
-    const id = await buscarCodigoGuardado(codigo, codigos);
+    const id = await buscarCodigoGuardado(codigo, soloConSal ? codigos.filter(conSal) : codigos);
     if (id === null || deshabilitados) {
       await this.repositorio.registrarFalloCodigo(cuenta);
       return null;

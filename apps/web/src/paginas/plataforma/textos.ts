@@ -8,14 +8,17 @@ import type {
   EstadoComercial,
   EstadoCorreccionVinculo,
   EstadoOperativoEmpresa,
+  EstadoRecuperacion,
   EstadoSolicitudSeparacion,
   FiltroSuscripcion,
   ImpedimentoCorreccion,
+  ImpedimentoRecuperacion,
   ImpedimentoVinculo,
   LimitesContratados,
   MotivoCasoReclamo,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
+  PerfilRecuperacion,
   ResultadoCierreAviso,
   SentidoSaldo,
   TipoAvisoSuscripcion,
@@ -36,6 +39,7 @@ export const TITULO_PLATAFORMA = 'Plataforma de Almacenity';
 export const RUTA_EMPRESAS = '/plataforma/empresas';
 export const RUTA_NUEVA_EMPRESA = '/plataforma/empresas/nueva';
 export const RUTA_RECLAMOS = '/plataforma/reclamos';
+export const RUTA_RECUPERACIONES = '/plataforma/recuperaciones';
 export const RUTA_CORRECCIONES = '/plataforma/correcciones-vinculo';
 export const RUTA_SOLICITUDES = '/plataforma/correcciones-vinculo/solicitudes';
 export const RUTA_REVINCULAR = '/plataforma/correcciones-vinculo/revincular';
@@ -49,6 +53,9 @@ export const PERMISO_EMPRESAS_SUSCRIPCION = 'plataforma.empresas.suscripcion';
 export const PERMISO_VER = 'plataforma.reclamos.ver';
 export const PERMISO_REVISAR = 'plataforma.reclamos.revisar';
 export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
+export const PERMISO_RECUPERACIONES_VER = 'plataforma.recuperaciones.ver';
+export const PERMISO_RECUPERACIONES_REVISAR = 'plataforma.recuperaciones.revisar';
+export const PERMISO_RECUPERACIONES_APROBAR = 'plataforma.recuperaciones.aprobar';
 export const PERMISO_REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 export const PERMISO_CERRAR = 'plataforma.avisos_vinculo.cerrar';
 export const PERMISO_REANUDAR = 'plataforma.cola_correo.reanudar';
@@ -272,4 +279,44 @@ export const TEXTO_ESTADO_INTENTO: Record<UltimoIntentoAviso['estado'], string> 
   aceptado: 'Aceptado por el proveedor',
   rechazado: 'Rechazado por el proveedor',
   incierto: 'Sin respuesta confirmada',
+};
+
+export const TEXTO_ESTADO_RECUPERACION: Record<EstadoRecuperacion, string> = {
+  pendiente: 'Pendiente de revisión',
+  por_aprobar: 'Falta la segunda aprobación',
+  aprobada: 'Aprobada, sin completar',
+  enlace_vencido: 'Enlace vencido',
+  completada: 'Completada',
+  rechazada: 'Rechazada',
+  anulada: 'Anulada por otra solicitud',
+};
+
+export const VARIANTE_ESTADO_RECUPERACION: Record<EstadoRecuperacion, VarianteEtiqueta> = {
+  pendiente: 'advertencia',
+  por_aprobar: 'informacion',
+  aprobada: 'informacion',
+  enlace_vencido: 'neutra',
+  completada: 'exito',
+  rechazada: 'neutra',
+  anulada: 'neutra',
+};
+
+export const TEXTO_PERFIL_RECUPERACION: Record<PerfilRecuperacion, string> = {
+  empleado: 'Empleado',
+  administrador_tienda: 'Administrador de tienda',
+  administrador_empresa: 'Administrador de la empresa',
+  administrador_unico: 'Administrador único de la empresa',
+};
+
+export const TEXTO_IMPEDIMENTO_RECUPERACION: Record<ImpedimentoRecuperacion, string> = {
+  empresa_no_disponible: 'La empresa está suspendida, inactiva o sin código: no se puede aprobar.',
+  cuenta_no_disponible: 'La cuenta está desactivada o ya no admite esta recuperación.',
+  cuenta_cambiada:
+    'La cuenta cambió de contraseña, correo, rol o estado después de la solicitud. Hace falta una solicitud nueva.',
+  contacto_no_vigente: 'El correo de recuperación ya no está vigente para esta cuenta.',
+  sin_prueba_de_contacto: 'No se demostró el control del correo de recuperación.',
+  sin_codigo_guardado:
+    'La cuenta es administrativa y no se demostró un código de recuperación guardado.',
+  independencia_sin_regla:
+    'Es la única persona que administra la empresa y no hay una forma aprobada de comprobar que su correo de recuperación es independiente de ella. Solo se puede rechazar.',
 };
