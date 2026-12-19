@@ -13,6 +13,12 @@ export function dominioCentralConfigurado(configuracion: ConfigService): boolean
   return configurada(configuracion, 'CENTRAL_ORIGEN');
 }
 
+export function urlEntradaCentral(configuracion: ConfigService): string | undefined {
+  return dominioCentralConfigurado(configuracion)
+    ? new URL('/entrar', configuracion.get<string>('CENTRAL_ORIGEN')?.trim()).href
+    : undefined;
+}
+
 export function estadoCompraCentral(
   configuracion: ConfigService,
   empresa: Pick<EmpresaPublica, 'estadoOperativo' | 'codigoEmpresa'>,

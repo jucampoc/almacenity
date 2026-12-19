@@ -241,7 +241,7 @@ export class SeguridadService {
       throw excepcionEmpresaSuspendida();
     }
     const vigente = await this.obtenerUsuarioVigente(usuario.id, empresaId);
-    if (!vigente) {
+    if (!vigente || vigente.accesoHeredadoCerrado) {
       throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
     }
     if (requiereMfa(vigente.clase, vigente.permisos)) {
@@ -295,6 +295,7 @@ export class SeguridadService {
           empresaSuspendida: usuario.empresaSuspendida,
           versionCredencial: usuario.versionCredencial,
           versionMinimaToken: usuario.versionMinimaToken,
+          accesoHeredadoCerrado: usuario.accesoHeredadoCerrado,
         }
       : null;
   }
@@ -311,7 +312,7 @@ export class SeguridadService {
       return null;
     }
     const vigente = await this.obtenerUsuarioVigente(sesion.sub, sesion.empresaId);
-    if (!vigente || vigente.empresaId !== sesion.empresaId) {
+    if (!vigente || vigente.empresaId !== sesion.empresaId || vigente.accesoHeredadoCerrado) {
       return null;
     }
     if ((sesion.vc ?? VERSION_INICIAL) < (vigente.versionMinimaToken ?? VERSION_INICIAL)) {

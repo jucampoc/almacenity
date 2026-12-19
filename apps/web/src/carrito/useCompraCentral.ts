@@ -2,14 +2,29 @@ import { useQuery } from '@tanstack/react-query';
 import type { EstadoCompraCentral } from '@almacenity/tipos';
 import { clavesConfiguracion, obtenerConfiguracionPublica } from '../api/configuracion';
 
-export function useCompraCentral(): EstadoCompraCentral | 'cargando' {
+interface ConfiguracionCentral {
+  compraCentral: EstadoCompraCentral | 'cargando';
+  entradaCentral: string | undefined;
+}
+
+export function useConfiguracionCentral(): ConfiguracionCentral {
   const consulta = useQuery({
     queryKey: clavesConfiguracion.publica,
     queryFn: obtenerConfiguracionPublica,
     staleTime: 60_000,
   });
   if (consulta.data) {
-    return consulta.data.compraCentral ?? 'no_disponible';
+    return {
+      compraCentral: consulta.data.compraCentral ?? 'no_disponible',
+      entradaCentral: consulta.data.entradaCentral,
+    };
   }
-  return consulta.isError ? 'no_disponible' : 'cargando';
+  return {
+    compraCentral: consulta.isError ? 'no_disponible' : 'cargando',
+    entradaCentral: undefined,
+  };
+}
+
+export function useCompraCentral(): EstadoCompraCentral | 'cargando' {
+  return useConfiguracionCentral().compraCentral;
 }

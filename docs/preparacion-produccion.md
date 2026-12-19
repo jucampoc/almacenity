@@ -349,6 +349,9 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Definir los límites de acceso de ese equipo, sin acceso general a datos comerciales (D239). **Sin definir.**
 - [ ] Definir la retención de los registros de esas revisiones, con revisión jurídica (D213, D239). **Sin definir.**
 - [ ] Completar esas revisiones antes de retirar el acceso por teléfono. D239 no autoriza retirarlo antes: una cuenta cuya identidad no se pudo comprobar conserva su acceso heredado y no pierde el teléfono hasta resolver su caso.
+- [ ] Comprobar el cierre del acceso por teléfono por cuenta (D292) con el procedimiento de la sección 8.32 de `autenticacion-centralizada.md`. **Implementado, sin probar.** El retiro global sigue bloqueado por las cuentas sin resolver.
+- [ ] Antes de migrar a un Administrador de la empresa, decidir cómo entra en solo lectura con la empresa suspendida (D18): la entrada central lo rechaza y su teléfono queda cerrado (D292). **Sin decidir.**
+- [ ] Decidir si también se cierra el teléfono de las cuentas que llegaron al acceso central sin un enlace de migración (sección 8.32). **Sin decidir.**
 - [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
 - [ ] Código asignado a cada empresa (D153).

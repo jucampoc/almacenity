@@ -89,7 +89,7 @@ export class AccesoCuentaService {
       contexto.empresaId,
       tx,
     );
-    if (!usuario || usuario.versionCredencial !== version) {
+    if (!usuario || usuario.versionCredencial !== version || usuario.accesoHeredadoCerrado) {
       throw ingresoInvalido();
     }
     if (usuario.empresaSuspendida && !puedeEntrarConEmpresaSuspendida(usuario.clase)) {

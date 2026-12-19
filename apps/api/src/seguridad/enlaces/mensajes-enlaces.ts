@@ -50,13 +50,13 @@ const PLANTILLAS: Record<PropositoEnlaceCuenta, Plantilla> = {
   migracion_cuenta: {
     asunto: 'Confirma tu correo para seguir usando tu cuenta de Almacenity',
     accion:
-      'Tu cuenta y tu historial no cambian. Para confirmar este correo y elegir la contraseña de tu acceso nuevo, abre este enlace:',
+      'Tu cuenta y tu historial no cambian. Para confirmar este correo y elegir la contraseña de tu acceso nuevo, abre el enlace de abajo. Después entrarás con el código de tu empresa, este correo y esa contraseña, y ya no podrás entrar con tu teléfono:',
     vigencia: 'El enlace vence a las 72 horas y solo se puede usar una vez.',
   },
   recuperacion_cuenta: {
     asunto: 'Se aprobó la recuperación de tu cuenta de Almacenity',
     accion:
-      'El soporte de Almacenity aprobó la recuperación que pediste. Para elegir una contraseña nueva y terminarla, abre este enlace:',
+      'El soporte de Almacenity aprobó la recuperación que pediste. Para elegir una contraseña nueva y terminarla, abre el enlace de abajo. Después entrarás con el código de tu empresa y tu correo de acceso, y ya no podrás entrar con tu teléfono:',
     vigencia:
       'El enlace vence en una hora y solo se puede usar una vez. Si vence, tendrás que pedir la recuperación de nuevo.',
   },

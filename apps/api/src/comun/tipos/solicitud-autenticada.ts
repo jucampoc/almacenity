@@ -8,6 +8,7 @@ export interface UsuarioAutenticado extends CargaToken {
   empresaSuspendida?: boolean;
   versionCredencial?: number;
   versionMinimaToken?: number;
+  accesoHeredadoCerrado?: boolean;
 }
 
 export interface SesionDeCuenta {

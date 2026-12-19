@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { AvisoExito } from '../componentes/AvisoExito';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
-import { useCompraCentral } from '../carrito/useCompraCentral';
+import { useConfiguracionCentral } from '../carrito/useCompraCentral';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
@@ -10,9 +10,12 @@ import type { EstadoInicioSesion } from '../rutas/navegacion';
 import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 
+const CLASES_ENLACE =
+  'mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline';
+
 export function PaginaIniciarSesion() {
   const { usuario, cargando, iniciarSesion } = useSesion();
-  const compraCentral = useCompraCentral();
+  const { compraCentral, entradaCentral } = useConfiguracionCentral();
   const navegar = useNavigate();
   const ubicacion = useLocation();
   const estado = ubicacion.state as EstadoInicioSesion | null;
@@ -104,17 +107,24 @@ export function PaginaIniciarSesion() {
             </Link>
           </p>
         )}
-        <Link
-          to="/entrar"
-          state={estado ? { origen: estado.origen } : undefined}
-          className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
-        >
-          Entrar con código de empresa y correo
-        </Link>
-        <Link
-          to="/catalogo"
-          className="mt-3 block text-center text-cuerpo font-semibold text-texto-primario underline"
-        >
+        <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
+          Si ya confirmaste tu correo para el acceso nuevo, entra con el código de tu empresa y tu
+          correo.
+        </p>
+        {entradaCentral && new URL(entradaCentral).origin !== window.location.origin ? (
+          <a href={entradaCentral} className={CLASES_ENLACE}>
+            Entrar con código de empresa y correo
+          </a>
+        ) : (
+          <Link
+            to="/entrar"
+            state={estado ? { origen: estado.origen } : undefined}
+            className={CLASES_ENLACE}
+          >
+            Entrar con código de empresa y correo
+          </Link>
+        )}
+        <Link to="/catalogo" className={CLASES_ENLACE}>
           Ver el catálogo sin iniciar sesión
         </Link>
       </div>

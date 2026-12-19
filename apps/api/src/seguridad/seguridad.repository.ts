@@ -5,6 +5,7 @@ import { ClaseUsuario, Prisma, Usuario } from '../generated/prisma/client';
 import { empresaExigida } from '../comun/contexto/contexto-peticion';
 import { HuellasTelefono } from '../comun/clientes/huella-telefono';
 import type { RechazoTelefono } from '../comun/clientes/telefono-cliente';
+import { ACCESO_HEREDADO_CERRADO } from './cuentas/acceso-heredado';
 import { liberarTelefonoDePendientes } from './cuentas/telefono-pendiente';
 import { MOTIVO_RUTA_PUBLICA, PrismaService } from '../prisma/prisma.service';
 
@@ -43,6 +44,7 @@ export interface UsuarioVigente {
   empresaSuspendida: boolean;
   versionCredencial: number;
   versionMinimaToken: number;
+  accesoHeredadoCerrado: boolean;
 }
 
 export interface CambiosUsuario {
@@ -77,8 +79,14 @@ export class SeguridadRepository {
     empresaId: number,
     telefono: string,
   ): Promise<Usuario | null> {
-    return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, empresaId, function (tx) {
-      return tx.usuario.findUnique({ where: { empresaId_telefono: { empresaId, telefono } } });
+    return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, empresaId, async function (tx) {
+      const usuario = await tx.usuario.findUnique({
+        where: { empresaId_telefono: { empresaId, telefono } },
+      });
+      const cerradas = await tx.$queryRaw<{ id: number }[]>`
+        SELECT u.id FROM usuarios u
+        WHERE u.empresa_id = ${empresaId} AND u.telefono = ${telefono} AND ${ACCESO_HEREDADO_CERRADO}`;
+      return cerradas.length === 0 ? usuario : null;
     });
   }
 
@@ -108,7 +116,8 @@ export class SeguridadRepository {
         COALESCE(array_agg(rp.permiso) FILTER (WHERE rp.id IS NOT NULL), '{}') AS permisos,
         e.estado_operativo = 'suspendida' AS "empresaSuspendida",
         u.version_credencial AS "versionCredencial",
-        u.version_minima_token AS "versionMinimaToken"
+        u.version_minima_token AS "versionMinimaToken",
+        ${ACCESO_HEREDADO_CERRADO} AS "accesoHeredadoCerrado"
       FROM usuarios u
       JOIN empresas e ON e.id = u.empresa_id
       LEFT JOIN roles r ON r.id = u.rol_id AND r.empresa_id = u.empresa_id

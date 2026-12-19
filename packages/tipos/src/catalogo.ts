@@ -69,4 +69,5 @@ export interface ConfiguracionPublica {
   whatsappBodega: string | null;
   comprasDisponibles: boolean;
   compraCentral: EstadoCompraCentral;
+  entradaCentral?: string;
 }
