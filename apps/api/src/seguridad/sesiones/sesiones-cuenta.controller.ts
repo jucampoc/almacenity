@@ -1,5 +1,6 @@
 import { Controller, Get, HttpCode, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
+import { CierreConEmpresaSuspendida } from '../../comun/decoradores/cierre-con-empresa-suspendida.decorator';
 import { SesionCuentaActual } from '../../comun/decoradores/sesion-cuenta-actual.decorator';
 import { SesionCuenta } from '../../comun/decoradores/sesion-cuenta.decorator';
 import { SoloSesion } from '../../comun/decoradores/solo-sesion.decorator';
@@ -25,6 +26,7 @@ export class SesionesCuentaController {
     return this.servicio.cerrarOtras(sesion);
   }
 
+  @CierreConEmpresaSuspendida()
   @Post('cerrar-actual')
   @HttpCode(204)
   async cerrarActual(

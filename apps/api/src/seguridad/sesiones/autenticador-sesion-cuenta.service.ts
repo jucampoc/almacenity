@@ -10,6 +10,7 @@ import { MENSAJE_SESION_INVALIDA } from '../../comun/mensajes';
 import {
   excepcionEmpresaSuspendida,
   permitidoConEmpresaSuspendida,
+  puedeEntrarConEmpresaSuspendida,
 } from '../../comun/suspension/empresa-suspendida';
 import type {
   SesionDeCuenta,
@@ -47,7 +48,10 @@ export class AutenticadorSesionCuenta {
     private readonly seguridad: SeguridadService,
   ) {}
 
-  async autenticar(solicitud: SolicitudAutenticada): Promise<SesionCuentaAutenticada> {
+  async autenticar(
+    solicitud: SolicitudAutenticada,
+    cierraSuSesion = false,
+  ): Promise<SesionCuentaAutenticada> {
     const origen = this.origenes.origen;
     if (!origen || !this.origenes.esHostCentral(solicitud.hostname)) {
       throw new NotFoundException(MENSAJE_RECURSO_INEXISTENTE);
@@ -89,7 +93,8 @@ export class AutenticadorSesionCuenta {
     }
     if (
       usuario.empresaSuspendida &&
-      !permitidoConEmpresaSuspendida(usuario.clase, solicitud.method)
+      !permitidoConEmpresaSuspendida(usuario.clase, solicitud.method) &&
+      !(cierraSuSesion && puedeEntrarConEmpresaSuspendida(usuario.clase))
     ) {
       throw excepcionEmpresaSuspendida();
     }

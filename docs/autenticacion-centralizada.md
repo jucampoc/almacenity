@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D253 y D284 a D294, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D253 y D284 a D295, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D294)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D295)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D253 y D284 a D294).**
+**Decisiones aprobadas registradas después (D154 a D253 y D284 a D295).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -208,6 +208,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Contracción por cuenta del acceso por teléfono (D292).** Completar la migración o la recuperación central de una cuenta cierra su inicio de sesión por teléfono y subdominio, también con las sesiones heredadas abiertas. Las demás cuentas lo conservan hasta resolver su caso, y no se retira de forma global. La API lo rechaza con la misma respuesta que unas credenciales inválidas, sin revelar si la cuenta migró. El teléfono se conserva como dato de contacto y el catálogo público sigue resolviendo la tienda por subdominio. Precisa D134, D147, D236, D237, D239 y D287. Estado: implementada, sin probar; sin migración propia (sección 8.32).
 - **Solo lectura central con la empresa suspendida (D293).** El Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292. Estado: implementada, sin probar; sin migración propia (sección 8.33).
 - **Cierre del teléfono en el primer acceso central (D294).** El primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292. Estado: implementada, sin probar; migración sin aplicar (sección 8.33).
+- **Cierre de la propia sesión con la empresa suspendida (D295).** El Administrador de una empresa suspendida puede cerrar en el servidor su propia sesión central actual. Es la única escritura permitida con esa sesión: no puede cerrar sus otras sesiones ni hacer ningún otro cambio. Los demás roles siguen sin acceso. Precisa D18 y D293. Estado: implementada, sin probar; sin migración propia (sección 8.33).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -1025,8 +1026,9 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D290 | *Precisada por D291.* *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Dominios corporativos verificados por DNS: una empresa puede tener varios dominios corporativos verificados. Un dominio se verifica con un desafío aleatorio publicado como TXT en su DNS y solo queda verificado después de comprobar que el valor publicado coincide. El desafío es de un solo uso, vence, está ligado a la empresa y al dominio exactos y no revela datos de recuperación. Lo inicia un operador de plataforma con un permiso explícito, que no se combina con permisos de soporte ni comerciales; se registra quién lo inició y quién y cuándo lo verificó, y se conserva un historial auditable de altas, cambios y retiros. Los subdominios de un dominio verificado son parte de él, y los dominios se normalizan para evitar comparaciones ambiguas. El correo de recuperación del Administrador único debe ser distinto del de acceso, y su dominio no puede ser un dominio verificado de la empresa ni uno de sus subdominios. Sin un dominio verificable, su recuperación central sigue bloqueada y conserva el acceso heredado por teléfono. No sirven como sustitutos el dominio de Almacenity, el código de empresa, el subdominio asignado por Almacenity ni los correos de usuarios. Un dominio diferente no demuestra quién controla el buzón ni que este sea independiente de la empresa, y la verificación DNS no es prueba de control del correo. Se mantienen las dos aprobaciones del soporte. Precisa D289 |
 | D291 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Vigencia del desafío DNS: el desafío DNS para verificar un dominio corporativo vence a las 72 horas de iniciarse. Vencido, no sirve para verificar y hay que iniciar otro. Precisa D290 |
 | D292 | *Precisada por D293 y D294.* *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.32).* Contracción por cuenta del acceso por teléfono: completar la migración o la recuperación central de una cuenta cierra su inicio de sesión por teléfono y subdominio, también con las sesiones heredadas abiertas. Las demás cuentas lo conservan hasta resolver su caso, y no se retira de forma global. La API lo rechaza con la misma respuesta que unas credenciales inválidas, sin revelar si la cuenta migró. El teléfono se conserva como dato de contacto y el catálogo público sigue resolviendo la tienda por subdominio. Precisa D134, D147, D236, D237, D239 y D287 |
-| D293 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Solo lectura central con la empresa suspendida: el Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292 |
+| D293 | *Precisada por D295.* *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Solo lectura central con la empresa suspendida: el Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292 |
 | D294 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.33).* Cierre del teléfono en el primer acceso central: el primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292 |
+| D295 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Cierre de la propia sesión con la empresa suspendida: el Administrador de una empresa suspendida puede cerrar en el servidor su propia sesión central actual. Es la única escritura permitida con esa sesión: no puede cerrar sus otras sesiones ni hacer ningún otro cambio. Los demás roles siguen sin acceso. Precisa D18 y D293 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1347,6 +1349,7 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D253:
 | D134, D147, D236, D237, D239, D287 | Precisadas: el acceso por teléfono se cierra por cuenta, al completar su migración o su recuperación | D292 |
 | D18, D235, D292 | Precisadas: el Administrador de una empresa suspendida entra por el acceso central en solo lectura | D293 |
 | D292 | Precisada: el primer acceso central completo también cierra el teléfono | D294 |
+| D18, D293 | Precisadas: con la empresa suspendida, el Administrador puede cerrar su propia sesión actual | D295 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
@@ -4483,11 +4486,11 @@ El retiro global solo se puede plantear cuando la consulta no muestre ninguna cu
 
 **Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable y sin cuentas, ya eliminado, se aplicaron todas las migraciones y la consulta anterior y la de la API, esta con el rol de la API, se ejecutaron sin errores. **Sin comprobar:** todos los puntos de la lista anterior.
 
-### 8.33 Estado de la empresa suspendida y del cierre en el primer acceso central (D293 y D294)
+### 8.33 Estado de la empresa suspendida y del cierre en el primer acceso central (D293 a D295)
 
 **Implementadas en la API, la base y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron y no hubo revisión visual. La migración `20270217120000_cierre_telefono_primer_acceso` no se ha aplicado en ninguna base persistente.
 
-#### Administrador con la empresa suspendida (D293)
+#### Administrador con la empresa suspendida (D293 y D295)
 
 La entrada central con código de empresa, correo y contraseña admite a la clase `dueno` de una empresa suspendida. Antes la rechazaba, en contra de D18.
 
@@ -4496,7 +4499,7 @@ La entrada central con código de empresa, correo y contraseña admite a la clas
 | Correo y contraseña | Los mismos límites y el mismo 401 genérico que con la empresa activa |
 | MFA | Obligatorio. Solo después se crea la sesión. Si no tiene ningún factor, lo configura en ese paso |
 | Textos vigentes | Deben quedar aceptados antes de crear la sesión (D235) |
-| Con la sesión | Solo `GET` y `HEAD`. Cualquier otra petición responde `403 EMPRESA_SUSPENDIDA` en el guard, antes de llegar a la ruta |
+| Con la sesión | Solo `GET`, `HEAD` y cerrar esa misma sesión (`POST /api/seguridad/sesiones/cerrar-actual`, D295). Cualquier otra petición responde `403 EMPRESA_SUSPENDIDA` en el guard, antes de llegar a la ruta |
 | Cuenta invitada sin activar | No puede entrar ni activarse |
 | Administradores de tienda, empleados, clientes y `desarrollador` | El mismo 401, aunque la contraseña sea correcta |
 
@@ -4506,7 +4509,7 @@ Para entrar, el sistema sí guarda lo imprescindible: la sesión, las aceptacion
 
 **Límites.**
 
-- **Cerrar sesión.** También es una escritura y se rechaza. «Cerrar sesión» la quita de la pestaña, pero en el servidor sigue abierta hasta 60 minutos sin actividad o 12 horas en total. En un equipo compartido conviene borrar las cookies.
+- **Otras sesiones.** Solo puede cerrar la sesión que está usando (D295). Para cerrar las de otros navegadores tiene que hacerlo desde cada uno o esperar a que venzan.
 - **Google.** No sirve mientras la empresa esté suspendida. Hay que usar la contraseña.
 - **Contraseña olvidada.** El restablecimiento y la recuperación central siguen sin funcionar con la empresa suspendida. Quien la olvidó espera a la reactivación.
 - **Mensaje para los demás.** En la entrada central reciben el 401 genérico, no el `403 EMPRESA_SUSPENDIDA` que D18 prevé y que da el inicio por teléfono. No se cambió.
@@ -4568,9 +4571,11 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
    - `POST /api/seguridad/roles`;
    - `POST /api/inventario/categorias`;
    - `POST /api/ventas/pedidos/por-cliente`;
-   - `PUT /api/seguridad/perfil/contrasena`.
+   - `PUT /api/seguridad/perfil/contrasena`;
+   - `POST /api/seguridad/sesiones/cerrar-otras`.
 7. Intenta entrar por `/entrar` con las otras tres cuentas: 401 genérico. Intenta entrar por teléfono con el Administrador: «Credenciales inválidas».
-8. Reactiva la empresa y comprueba que todas las cuentas entran por el acceso central.
+8. Copia la cookie de la sesión del Administrador y usa «Cerrar sesión». `cerrar-actual` debe responder 204, y una petición con la cookie copiada, 401.
+9. Reactiva la empresa y comprueba que todas las cuentas entran por el acceso central.
 
 **Primer acceso central:**
 

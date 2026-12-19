@@ -13,6 +13,7 @@ import { EmpresaPublicaService, SIN_SUBDOMINIO } from '../empresa-publica/empres
 import { fijarSesionEnContexto } from '../contexto/contexto-peticion';
 import { CLAVE_RUTA_PLATAFORMA, esRutaDePlataforma } from '../decoradores/plataforma.decorator';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../filtros/filtro-excepciones';
+import { CLAVE_CIERRE_CON_EMPRESA_SUSPENDIDA } from '../decoradores/cierre-con-empresa-suspendida.decorator';
 import { CLAVE_PUBLICO } from '../decoradores/publico.decorator';
 import { CLAVE_SESION_CUENTA } from '../decoradores/sesion-cuenta.decorator';
 import { MENSAJE_SESION_INVALIDA } from '../mensajes';
@@ -49,7 +50,11 @@ export class AutenticacionGuard implements CanActivate {
       this.reflector.getAllAndOverride<boolean>(CLAVE_SESION_CUENTA, objetivos) ||
       solicitud.headers[CABECERA_EMPRESA] !== undefined
     ) {
-      const { usuario, sesion } = await this.sesionesCuenta.autenticar(solicitud);
+      const { usuario, sesion } = await this.sesionesCuenta.autenticar(
+        solicitud,
+        this.reflector.get<boolean>(CLAVE_CIERRE_CON_EMPRESA_SUSPENDIDA, contexto.getHandler()) ===
+          true,
+      );
       fijarSesionEnContexto(usuario.sub, usuario.empresaId);
       solicitud.usuario = usuario;
       solicitud.sesionCuenta = sesion;

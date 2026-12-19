@@ -352,7 +352,7 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Comprobar el cierre del acceso por teléfono por cuenta (D292) con el procedimiento de la sección 8.32 de `autenticacion-centralizada.md`. **Implementado, sin probar.** El retiro global sigue bloqueado por las cuentas sin resolver.
 - [x] Decidir cómo entra el Administrador con la empresa suspendida (D18). **Resuelto por D293:** en solo lectura, por el acceso central.
 - [x] Decidir si también se cierra el teléfono de las cuentas sin enlace de migración. **Resuelto por D294:** sí, con su primer acceso central completo.
-- [ ] Comprobar D293 y D294 con el procedimiento de la sección 8.33 de `autenticacion-centralizada.md`. **Implementadas, sin probar.**
+- [ ] Comprobar D293 a D295 con el procedimiento de la sección 8.33 de `autenticacion-centralizada.md`. **Implementadas, sin probar.**
 - [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
 - [ ] Código asignado a cada empresa (D153).
