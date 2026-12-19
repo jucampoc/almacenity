@@ -157,6 +157,9 @@ export function PaginaEntrar() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
+        <p className="mt-4 text-cuerpo-pequeno text-texto-suave">
+          Después de entrar por aquí por primera vez, ya no podrás entrar con tu teléfono.
+        </p>
         <div className="mt-4">
           <EntrarConGoogle
             codigoEmpresa={codigoEmpresa}

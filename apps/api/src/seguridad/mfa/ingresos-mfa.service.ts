@@ -141,7 +141,7 @@ export class IngresosMfaService {
         !origen ||
         !this.contexto.esHostCentral(peticion.hostname) ||
         !datos.codigoEmpresa ||
-        !datos.empresaOperativa
+        !(datos.empresaOperativa || datos.admiteSoloLectura)
       ) {
         throw ingresoInvalido();
       }

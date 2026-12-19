@@ -7,6 +7,10 @@ import {
 import type { ResultadoEntradaCentral, SolicitudEntradaCentral } from '@almacenity/tipos';
 import { requiereMfa } from '@almacenity/tipos';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
+import {
+  empresaAdmiteEntrada,
+  esEmpresaSuspendida,
+} from '../../comun/suspension/empresa-suspendida';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
 import {
   hashearContrasenaCuenta,
@@ -33,7 +37,6 @@ import { EntradaCentralRepository } from './entrada-central.repository';
 
 export const MENSAJE_ENTRADA_INVALIDA =
   'No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.';
-export const ESTADO_EMPRESA_OPERATIVA = 'activa';
 
 export interface ContextoEntrada {
   hostname: string;
@@ -105,9 +108,9 @@ export class EntradaCentralService {
     if (
       !codigoValido ||
       !empresa ||
-      !empresa.activa ||
-      empresa.estadoOperativo !== ESTADO_EMPRESA_OPERATIVA ||
       !cuenta ||
+      !empresaAdmiteEntrada(empresa, cuenta.clase) ||
+      (cuenta.pendiente && esEmpresaSuspendida(empresa)) ||
       !(cuenta.activo || cuenta.pendiente) ||
       !cuenta.verificado ||
       !verificacion.valida

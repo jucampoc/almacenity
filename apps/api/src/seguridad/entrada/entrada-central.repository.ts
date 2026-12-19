@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ClaseUsuario } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export interface EmpresaDeEntrada {
@@ -9,6 +10,7 @@ export interface EmpresaDeEntrada {
 
 export interface CuentaDeEntrada {
   id: number;
+  clase: ClaseUsuario;
   contrasenaHash: string | null;
   activo: boolean;
   pendiente: boolean;
@@ -31,7 +33,7 @@ export class EntradaCentralRepository {
   async buscarCuenta(empresaId: number, correo: string): Promise<CuentaDeEntrada | null> {
     const filas = await this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.$queryRaw<CuentaDeEntrada[]>`
-        SELECT u.id, u.contrasena_hash AS "contrasenaHash", u.activo,
+        SELECT u.id, u.clase::text AS "clase", u.contrasena_hash AS "contrasenaHash", u.activo,
           u.activada_en IS NULL AS "pendiente",
           u.correo_verificado_en IS NOT NULL AS "verificado"
         FROM usuarios u

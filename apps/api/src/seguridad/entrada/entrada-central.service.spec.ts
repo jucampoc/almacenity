@@ -75,7 +75,14 @@ describe('EntradaCentralService', function () {
     origenes.esOrigenPermitido.mockReturnValue(true);
     limites.exigir.mockResolvedValue(undefined);
     repositorio.buscarEmpresa.mockResolvedValue({ id: 4, activa: true, estadoOperativo: 'activa' });
-    cuenta = { id: 9, contrasenaHash: hashArgon, activo: true, pendiente: false, verificado: true };
+    cuenta = {
+      id: 9,
+      clase: 'empleado',
+      contrasenaHash: hashArgon,
+      activo: true,
+      pendiente: false,
+      verificado: true,
+    };
     repositorio.buscarCuenta.mockImplementation(function () {
       return Promise.resolve(cuenta);
     });

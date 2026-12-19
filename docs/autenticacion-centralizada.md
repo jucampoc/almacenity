@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D253 y D284 a D292, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D253 y D284 a D294, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D292)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D294)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D253 y D284 a D292).**
+**Decisiones aprobadas registradas después (D154 a D253 y D284 a D294).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -206,6 +206,8 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Dominios corporativos verificados por DNS (D290).** Una empresa puede tener varios dominios corporativos verificados. Un dominio se verifica con un desafío aleatorio publicado como TXT en su DNS y solo queda verificado después de comprobar que el valor publicado coincide. El desafío es de un solo uso, vence, está ligado a la empresa y al dominio exactos y no revela datos de recuperación. Lo inicia un operador de plataforma con un permiso explícito, que no se combina con permisos de soporte ni comerciales; se registra quién lo inició y quién y cuándo lo verificó, y se conserva un historial auditable de altas, cambios y retiros. Los subdominios de un dominio verificado son parte de él, y los dominios se normalizan para evitar comparaciones ambiguas. El correo de recuperación del Administrador único debe ser distinto del de acceso, y su dominio no puede ser un dominio verificado de la empresa ni uno de sus subdominios. Sin un dominio verificable, su recuperación central sigue bloqueada y conserva el acceso heredado por teléfono. No sirven como sustitutos el dominio de Almacenity, el código de empresa, el subdominio asignado por Almacenity ni los correos de usuarios. Un dominio diferente no demuestra quién controla el buzón ni que este sea independiente de la empresa, y la verificación DNS no es prueba de control del correo. Se mantienen las dos aprobaciones del soporte. Precisa D289. Estado: implementada, sin probar; migración sin aplicar (sección 8.31).
 - **Vigencia del desafío DNS (D291).** El desafío DNS para verificar un dominio corporativo vence a las 72 horas de iniciarse. Vencido, no sirve para verificar y hay que iniciar otro. Precisa D290. Estado: implementada, sin probar; migración sin aplicar (sección 8.31).
 - **Contracción por cuenta del acceso por teléfono (D292).** Completar la migración o la recuperación central de una cuenta cierra su inicio de sesión por teléfono y subdominio, también con las sesiones heredadas abiertas. Las demás cuentas lo conservan hasta resolver su caso, y no se retira de forma global. La API lo rechaza con la misma respuesta que unas credenciales inválidas, sin revelar si la cuenta migró. El teléfono se conserva como dato de contacto y el catálogo público sigue resolviendo la tienda por subdominio. Precisa D134, D147, D236, D237, D239 y D287. Estado: implementada, sin probar; sin migración propia (sección 8.32).
+- **Solo lectura central con la empresa suspendida (D293).** El Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292. Estado: implementada, sin probar; sin migración propia (sección 8.33).
+- **Cierre del teléfono en el primer acceso central (D294).** El primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292. Estado: implementada, sin probar; migración sin aplicar (sección 8.33).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -995,7 +997,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D232 | *Precisada por D234: el cupo es independiente por empresa y por tipo de operación.* *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Un excedente por destinatario en 24 horas: cuando se agota el cupo ordinario de una empresa, cada destinatario normalizado usa como máximo una emisión excedente en una ventana móvil de 24 horas, contada de forma atómica y con su correo protegido por HMAC. El excedente sigue sujeto a los límites por IP y al global por hora, y reutiliza las reglas por operación de D229. Precisa D229 |
 | D233 | *Aprobada el 2026-12-16; implementada, probada en una base desechable; sin migración (sección 8.26).* Protección del token en la URL: los enlaces se envían solo por HTTPS, con un origen tomado de los dominios permitidos y nunca de un `Host` sin validar. El token no llega a `Referer`, registros, analítica ni recursos externos: la web usa `Referrer-Policy: no-referrer`, la página de confirmación no carga scripts ni recursos de terceros y la URL se limpia. Se conservan el uso único, el vencimiento, el hash y los límites de consumo de D228. Precisa D124 y D228 |
 | D234 | *Aprobada el 2026-12-16; implementada, probada por HTTP con dos empresas en una base desechable; sin migración (sección 8.26).* Excedente por empresa, destinatario y operación: el cupo excedente de correos es independiente por empresa, destinatario y tipo de operación: un correo excedente por destinatario cada 24 horas para cada tipo (registro, restablecimiento y reclamo). Los contadores usan HMAC, no guardan el correo en claro y no sustituyen el límite global de correos. Por tanto, el destinatario puede recibir hasta tres correos excedentes al día por empresa, uno por cada tipo. Precisa D229 y D232 |
-| D235 | *Aprobada el 2026-12-16; implementada y probada en una base desechable (sección 8.27); revisión jurídica de los textos pendiente.* Aceptación en el primer acceso central: las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147 |
+| D235 | *Precisada por D293.* *Aprobada el 2026-12-16; implementada y probada en una base desechable (sección 8.27); revisión jurídica de los textos pendiente.* Aceptación en el primer acceso central: las cuentas heredadas aceptan los términos y el aviso de tratamiento vigentes en su primer acceso central, antes de crear la sesión central o permitir el acceso al panel. Se registran la empresa, la versión y la fecha. Si ya existe una aceptación de la versión vigente, no se pide otra vez. Los textos siguen sujetos a revisión jurídica (D140, D150). Precisa D138 y D147 |
 | D236 | *Precisada por D292.* *Aprobada el 2026-12-16; implementada en la entrega 9 y probada en una base desechable, sin ejecutar en ningún entorno (sección 8.27).* Reversión después de la aceptación: revertir la migración de una empresa cancela las invitaciones pendientes y cierra esa migración. Quien ya aceptó conserva su correo verificado, la contraseña que estableció, sus aceptaciones, sus datos y su historial. El hash de la contraseña anterior no se guarda ni se restaura. Precisa D134 y D147 |
 | D237 | *Precisada por D292.* *Precisada por D284, D287 y D288.* *Precisada por D238 y D239.* *Aprobada el 2026-12-16; sin implementar: el proceso de soporte no existe (sección 8.27).* Cuentas sin correo, sesión ni factores: antes de retirar el acceso por teléfono, las cuentas sin correo, sesión ni factores pasan a revisión central (D86, D121, D129, D135). Cada caso exige la revisión y la aprobación de dos personas autorizadas distintas, y registra responsables, evidencia, motivo, decisión y fecha. No se pide documento de identidad como requisito rutinario. La cuenta no obtiene acceso central hasta completar la revisión. La retención y la designación del equipo son tareas operativas. Precisa D86, D121, D129, D135 y D147 |
 | D238 | *Precisada por D284 y D287.* *Precisada por D239.* *Aprobada el 2026-12-16; sin implementar: el proceso de soporte no existe (sección 8.27).* Correo sin verificar o sin control demostrable: la revisión central de D237 abarca también las cuentas cuyo correo está guardado pero no está verificado, o cuando no puede demostrarse que la persona lo controla. Rigen las mismas dos personas autorizadas distintas, y la identidad se comprueba conforme a D86, D121, D129 y D135, sin documento de identidad como medio rutinario. Se registran solo el método de comprobación, el resultado, el motivo necesario, las personas responsables y las fechas: nunca archivos de identidad, secretos, códigos ni evidencia personal en claro. Si se aprueba una dirección nueva, la persona debe demostrar que la controla antes de tener acceso central. El acceso central sigue bloqueado hasta completar la revisión y verificar el correo. El proceso no cambia ni fusiona perfiles, cuentas o historiales. Precisa D237 |
@@ -1022,7 +1024,9 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D289 | *Precisada por D290.* *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Criterio de independencia del correo del Administrador único: el correo de recuperación del Administrador único se registra y se verifica mientras la persona todavía tiene acceso a la cuenta, con la espera de 24 horas de D245. Debe ser distinto del correo de acceso y pertenecer a un dominio diferente del dominio corporativo registrado para la empresa. No puede cambiarse mientras haya una recuperación pendiente; si se cambia, debe verificarse de nuevo y cumplir la espera de D245. Si no cumple los criterios, no se habilita la recuperación central y la cuenta conserva el acceso heredado por teléfono. Se mantienen las dos aprobaciones del soporte, y la confirmación de la empresa no sustituye la comprobación del contacto. El dominio corporativo no se sustituye por el subdominio ni por el código de empresa, ni se infiere de los correos de usuarios. Un dominio distinto no demuestra por sí solo quién controla el buzón. Precisa D286 |
 | D290 | *Precisada por D291.* *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Dominios corporativos verificados por DNS: una empresa puede tener varios dominios corporativos verificados. Un dominio se verifica con un desafío aleatorio publicado como TXT en su DNS y solo queda verificado después de comprobar que el valor publicado coincide. El desafío es de un solo uso, vence, está ligado a la empresa y al dominio exactos y no revela datos de recuperación. Lo inicia un operador de plataforma con un permiso explícito, que no se combina con permisos de soporte ni comerciales; se registra quién lo inició y quién y cuándo lo verificó, y se conserva un historial auditable de altas, cambios y retiros. Los subdominios de un dominio verificado son parte de él, y los dominios se normalizan para evitar comparaciones ambiguas. El correo de recuperación del Administrador único debe ser distinto del de acceso, y su dominio no puede ser un dominio verificado de la empresa ni uno de sus subdominios. Sin un dominio verificable, su recuperación central sigue bloqueada y conserva el acceso heredado por teléfono. No sirven como sustitutos el dominio de Almacenity, el código de empresa, el subdominio asignado por Almacenity ni los correos de usuarios. Un dominio diferente no demuestra quién controla el buzón ni que este sea independiente de la empresa, y la verificación DNS no es prueba de control del correo. Se mantienen las dos aprobaciones del soporte. Precisa D289 |
 | D291 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Vigencia del desafío DNS: el desafío DNS para verificar un dominio corporativo vence a las 72 horas de iniciarse. Vencido, no sirve para verificar y hay que iniciar otro. Precisa D290 |
-| D292 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.32).* Contracción por cuenta del acceso por teléfono: completar la migración o la recuperación central de una cuenta cierra su inicio de sesión por teléfono y subdominio, también con las sesiones heredadas abiertas. Las demás cuentas lo conservan hasta resolver su caso, y no se retira de forma global. La API lo rechaza con la misma respuesta que unas credenciales inválidas, sin revelar si la cuenta migró. El teléfono se conserva como dato de contacto y el catálogo público sigue resolviendo la tienda por subdominio. Precisa D134, D147, D236, D237, D239 y D287 |
+| D292 | *Precisada por D293 y D294.* *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.32).* Contracción por cuenta del acceso por teléfono: completar la migración o la recuperación central de una cuenta cierra su inicio de sesión por teléfono y subdominio, también con las sesiones heredadas abiertas. Las demás cuentas lo conservan hasta resolver su caso, y no se retira de forma global. La API lo rechaza con la misma respuesta que unas credenciales inválidas, sin revelar si la cuenta migró. El teléfono se conserva como dato de contacto y el catálogo público sigue resolviendo la tienda por subdominio. Precisa D134, D147, D236, D237, D239 y D287 |
+| D293 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Solo lectura central con la empresa suspendida: el Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292 |
+| D294 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.33).* Cierre del teléfono en el primer acceso central: el primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1341,6 +1345,8 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D253:
 | D289 | Precisada: varios dominios verificados por DNS, con sus subdominios incluidos, y bloqueo sin un dominio verificable | D290 |
 | D290 | Precisada: el desafío DNS vence a las 72 horas | D291 |
 | D134, D147, D236, D237, D239, D287 | Precisadas: el acceso por teléfono se cierra por cuenta, al completar su migración o su recuperación | D292 |
+| D18, D235, D292 | Precisadas: el Administrador de una empresa suspendida entra por el acceso central en solo lectura | D293 |
+| D292 | Precisada: el primer acceso central completo también cierra el teléfono | D294 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
@@ -1379,7 +1385,7 @@ Recomendación, no decisión: entregas pequeñas y revisables, cada una con prue
 8. **Compra desde el catálogo** (D58, D64, D73, D102, D137, D143, D151): traspaso al dominio central, registro y perfil de cliente, reclamación de registros y código de resultado. Reclamo de perfiles creados por la empresa con confirmación y prueba de control de un contacto verificable (D151). **Requisito previo para habilitar el registro nuevo (D161):** sustituir el enlace automático por teléfono del registro heredado de HU-12 por ese reclamo; el registro nuevo no puede usar el enlace heredado. Precisada por D164 a D169. **Implementada, salvo la resolución de los reclamos conflictivos (D165), y probada en una base desechable; dos migraciones sin aplicar en ninguna base real; producción sigue bloqueada (sección 8.8).**
 9. **Migración** (D134, D147): ensayo en un entorno aislado y migración por empresa, reversible y con comprobaciones. **Implementada y probada en una base desechable; migraciones sin aplicar y sin ejecutar en ningún entorno; faltan por implementar D237 a D241 y la recuperación de D242 y D243; el registro del contacto está implementado con D245 (sección 8.27).** Después, D284 a D288 aprobaron la matriz y la recuperación se implementó, sin probar (sección 8.30).
 10. **Google** (D109): método opcional vinculado por `sub`, con MFA para las cuentas administrativas. *Estado: implementada y probada en una base desechable, con su migración sin aplicar y sin configurar ni probar con Google real (sección 8.28).*
-11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, y las que tienen un correo sin verificar o sin control demostrable, D237 a D243; mientras quede un caso sin resolver, no se retira el teléfono para esa cuenta): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño. **En parte (D292, sección 8.32):** el inicio por teléfono ya se cierra en cada cuenta que completa su migración o su recuperación. El retiro global sigue bloqueado.
+11. **Contracción** (requisito previo: resolver por revisión central las cuentas sin correo, sesión ni factores, y las que tienen un correo sin verificar o sin control demostrable, D237 a D243; mientras quede un caso sin resolver, no se retira el teléfono para esa cuenta): retirar el inicio de sesión por teléfono y subdominio, el JWT en `localStorage`, los límites en memoria y la gestión de contraseñas por el dueño. **En parte (D292 y D294, secciones 8.32 y 8.33):** el inicio por teléfono ya se cierra en cada cuenta que completa su migración, su recuperación o su primer acceso central. El retiro global sigue bloqueado.
 
 ### 8.1 Estado de la entrega 1 (autorización y roles)
 
@@ -1790,7 +1796,7 @@ No se comprobó:
 1. Solo existe en el host de `CENTRAL_ORIGEN` (sin configurar o en otro host, 404) y exige su `Origin` (403), como las demás escrituras del origen central.
 2. Normaliza el código (recorta y pasa a minúsculas) y el correo (`normalizarCorreoCuenta`, la regla de la entrega 3).
 3. Exige los límites de `inicio_sesion` antes de consultar nada: por cuenta (código de empresa y correo, cinco fallos en 15 minutos con demoras progresivas, D80 y D149) y por IP, sin un total por empresa (D224). Se cuentan exista o no la empresa o la cuenta. Sin `LIMITES_CUENTAS_INICIO_SESION_POR_IP` responde 503 y el inicio de sesión queda deshabilitado en ese entorno.
-4. El código solo elige la empresa: debe tener formato válido, existir, estar activa y no suspendida. La cuenta se busca solo dentro de esa empresa por el correo normalizado y debe estar activa y con el correo verificado. No se usa el teléfono, el subdominio ni Google.
+4. El código solo elige la empresa: debe tener formato válido, existir, estar activa y no suspendida. La cuenta se busca solo dentro de esa empresa por el correo normalizado y debe estar activa y con el correo verificado. No se usa el teléfono, el subdominio ni Google. Excepción: el Administrador de una empresa suspendida entra en solo lectura (D293, sección 8.33).
 5. Verifica la contraseña siempre, también si no hay cuenta (hash simulado), para no distinguir por tiempo. Cualquier fallo (código, empresa inexistente, inactiva o suspendida, cuenta inexistente, de otra empresa o inactiva, correo sin verificar o contraseña incorrecta) registra el fallo y responde el mismo 401: «No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.». No envía invitaciones ni enlaces.
 6. Con éxito borra solo el contador de la cuenta, cierra la sesión que ese navegador tuviera en la misma empresa (la cookie de ese código, D163: una sesión por empresa en cada navegador) y crea la sesión de la entrega 4. La creación vuelve a comprobar, bajo el bloqueo de la cuenta, que el hash verificado y el correo verificado siguen vigentes; si no, el mismo 401. La sexta sesión responde 409 con el código `maximo_sesiones` y el mensaje que explica cómo cerrar una.
 7. Fija `__Host-almacenity_sesion_<código>` (`Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age` hasta el vencimiento, sin `Domain`) y responde `{ codigoEmpresa, venceEn }`, sin el identificador.
@@ -1875,7 +1881,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
   - verificación: `POST totp/verificar`, `POST passkeys/opciones`, `POST passkeys/verificar` y `POST recuperacion`.
 
   Ninguna da datos del panel. Pedir una ruta de la fase equivocada responde 409.
-- **Ámbito del ingreso.** Un ingreso central solo vale en el host de `CENTRAL_ORIGEN`, con su `Origin` en las escrituras y con la empresa activa, no suspendida y con código. Un ingreso heredado solo vale en el subdominio de su empresa, con la misma regla de host del inicio de sesión heredado. Un ingreso de una empresa no sirve en otra.
+- **Ámbito del ingreso.** Un ingreso central solo vale en el host de `CENTRAL_ORIGEN`, con su `Origin` en las escrituras y con la empresa activa, no suspendida y con código. Un ingreso heredado solo vale en el subdominio de su empresa, con la misma regla de host del inicio de sesión heredado. Un ingreso de una empresa no sirve en otra. Desde D293, también vale para el Administrador de una empresa suspendida (sección 8.33).
 - **Al completar.** El ingreso se marca usado en la misma transacción en la que se confirma el factor o se verifica.
   - Central: se cierra la sesión anterior del navegador en esa empresa, se crea una sesión con `mfa_verificado_en` y se fija la cookie `__Host-almacenity_sesion_<código>` (D163).
   - Heredado: se firma un JWT con `mfa: true` y la versión de credencial (`vc`).
@@ -4377,14 +4383,15 @@ Una recuperación está pendiente desde que se dan las pruebas hasta que se rech
 
 **Implementada en la API y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron y no hubo revisión visual. No tiene migración propia.
 
-**Regla.** Una cuenta que completó su migración o su recuperación central ya no entra por teléfono. Las demás lo conservan hasta resolver su caso. **El inicio por teléfono no se retira de forma global.**
+**Regla.** Una cuenta que completó su migración o su recuperación central ya no entra por teléfono. Desde D294, tampoco la que completó su primer acceso central (sección 8.33). Las demás lo conservan hasta resolver su caso. **El inicio por teléfono no se retira de forma global.**
 
-**Cómo se sabe que una cuenta terminó.** Se calcula en cada petición con datos que ya existen. No hay una columna que alguien pueda marcar.
+**Cómo se sabe que una cuenta terminó.** Se calcula en cada petición.
 
 | Transición | Dato | Qué garantiza |
 |---|---|---|
 | Migración (D147) | Enlace `migracion_cuenta` con `usado_en` en `enlaces_cuenta` | Se marca una sola vez, al verificar el correo, fijar la contraseña y registrar las aceptaciones |
 | Recuperación central (D284) | `completada_en` en `recuperaciones_cuenta` | Lo fija la base, después de las pruebas y las dos aprobaciones |
+| Primer acceso central (D294) | `usuarios.acceso_heredado_cerrado_en` | Lo fija la base al guardar la primera sesión central |
 
 La regla está en `ACCESO_HEREDADO_CERRADO` (`seguridad/cuentas/acceso-heredado.ts`).
 
@@ -4417,10 +4424,7 @@ La regla está en `ACCESO_HEREDADO_CERRADO` (`seguridad/cuentas/acceso-heredado.
 
 La gestión de contraseñas por el Administrador de la empresa ya se había retirado en la entrega 7.
 
-#### Sin decidir
-
-- **Cuentas que llegaron al acceso central por otra vía.** Una cuenta que verificó su correo con su sesión, o que nació por invitación o registro central, no tiene enlace de migración. Si además tiene teléfono, lo conserva para entrar. Cerrarlo exige una decisión.
-- **Administrador con la empresa suspendida.** D18 le permite entrar en solo lectura, pero la entrada central rechaza a las empresas suspendidas. Con el teléfono cerrado, no puede entrar hasta que la empresa se reactive. **Debe resolverse antes de migrar a un Administrador de la empresa.**
+**Resuelto después.** Cómo entra el Administrador con la empresa suspendida (D293) y qué pasa con las cuentas que llegaron al acceso central por otra vía (D294). Detalle en la sección 8.33.
 
 #### Riesgos
 
@@ -4430,7 +4434,7 @@ La gestión de contraseñas por el Administrador de la empresa ya se había reti
 - **Purga de enlaces.** Borrar un enlace `migracion_cuenta` usado reabriría el teléfono de esa cuenta. La base no impide ese borrado y hoy ningún código lo hace. Una purga futura debe conservarlos.
 - **Correo equivocado.** Si otra persona acepta una invitación enviada a un correo mal escrito (sección 8.27), quien tenía la cuenta ya no puede volver por teléfono. La contraseña anterior tampoco servía.
 
-**Migraciones.** No agrega ninguna, pero la API consulta `enlaces_cuenta` y `recuperaciones_cuenta` en cada petición autenticada. Todas las pendientes hasta `20270216120000_dominios_corporativos`, y `npm run db:roles`, van antes que esta versión de la API. Sin ellas, falla todo inicio de sesión.
+**Migraciones.** No agrega ninguna, pero la API consulta `enlaces_cuenta` y `recuperaciones_cuenta` en cada petición autenticada. Todas las pendientes hasta `20270217120000_cierre_telefono_primer_acceso` (D294), y `npm run db:roles`, van antes que esta versión de la API. Sin ellas, falla todo inicio de sesión.
 
 #### Comprobación manual
 
@@ -4440,7 +4444,7 @@ Usa un entorno con datos ficticios.
 
 ```sql
 BEGIN READ ONLY;
-SELECT e.id AS empresa, e.codigo_empresa, u.id AS cuenta, u.clase,
+SELECT e.id AS empresa, e.codigo_empresa, e.estado_operativo, u.id AS cuenta, u.clase,
   CASE
     WHEN EXISTS (
       SELECT 1 FROM enlaces_cuenta l
@@ -4451,6 +4455,7 @@ SELECT e.id AS empresa, e.codigo_empresa, u.id AS cuenta, u.clase,
       SELECT 1 FROM recuperaciones_cuenta r
       WHERE r.empresa_id = u.empresa_id AND r.usuario_id = u.id AND r.completada_en IS NOT NULL
     ) THEN 'cerrado: recuperación completada'
+    WHEN u.acceso_heredado_cerrado_en IS NOT NULL THEN 'cerrado: primer acceso central'
     WHEN NOT u.activo THEN 'sin acceso: cuenta inactiva o pendiente'
     WHEN u.correo IS NULL THEN 'abierto: sin correo'
     WHEN u.correo_verificado_en IS NULL THEN 'abierto: correo sin verificar'
@@ -4477,3 +4482,103 @@ ROLLBACK;
 El retiro global solo se puede plantear cuando la consulta no muestre ninguna cuenta `abierto` en ninguna empresa, y requiere su propia decisión.
 
 **Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable y sin cuentas, ya eliminado, se aplicaron todas las migraciones y la consulta anterior y la de la API, esta con el rol de la API, se ejecutaron sin errores. **Sin comprobar:** todos los puntos de la lista anterior.
+
+### 8.33 Estado de la empresa suspendida y del cierre en el primer acceso central (D293 y D294)
+
+**Implementadas en la API, la base y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron y no hubo revisión visual. La migración `20270217120000_cierre_telefono_primer_acceso` no se ha aplicado en ninguna base persistente.
+
+#### Administrador con la empresa suspendida (D293)
+
+La entrada central con código de empresa, correo y contraseña admite a la clase `dueno` de una empresa suspendida. Antes la rechazaba, en contra de D18.
+
+| Momento | Regla |
+|---|---|
+| Correo y contraseña | Los mismos límites y el mismo 401 genérico que con la empresa activa |
+| MFA | Obligatorio. Solo después se crea la sesión. Si no tiene ningún factor, lo configura en ese paso |
+| Textos vigentes | Deben quedar aceptados antes de crear la sesión (D235) |
+| Con la sesión | Solo `GET` y `HEAD`. Cualquier otra petición responde `403 EMPRESA_SUSPENDIDA` en el guard, antes de llegar a la ruta |
+| Cuenta invitada sin activar | No puede entrar ni activarse |
+| Administradores de tienda, empleados, clientes y `desarrollador` | El mismo 401, aunque la contraseña sea correcta |
+
+El guard comprueba la empresa en cada petición. Una sesión abierta antes de la suspensión pasa a solo lectura si es del Administrador y deja de servir para los demás.
+
+Para entrar, el sistema sí guarda lo imprescindible: la sesión, las aceptaciones, el factor de MFA, los límites de intentos y, si hace falta, el hash de la contraseña en su formato nuevo.
+
+**Límites.**
+
+- **Cerrar sesión.** También es una escritura y se rechaza. «Cerrar sesión» la quita de la pestaña, pero en el servidor sigue abierta hasta 60 minutos sin actividad o 12 horas en total. En un equipo compartido conviene borrar las cookies.
+- **Google.** No sirve mientras la empresa esté suspendida. Hay que usar la contraseña.
+- **Contraseña olvidada.** El restablecimiento y la recuperación central siguen sin funcionar con la empresa suspendida. Quien la olvidó espera a la reactivación.
+- **Mensaje para los demás.** En la entrada central reciben el 401 genérico, no el `403 EMPRESA_SUSPENDIDA` que D18 prevé y que da el inicio por teléfono. No se cambió.
+- **Migración.** `cuentas:migrar` sigue rechazando a una empresa suspendida.
+
+#### Cierre del teléfono en el primer acceso central (D294)
+
+La primera sesión central de una cuenta cierra su inicio por teléfono. Completa D292 para las cuentas que no tienen un enlace de migración ni una recuperación.
+
+**Cuándo ocurre.** Un trigger fija `usuarios.acceso_heredado_cerrado_en` en la misma transacción que guarda la sesión. La sesión solo se guarda después de comprobar todo lo demás:
+
+| Situación | Teléfono |
+|---|---|
+| Solo verificó el correo | Abierto |
+| Contraseña correcta, textos sin aceptar | Abierto |
+| Contraseña correcta, MFA pendiente o fallido | Abierto |
+| Ya tiene cinco sesiones y la sexta se rechaza | Abierto, si no se había cerrado antes |
+| Recibe la sesión central | Cerrado, de forma definitiva |
+
+Al crear la sesión se vuelve a comprobar si la cuenta exige MFA. Si lo exige y no se completó, no hay sesión ni cierre. Esto cubre a quien recibe un rol administrativo mientras está entrando.
+
+**A qué cuentas se aplica.** A cualquiera que tenga teléfono y reciba una sesión central, también a las que nacieron por invitación o por registro central, y por cualquier vía: contraseña, Google o activación.
+
+**Solicitudes simultáneas.**
+
+- Dos accesos centrales a la vez se ordenan por el bloqueo de la cuenta. El primero fija la fecha y el segundo no la cambia.
+- Si un inicio por teléfono coincide con el cierre, puede emitir un JWT, pero este responde 401 en la primera petición posterior.
+- Si la transacción de la sesión falla, el cierre también se deshace.
+
+**Protección.** La base rechaza quitar o cambiar la fecha, y también ponerla sin correo verificado o sin una sesión central de esa cuenta.
+
+**El teléfono no se toca.** Sigue en la cuenta, en los perfiles y en las entregas. La respuesta del inicio por teléfono es la misma de D292.
+
+**En la web,** `/entrar` avisa a todas las personas de que, después de entrar por primera vez, ya no podrán usar el teléfono.
+
+#### Riesgos
+
+- **Entrar una vez basta.** Quien prueba el acceso central ya no vuelve al teléfono. Si después pierde el acceso a su correo y su contraseña, depende de la recuperación central, que no cubre a clientes ni a `desarrollador` (D288).
+- **Cuentas con sesiones centrales anteriores a la migración.** No se cierran de forma retroactiva, sino en su siguiente acceso central. No debería haber ninguna, porque estas migraciones van juntas.
+- Siguen vigentes los de la sección 8.32.
+
+#### Migración
+
+`20270217120000_cierre_telefono_primer_acceso` agrega una columna opcional, dos funciones y dos triggers. No cambia filas. Va después de `20270216120000_dominios_corporativos` y, con `npm run db:roles`, antes que esta versión de la API: sin ella falla todo inicio de sesión. La reversión se detiene si alguna cuenta ya cerró su teléfono de esta forma, porque lo reabriría.
+
+#### Comprobación manual
+
+Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el estado de cada cuenta.
+
+**Empresa suspendida:**
+
+1. Con la empresa activa, entra por `/entrar` con un Administrador de la empresa, un Administrador de tienda, un empleado y un cliente. Déjalos con la sesión abierta.
+2. Suspende la empresa desde `/plataforma/empresas`.
+3. Recarga cada sesión. La del Administrador muestra el aviso de solo lectura. Las demás dejan de funcionar.
+4. Entra de nuevo con el Administrador en otro navegador. Debe pedir el MFA y, si hay una versión nueva de los textos, su aceptación.
+5. Con esa sesión, abre pedidos, facturas y productos. Deben verse.
+6. Desde las herramientas del navegador, con el encabezado `X-Almacenity-Empresa`, envía al menos estas peticiones. Todas deben responder `403 EMPRESA_SUSPENDIDA` y no cambiar nada:
+   - `POST /api/seguridad/usuarios/invitaciones`;
+   - `POST /api/seguridad/roles`;
+   - `POST /api/inventario/categorias`;
+   - `POST /api/ventas/pedidos/por-cliente`;
+   - `PUT /api/seguridad/perfil/contrasena`.
+7. Intenta entrar por `/entrar` con las otras tres cuentas: 401 genérico. Intenta entrar por teléfono con el Administrador: «Credenciales inválidas».
+8. Reactiva la empresa y comprueba que todas las cuentas entran por el acceso central.
+
+**Primer acceso central:**
+
+1. Prepara una cuenta con teléfono que haya verificado su correo desde su sesión, sin enlace de migración. La consulta muestra `abierto: correo verificado por otra vía`. Entra por teléfono y conserva la sesión.
+2. En otro navegador, empieza por `/entrar` y detente cuando pida los textos. La consulta sigue mostrando `abierto` y el teléfono sigue sirviendo. Con una cuenta administrativa, repítelo deteniéndote en el MFA.
+3. Completa el acceso. La consulta muestra `cerrado: primer acceso central`.
+4. La sesión abierta por teléfono responde 401 en la siguiente petición. Entrar por teléfono responde lo mismo que con un teléfono inexistente.
+5. Con otra cuenta, completa dos accesos centrales a la vez en dos navegadores. Ambos deben funcionar y la fecha no debe cambiar después.
+6. Comprueba que el teléfono sigue igual en la cuenta, el perfil y los pedidos.
+
+**Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable y sin cuentas, ya eliminado, se aplicaron todas las migraciones, la consulta manual y las de la API se ejecutaron sin errores con el rol de la API, y la reversión terminó bien. El esquema de Prisma no mostró diferencias nuevas. **Sin comprobar:** los triggers con datos, las solicitudes simultáneas y todos los puntos de las listas anteriores.

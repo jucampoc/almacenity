@@ -559,6 +559,7 @@ model Usuario {
   versionMinimaToken        Int          @default(1) @map("version_minima_token")
   codigosRecuperacionFallos Int          @default(0) @map("codigos_recuperacion_fallos")
   activadaEn                DateTime?    @default(now()) @map("activada_en") @db.Timestamptz(3)
+  accesoHeredadoCerradoEn   DateTime?    @map("acceso_heredado_cerrado_en") @db.Timestamptz(3)
   creadoEn                  DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn             DateTime     @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 

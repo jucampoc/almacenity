@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { TextoLegal } from '@almacenity/tipos';
+import {
+  calcularPermisosDeRol,
+  requiereMfa,
+  type ClaseUsuario,
+  type TextoLegal,
+} from '@almacenity/tipos';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   completarAceptaciones,
@@ -73,10 +78,18 @@ export class SesionesCuentaRepository {
       datos.empresaId,
       async function (tx) {
         const cuentas = await tx.$queryRaw<
-          { version: number; contrasenaHash: string; verificado: boolean }[]
+          {
+            version: number;
+            contrasenaHash: string;
+            verificado: boolean;
+            clase: ClaseUsuario;
+            permisos: string[];
+          }[]
         >`
         SELECT u.version_credencial AS "version", u.contrasena_hash AS "contrasenaHash",
-          u.correo_verificado_en IS NOT NULL AS "verificado"
+          u.correo_verificado_en IS NOT NULL AS "verificado", u.clase::text AS "clase",
+          ARRAY(SELECT rp.permiso FROM rol_permisos rp
+            WHERE rp.empresa_id = u.empresa_id AND rp.rol_id = u.rol_id) AS "permisos"
         FROM usuarios u
         WHERE u.empresa_id = ${datos.empresaId} AND u.id = ${datos.usuarioId} AND u.activo
         FOR UPDATE`;
@@ -91,6 +104,12 @@ export class SesionesCuentaRepository {
         if (
           verificacion &&
           (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
+        ) {
+          return { resultado: 'cuenta_no_vigente' };
+        }
+        if (
+          datos.mfa !== true &&
+          requiereMfa(cuenta.clase, calcularPermisosDeRol(cuenta.clase, cuenta.permisos))
         ) {
           return { resultado: 'cuenta_no_vigente' };
         }

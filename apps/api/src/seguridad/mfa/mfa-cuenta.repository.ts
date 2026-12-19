@@ -71,6 +71,7 @@ export interface DatosCuentaMfa {
   telefono: string | null;
   codigoEmpresa: string | null;
   empresaOperativa: boolean;
+  admiteSoloLectura: boolean;
 }
 
 export type ConIngreso = Cuenta & {
@@ -287,7 +288,9 @@ export class MfaCuentaRepository {
     const filas = await this.prisma.enEmpresaDeSesion(cuenta.empresaId, function (tx) {
       return tx.$queryRaw<DatosCuentaMfa[]>`
         SELECT u.nombre, u.correo, u.telefono, e.codigo_empresa AS "codigoEmpresa",
-          (e.activa AND e.estado_operativo = 'activa') AS "empresaOperativa"
+          (e.activa AND e.estado_operativo = 'activa') AS "empresaOperativa",
+          (e.activa AND e.estado_operativo = 'suspendida' AND u.clase = 'dueno'
+            AND u.activada_en IS NOT NULL) AS "admiteSoloLectura"
         FROM usuarios u
         JOIN empresas e ON e.id = u.empresa_id
         WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND ${CUENTA_U_HABILITADA}`;
