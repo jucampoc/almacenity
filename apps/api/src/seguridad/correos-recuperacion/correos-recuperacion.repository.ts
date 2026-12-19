@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ClaseUsuario } from '@almacenity/tipos';
+import type { ClaseUsuario, ImpedimentoIndependencia } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Transaccion } from '../seguridad.repository';
@@ -36,6 +36,28 @@ export interface CorreoAdmisible {
 
 const VIGENTE = Prisma.sql`c.verificado_en IS NOT NULL
   AND (c.vigente_hasta IS NULL OR now() < c.vigente_hasta)`;
+
+export interface CondicionCorreo {
+  administradorUnico: boolean;
+  impedimento: ImpedimentoIndependencia | null;
+  recuperacionPendiente: boolean;
+}
+
+export async function condicionDeCorreo(
+  tx: Transaccion,
+  usuarioId: number,
+  correo: string,
+): Promise<CondicionCorreo> {
+  const [condicion] = await tx.$queryRaw<CondicionCorreo[]>`
+    SELECT "administrador_unico" AS "administradorUnico", "impedimento",
+      "recuperacion_pendiente" AS "recuperacionPendiente"
+    FROM public.condicion_correo_recuperacion(${usuarioId}::integer, ${correo}::text)`;
+  return condicion;
+}
+
+export function rechazadaPorIndependencia(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('correos_recuperacion_independencia');
+}
 
 export async function direccionesDeAviso(
   tx: Transaccion,

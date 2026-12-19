@@ -11,8 +11,6 @@ export const MENSAJE_RECUPERACION_NO_CONFIRMADA =
   'Los datos no son correctos o ya vencieron. Revísalos o pide un código nuevo.';
 export const MENSAJE_CODIGO_GUARDADO_REQUERIDO =
   'Tu cuenta es administrativa: además del código que te enviamos, escribe uno de tus códigos de recuperación guardados.';
-export const MENSAJE_INDEPENDENCIA_SIN_REGLA =
-  'Eres la única persona que administra la empresa y todavía no hay una forma aprobada de comprobar que tu correo de recuperación es independiente de ella. Por eso esta recuperación no está disponible. Tu acceso actual no cambia.';
 
 export function exigeCodigoGuardado(perfil: PerfilRecuperacion): boolean {
   return perfil !== 'empleado';

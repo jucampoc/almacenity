@@ -120,6 +120,7 @@ export type AvisoCuenta =
   | 'contrasena_cambiada'
   | 'contrasena_cambiada_sin_google'
   | 'recuperacion_solicitada'
+  | 'recuperacion_no_disponible'
   | 'cuenta_recuperada'
   | 'direccion_no_disponible';
 
@@ -203,6 +204,11 @@ const AVISOS: Record<AvisoCuenta, { asunto: string; texto: string }> = {
     asunto: 'Se pidió recuperar tu cuenta de Almacenity',
     texto:
       'Se pidió recuperar tu cuenta y quedó en revisión del soporte de Almacenity. Tu acceso no ha cambiado. Si no fuiste tú, entra cuanto antes y cambia tu contraseña: eso detiene la recuperación. Avisa también al Administrador de tu empresa.',
+  },
+  recuperacion_no_disponible: {
+    asunto: 'No se puede recuperar tu cuenta de Almacenity con este correo',
+    texto:
+      'Se pidió recuperar tu cuenta con este correo. Eres la única persona que administra la empresa y este correo no cumple las condiciones para recuperarla, así que no se abrió ninguna solicitud. Tu acceso actual no cambia. Si todavía puedes entrar, revisa «Correo de acceso». Si no fuiste tú, cambia tu contraseña.',
   },
   cuenta_recuperada: {
     asunto: 'Se recuperó tu cuenta de Almacenity',

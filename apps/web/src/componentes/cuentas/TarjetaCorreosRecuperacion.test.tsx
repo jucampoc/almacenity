@@ -12,7 +12,12 @@ import { TarjetaCorreosRecuperacion } from './TarjetaCorreosRecuperacion';
 
 vi.mock('../../api/cuentas', { spy: true });
 
-const VACIO: EstadoCorreosRecuperacion = { correos: [], pendiente: null, factores: null };
+const VACIO: EstadoCorreosRecuperacion = {
+  correos: [],
+  pendiente: null,
+  factores: null,
+  administradorUnico: null,
+};
 const TOTP: EstadoMfaCuenta = {
   requerido: true,
   passkeys: [],
@@ -35,6 +40,7 @@ function correo(id: number, datos: Partial<CorreoRecuperacion> = {}): CorreoRecu
     verificadoEn: '2026-12-10T15:00:00.000Z',
     disponibleDesde: '2026-12-11T15:00:00.000Z',
     vigenteHasta: null,
+    impedimento: null,
     ...datos,
   };
 }

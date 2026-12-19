@@ -335,6 +335,7 @@ model Empresa {
   revisionesRecuperacion  RevisionRecuperacionOperador[]
   solicitudesInvitacion   SolicitudInvitacion[]
   direccionesCorreo       DireccionCorreoEmpresa[]
+  dominios                DominioEmpresa[]
   cambiosRecuperacion     CorreoRecuperacionHistorial[]
   codigosResultadoCompra  CodigoResultadoCompra[]
   autorizacionesPromo     AutorizacionPromociones[]
@@ -392,6 +393,9 @@ model OperadorPlataforma {
   aprobacionesReclamo      AprobacionReclamoOperador[]
   revisionesRecuperacion   RevisionRecuperacionOperador[]
   aprobacionesRecuperacion AprobacionRecuperacionOperador[]
+  dominiosIniciados        DominioEmpresa[]                 @relation("DominioIniciadoPor")
+  dominiosVerificados      DominioEmpresa[]                 @relation("DominioVerificadoPor")
+  dominiosRetirados        DominioEmpresa[]                 @relation("DominioRetiradoPor")
   correccionesVinculo      CorreccionVinculoOperador[]
   aprobacionesVinculo      AprobacionCorreccionVinculo[]
   reenviosAviso            ReenvioAvisoVinculo[]
@@ -1150,6 +1154,34 @@ model RecuperacionCuenta {
   @@index([empresaId, usuarioId])
   @@index([empresaId, correoId])
   @@map("recuperaciones_cuenta")
+}
+
+model DominioEmpresa {
+  id              Int       @id @default(autoincrement())
+  empresaId       Int       @map("empresa_id")
+  dominio         String
+  desafio         String    @unique
+  iniciadoPorId   Int       @map("iniciado_por")
+  iniciadoEn      DateTime  @default(now()) @map("iniciado_en") @db.Timestamptz(3)
+  venceEn         DateTime  @map("vence_en") @db.Timestamptz(3)
+  verificadoPorId Int?      @map("verificado_por")
+  verificadoEn    DateTime? @map("verificado_en") @db.Timestamptz(3)
+  retiradoPorId   Int?      @map("retirado_por")
+  retiradoEn      DateTime? @map("retirado_en") @db.Timestamptz(3)
+  motivoRetiro    String?   @map("motivo_retiro")
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa       Empresa             @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  iniciadoPor   OperadorPlataforma  @relation("DominioIniciadoPor", fields: [iniciadoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  verificadoPor OperadorPlataforma? @relation("DominioVerificadoPor", fields: [verificadoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  retiradoPor   OperadorPlataforma? @relation("DominioRetiradoPor", fields: [retiradoPorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([empresaId])
+  @@index([iniciadoPorId])
+  @@index([verificadoPorId])
+  @@index([retiradoPorId])
+  @@map("dominios_empresa")
 }
 
 model RevisionRecuperacionOperador {

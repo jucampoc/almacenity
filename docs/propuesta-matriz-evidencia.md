@@ -5,7 +5,7 @@
 > - **Empleado:** P1, con la aprobación de dos personas distintas del soporte.
 > - **Administradores de tienda, de la empresa y únicos:** P3, P5 o P7 y, además, un código de recuperación guardado, con las mismas dos aprobaciones.
 > - **P2, P4, P6 y P8:** solo corroboran.
-> - **Administrador único:** D289 fija cómo se comprueba que su correo es independiente de la empresa, pero falta el dato del dominio corporativo. Su recuperación está bloqueada.
+> - **Administrador único:** D289 y D290 exigen que su correo sea de un dominio distinto de los verificados de la empresa (sección 8.31). Sin ninguno verificado, su recuperación está bloqueada.
 > - **Sin un contacto verificado previamente:** no hay vía alternativa. La cuenta conserva temporalmente el acceso por teléfono.
 > - **Clientes y clase `desarrollador`:** fuera de alcance.
 >

@@ -1,3 +1,5 @@
+import type { ImpedimentoIndependencia } from './cuentas.js';
+
 export const CODIGO_REAUTENTICACION_PENDIENTE = 'REAUTENTICACION_PENDIENTE';
 export const LONGITUD_MOTIVO_SOPORTE = { minima: 10, maxima: 500 } as const;
 export const CASOS_POR_PAGINA_SOPORTE = 20;
@@ -120,7 +122,7 @@ export type ImpedimentoRecuperacion =
   | 'contacto_no_vigente'
   | 'sin_prueba_de_contacto'
   | 'sin_codigo_guardado'
-  | 'independencia_sin_regla';
+  | ImpedimentoIndependencia;
 
 export type DecisionRevisionRecuperacion = 'favorable' | 'rechazada';
 
@@ -423,6 +425,54 @@ export interface SolicitudAprobacionCorreccion {
 export interface ResultadoCorreccionVinculo {
   id: number;
   estado: EstadoCorreccionVinculo;
+}
+
+export const LONGITUD_DOMINIO_EMPRESA = 228;
+
+export type EstadoDominioEmpresa = 'pendiente' | 'vencido' | 'verificado' | 'retirado';
+
+export interface EmpresaConDominios {
+  id: number;
+  nombre: string;
+  verificados: number;
+}
+
+export interface PaginaEmpresasDominios {
+  empresas: EmpresaConDominios[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+}
+
+export interface DominioEmpresa {
+  id: number;
+  dominio: string;
+  estado: EstadoDominioEmpresa;
+  registroDns: { nombre: string; valor: string } | null;
+  iniciadoPor: string;
+  iniciadoEn: string;
+  venceEn: string;
+  verificadoPor: string | null;
+  verificadoEn: string | null;
+  retiradoPor: string | null;
+  retiradoEn: string | null;
+  motivoRetiro: string | null;
+}
+
+export interface DominiosDeEmpresa {
+  id: number;
+  nombre: string;
+  consultaDisponible: boolean;
+  dominios: DominioEmpresa[];
+}
+
+export interface SolicitudDominioEmpresa {
+  dominio: string;
+}
+
+export interface ResultadoDominioEmpresa {
+  id: number;
+  estado: EstadoDominioEmpresa;
 }
 
 export interface RechazoTelefonoRegistrado {

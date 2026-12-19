@@ -34,6 +34,10 @@ import { AvisosPlataformaService } from './avisos-vinculo/avisos-plataforma.serv
 import { ColaCorreoController } from './cola-correo/cola-correo.controller';
 import { ColaCorreoRepository } from './cola-correo/cola-correo.repository';
 import { ColaCorreoService } from './cola-correo/cola-correo.service';
+import { ConsultaDnsService } from './dominios/consulta-dns.service';
+import { DominiosPlataformaController } from './dominios/dominios-plataforma.controller';
+import { DominiosPlataformaRepository } from './dominios/dominios-plataforma.repository';
+import { DominiosPlataformaService } from './dominios/dominios-plataforma.service';
 import { CorreoCobrosController } from './correo-cobros/correo-cobros.controller';
 import { CorreoCobrosRepository } from './correo-cobros/correo-cobros.repository';
 import { CorreoCobrosService } from './correo-cobros/correo-cobros.service';
@@ -73,6 +77,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PlanesPlataformaController,
     SuscripcionesPlataformaController,
     CorreoCobrosController,
+    DominiosPlataformaController,
     ReclamosPlataformaController,
     RecuperacionesPlataformaController,
     CorreccionesVinculoController,
@@ -93,6 +98,9 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     CierreTerminacionesService,
     CorreoCobrosRepository,
     CorreoCobrosService,
+    ConsultaDnsService,
+    DominiosPlataformaRepository,
+    DominiosPlataformaService,
     MfaPlataformaRepository,
     MfaPlataformaService,
     PasskeysPlataformaService,

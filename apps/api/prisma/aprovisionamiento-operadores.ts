@@ -17,6 +17,7 @@ import {
   type SalidaTerminal,
 } from './entrada-sin-eco';
 import {
+  combinaDominios,
   esPermisoPlataforma,
   mezclaSoporteYEmpresas,
   PERMISOS_PLATAFORMA,
@@ -167,6 +168,11 @@ export function analizarPermisos(valor: string): string[] {
   if (texto === '' || desconocidos.length > 0) {
     throw new ErrorAprovisionamiento(
       `Permisos no reconocidos. Usa "ninguno" o una lista separada por comas de: ${PERMISOS_PLATAFORMA.join(', ')}.`,
+    );
+  }
+  if (combinaDominios(permisos)) {
+    throw new ErrorAprovisionamiento(
+      'La verificación de dominios es una función separada: usa un operador sin ningún otro permiso.',
     );
   }
   if (mezclaSoporteYEmpresas(permisos)) {

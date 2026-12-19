@@ -3,6 +3,7 @@ import type {
   DetalleCasoReclamo,
   DetalleCorreccionVinculo,
   DetalleRecuperacion,
+  DominiosDeEmpresa,
   EstadoCasoReclamo,
   EstadoCorreccionVinculo,
   EstadoMfaOperador,
@@ -15,6 +16,7 @@ import type {
   PaginaCasosReclamo,
   PaginaCorreccionesVinculo,
   PaginaRechazosTelefono,
+  PaginaEmpresasDominios,
   PaginaRecuperaciones,
   PaginaSolicitudesSeparacion,
   RegistroTotpCuenta,
@@ -22,6 +24,7 @@ import type {
   ResultadoCierreRegistrado,
   ResultadoCorreccionVinculo,
   ResultadoDecisionRecuperacion,
+  ResultadoDominioEmpresa,
   ResultadoReanudacionCola,
   ResultadoReenvioAviso,
   SolicitudAprobacionCorreccion,
@@ -53,6 +56,13 @@ export const clavesSoporte = {
   },
   recuperaciones: function (estado: EstadoRecuperacion | '', pagina: number) {
     return ['plataforma', 'recuperaciones', { estado, pagina }] as const;
+  },
+  dominios: ['plataforma', 'dominios'] as const,
+  empresasDominios: function (nombre: string, pagina: number) {
+    return ['plataforma', 'dominios', { nombre, pagina }] as const;
+  },
+  dominiosEmpresa: function (empresaId: number) {
+    return ['plataforma', 'dominios', empresaId] as const;
   },
   recuperacion: function (id: number) {
     return ['plataforma', 'recuperaciones', id] as const;
@@ -201,6 +211,36 @@ export function aprobarRecuperacion(
   solicitud: SolicitudAprobacionRecuperacion,
 ): Promise<ResultadoDecisionRecuperacion> {
   return enviar(`recuperaciones/${id}/aprobacion`, solicitud);
+}
+
+export function listarEmpresasDominios(
+  nombre: string,
+  pagina: number,
+): Promise<PaginaEmpresasDominios> {
+  const parametros = new URLSearchParams({ pagina: String(pagina) });
+  if (nombre) {
+    parametros.set('nombre', nombre);
+  }
+  return consultar(`dominios/empresas?${parametros.toString()}`);
+}
+
+export function obtenerDominiosEmpresa(empresaId: number): Promise<DominiosDeEmpresa> {
+  return consultar(`dominios/empresas/${empresaId}`);
+}
+
+export function iniciarDominio(
+  empresaId: number,
+  dominio: string,
+): Promise<ResultadoDominioEmpresa> {
+  return enviar(`dominios/empresas/${empresaId}`, { dominio });
+}
+
+export function verificarDominio(id: number): Promise<ResultadoDominioEmpresa> {
+  return enviar(`dominios/${id}/verificacion`);
+}
+
+export function retirarDominio(id: number, motivo: string): Promise<ResultadoDominioEmpresa> {
+  return enviar(`dominios/${id}/retiro`, { motivo });
 }
 
 export function revisarCaso(

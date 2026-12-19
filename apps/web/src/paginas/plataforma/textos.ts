@@ -7,6 +7,7 @@ import type {
   EstadoCasoReclamo,
   EstadoComercial,
   EstadoCorreccionVinculo,
+  EstadoDominioEmpresa,
   EstadoOperativoEmpresa,
   EstadoRecuperacion,
   EstadoSolicitudSeparacion,
@@ -40,6 +41,7 @@ export const RUTA_EMPRESAS = '/plataforma/empresas';
 export const RUTA_NUEVA_EMPRESA = '/plataforma/empresas/nueva';
 export const RUTA_RECLAMOS = '/plataforma/reclamos';
 export const RUTA_RECUPERACIONES = '/plataforma/recuperaciones';
+export const RUTA_DOMINIOS = '/plataforma/dominios';
 export const RUTA_CORRECCIONES = '/plataforma/correcciones-vinculo';
 export const RUTA_SOLICITUDES = '/plataforma/correcciones-vinculo/solicitudes';
 export const RUTA_REVINCULAR = '/plataforma/correcciones-vinculo/revincular';
@@ -56,6 +58,7 @@ export const PERMISO_APROBAR = 'plataforma.reclamos.aprobar';
 export const PERMISO_RECUPERACIONES_VER = 'plataforma.recuperaciones.ver';
 export const PERMISO_RECUPERACIONES_REVISAR = 'plataforma.recuperaciones.revisar';
 export const PERMISO_RECUPERACIONES_APROBAR = 'plataforma.recuperaciones.aprobar';
+export const PERMISO_DOMINIOS = 'plataforma.dominios.gestionar';
 export const PERMISO_REENVIAR = 'plataforma.avisos_vinculo.reenviar';
 export const PERMISO_CERRAR = 'plataforma.avisos_vinculo.cerrar';
 export const PERMISO_REANUDAR = 'plataforma.cola_correo.reanudar';
@@ -301,6 +304,20 @@ export const VARIANTE_ESTADO_RECUPERACION: Record<EstadoRecuperacion, VarianteEt
   anulada: 'neutra',
 };
 
+export const TEXTO_ESTADO_DOMINIO: Record<EstadoDominioEmpresa, string> = {
+  pendiente: 'Por verificar',
+  vencido: 'Vencido sin verificar',
+  verificado: 'Verificado',
+  retirado: 'Retirado',
+};
+
+export const VARIANTE_ESTADO_DOMINIO: Record<EstadoDominioEmpresa, VarianteEtiqueta> = {
+  pendiente: 'advertencia',
+  vencido: 'neutra',
+  verificado: 'exito',
+  retirado: 'neutra',
+};
+
 export const TEXTO_PERFIL_RECUPERACION: Record<PerfilRecuperacion, string> = {
   empleado: 'Empleado',
   administrador_tienda: 'Administrador de tienda',
@@ -317,6 +334,10 @@ export const TEXTO_IMPEDIMENTO_RECUPERACION: Record<ImpedimentoRecuperacion, str
   sin_prueba_de_contacto: 'No se demostró el control del correo de recuperación.',
   sin_codigo_guardado:
     'La cuenta es administrativa y no se demostró un código de recuperación guardado.',
-  independencia_sin_regla:
-    'Es la única persona que administra la empresa y no hay una forma aprobada de comprobar que su correo de recuperación es independiente de ella. Solo se puede rechazar.',
+  sin_dominio_verificado:
+    'Es la única persona que administra la empresa y la empresa no tiene un dominio corporativo verificado. Solo se puede rechazar.',
+  dominio_no_admitido:
+    'Es la única persona que administra la empresa y no se puede comprobar el dominio de su correo de recuperación. Solo se puede rechazar.',
+  dominio_corporativo:
+    'Es la única persona que administra la empresa y su correo de recuperación es de un dominio de la empresa. Solo se puede rechazar.',
 };

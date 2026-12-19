@@ -155,6 +155,9 @@ export function admiteCorreosRecuperacion(clase: ClaseUsuario): boolean {
 
 export type SituacionCorreoRecuperacion = 'en_espera' | 'disponible' | 'saliente';
 
+export type ImpedimentoIndependencia =
+  'sin_dominio_verificado' | 'dominio_no_admitido' | 'dominio_corporativo';
+
 export interface CorreoRecuperacion {
   id: number;
   correo: string;
@@ -162,6 +165,7 @@ export interface CorreoRecuperacion {
   verificadoEn: string;
   disponibleDesde: string;
   vigenteHasta: string | null;
+  impedimento: ImpedimentoIndependencia | null;
 }
 
 export interface CorreoRecuperacionPendiente {
@@ -174,6 +178,7 @@ export interface EstadoCorreosRecuperacion {
   correos: CorreoRecuperacion[];
   pendiente: CorreoRecuperacionPendiente | null;
   factores: EstadoMfaCuenta | null;
+  administradorUnico: { recuperacionPendiente: boolean } | null;
 }
 
 export interface SolicitudCorreoRecuperacion {

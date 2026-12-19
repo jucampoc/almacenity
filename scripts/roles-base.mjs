@@ -18,6 +18,7 @@ export const TABLAS_SIN_ACCESO_APP = [
   'aprobaciones_reclamo_operador',
   'revisiones_recuperacion_operador',
   'aprobaciones_recuperacion_operador',
+  'dominios_empresa',
   'correcciones_vinculo_operador',
   'aprobaciones_correccion_operador',
   'reenvios_aviso_vinculo',
@@ -50,6 +51,7 @@ export const FUNCIONES_APP = [
   'aviso_suscripcion_panel()',
   'perfil_para_recuperar(integer)',
   'completar_recuperacion_cuenta(integer)',
+  'condicion_correo_recuperacion(integer, text)',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = [
   'empresas',
@@ -123,6 +125,12 @@ export const FUNCIONES_PLATAFORMA = [
   'consultar_recuperacion_operador(text, integer)',
   'revisar_recuperacion_operador(text, integer, text, text)',
   'aprobar_recuperacion_operador(text, integer, text, text, text)',
+  'empresas_dominios_operador(text, text, integer, integer)',
+  'dominios_empresa_operador(text, integer)',
+  'iniciar_dominio_empresa_operador(text, integer, text, text)',
+  'dominio_por_verificar_operador(text, integer)',
+  'verificar_dominio_empresa_operador(text, integer, text[])',
+  'retirar_dominio_empresa_operador(text, integer, text)',
   'cambios_contacto_reclamo_operador(text, integer)',
   'consultar_solicitudes_separacion_operador(text, integer, text, integer, integer)',
   'consultar_correcciones_vinculo_operador(text, integer, integer, integer, text, text, integer, integer)',

@@ -2,10 +2,12 @@ import { Navigate } from 'react-router';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import {
+  PERMISO_DOMINIOS,
   PERMISO_EMPRESAS_VER,
   PERMISO_RECHAZOS,
   PERMISO_RECUPERACIONES_VER,
   PERMISO_VER,
+  RUTA_DOMINIOS,
   RUTA_EMPRESAS,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
@@ -28,6 +30,9 @@ export function PaginaInicioPlataforma() {
   }
   if (permisos.includes(PERMISO_RECHAZOS)) {
     return <Navigate to={RUTA_RECHAZOS} replace />;
+  }
+  if (permisos.includes(PERMISO_DOMINIOS)) {
+    return <Navigate to={RUTA_DOMINIOS} replace />;
   }
   return <EstadoVacio mensaje="Tu cuenta de operador no tiene funciones asignadas." />;
 }

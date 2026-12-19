@@ -1,3 +1,5 @@
+import type { ImpedimentoIndependencia } from '@almacenity/tipos';
+
 export const PROPOSITO_CORREO_RECUPERACION = 'correo_recuperacion';
 
 export const MENSAJE_RECUPERACION_NO_APLICA =
@@ -20,6 +22,26 @@ export const MENSAJE_RECUPERACION_CODIGO_NO_VALIDO =
   'El código no es válido o ya venció. Revisa el correo o pide uno nuevo.';
 export const MENSAJE_RECUPERACION_VERIFICADO =
   'La dirección quedó verificada. Podrá usarse para recuperar tu cuenta dentro de 24 horas.';
+
+export const MENSAJE_RECUPERACION_PENDIENTE =
+  'Hay una recuperación de tu cuenta en curso y mientras tanto no puedes cambiar tus correos de recuperación. Si no la pediste, cambia tu contraseña: eso la detiene.';
+
+const MENSAJES_INDEPENDENCIA: Record<ImpedimentoIndependencia, string> = {
+  sin_dominio_verificado:
+    'Eres la única persona que administra la empresa y la empresa no tiene un dominio corporativo verificado. Por eso tu cuenta no se puede recuperar con este correo. Tu acceso actual no cambia.',
+  dominio_no_admitido:
+    'Eres la única persona que administra la empresa y no se puede comprobar el dominio de ese correo. Usa una dirección de otro dominio.',
+  dominio_corporativo:
+    'Eres la única persona que administra la empresa y ese correo es de un dominio de la empresa. Usa una dirección de un dominio distinto.',
+};
+
+export function mensajeIndependencia(impedimento: ImpedimentoIndependencia): string {
+  return MENSAJES_INDEPENDENCIA[impedimento];
+}
+
+export function impideRegistrar(impedimento: ImpedimentoIndependencia | null): boolean {
+  return impedimento === 'dominio_no_admitido' || impedimento === 'dominio_corporativo';
+}
 
 export function enmascararCorreo(correo: string): string {
   const separador = correo.lastIndexOf('@');

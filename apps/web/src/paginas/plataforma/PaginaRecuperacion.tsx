@@ -74,6 +74,13 @@ function DatosSolicitud({ solicitud }: PropiedadesSolicitud) {
         Una llamada, el teléfono heredado, un documento o la confirmación de la empresa solo
         corroboran: no reemplazan estas pruebas.
       </p>
+      {solicitud.perfil === 'administrador_unico' && (
+        <p className="text-cuerpo text-texto">
+          El sistema solo comprueba que el correo de recuperación sea de un dominio distinto de los
+          verificados de la empresa. Eso no demuestra quién controla el buzón ni que sea
+          independiente de la empresa.
+        </p>
+      )}
     </section>
   );
 }

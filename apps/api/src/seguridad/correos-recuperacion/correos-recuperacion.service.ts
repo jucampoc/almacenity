@@ -21,6 +21,7 @@ import { CodigosCuentaRepository } from '../codigos-cuenta/codigos-cuenta.reposi
 import { enUsoPorOtraCuenta } from '../cuentas/direcciones-empresa';
 import { ReautenticacionCuentaService } from '../cuentas/reautenticacion-cuenta.service';
 import { TareasCuentasService } from '../cuentas/tareas-cuentas';
+import type { Transaccion } from '../seguridad.repository';
 import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
 import { MENSAJE_ENVIO_NO_DISPONIBLE } from '../enlaces/mensajes-enlaces';
@@ -36,18 +37,24 @@ import {
 } from '../registro-clientes/reglas-registro-clientes';
 import { avisarDirecciones } from './avisar-direcciones';
 import {
+  condicionDeCorreo,
   CorreosRecuperacionRepository,
   direccionesDeAviso,
+  rechazadaPorIndependencia,
+  type CondicionCorreo,
   type CuentaRecuperacion,
 } from './correos-recuperacion.repository';
 import {
   enmascararCorreo,
+  impideRegistrar,
+  mensajeIndependencia,
   MENSAJE_RECUPERACION_CODIGO_NO_VALIDO,
   MENSAJE_RECUPERACION_CORREO_ACCESO,
   MENSAJE_RECUPERACION_INEXISTENTE,
   MENSAJE_RECUPERACION_MAXIMO,
   MENSAJE_RECUPERACION_NO_APLICA,
   MENSAJE_RECUPERACION_NO_REGISTRADO,
+  MENSAJE_RECUPERACION_PENDIENTE,
   MENSAJE_RECUPERACION_REPETIDO,
   MENSAJE_RECUPERACION_SESION_CENTRAL,
   MENSAJE_RECUPERACION_SIN_MFA,
@@ -66,10 +73,25 @@ async function convertirDireccionOcupada<T>(operacion: Promise<T>): Promise<T> {
   try {
     return await operacion;
   } catch (error) {
-    if (violaDireccionDeEmpresa(restriccionUnica(error))) {
+    if (violaDireccionDeEmpresa(restriccionUnica(error)) || rechazadaPorIndependencia(error)) {
       throw new ConflictException(MENSAJE_RECUPERACION_NO_REGISTRADO);
     }
     throw error;
+  }
+}
+
+async function exigirIndependencia(
+  tx: Transaccion,
+  usuarioId: number,
+  correo: string,
+  reemplaza: boolean,
+): Promise<void> {
+  const condicion = await condicionDeCorreo(tx, usuarioId, correo);
+  if (reemplaza && condicion.recuperacionPendiente) {
+    throw new ConflictException(MENSAJE_RECUPERACION_PENDIENTE);
+  }
+  if (condicion.impedimento && impideRegistrar(condicion.impedimento)) {
+    throw new ConflictException(mensajeIndependencia(condicion.impedimento));
   }
 }
 
@@ -104,9 +126,18 @@ export class CorreosRecuperacionService {
       const pendiente = await repositorio.pendiente(tx, cuenta);
       const venceEn = await repositorio.vencimientoCodigo(tx, cuenta);
       const ahora = new Date();
+      const condiciones = new Map<number, CondicionCorreo>();
+      for (const vigente of vigentes) {
+        condiciones.set(vigente.id, await condicionDeCorreo(tx, cuenta.usuarioId, vigente.correo));
+      }
+      const general = await condicionDeCorreo(tx, cuenta.usuarioId, '');
       return {
+        administradorUnico: general.administradorUnico
+          ? { recuperacionPendiente: general.recuperacionPendiente }
+          : null,
         correos: vigentes.map(function (vigente) {
           return {
+            impedimento: condiciones.get(vigente.id)?.impedimento ?? null,
             id: vigente.id,
             correo: enmascararCorreo(vigente.correo),
             situacion: situacionDe(vigente, ahora),
@@ -164,7 +195,7 @@ export class CorreosRecuperacionService {
     const venceEn = new Date(Date.now() + VIGENCIA_CODIGO_REGISTRO_MS);
     const repositorio = this.repositorio;
     const codigos = this.codigos;
-    const disponible = await repositorio.enEmpresa(empresaId, async function (tx) {
+    const registro = repositorio.enEmpresa(empresaId, async function (tx) {
       const bloqueada = await repositorio.bloquearCuenta(tx, cuenta);
       if (!bloqueada) {
         throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
@@ -193,6 +224,7 @@ export class CorreosRecuperacionService {
       ) {
         throw new ConflictException(MENSAJE_RECUPERACION_INEXISTENTE);
       }
+      await exigirIndependencia(tx, usuarioId, correo, reemplazaId !== null);
       await repositorio.registrarPendiente(tx, cuenta, correo, reemplazaId, conFactor);
       await codigos.emitir(
         tx,
@@ -204,6 +236,7 @@ export class CorreosRecuperacionService {
       );
       return !(await enUsoPorOtraCuenta(tx, empresaId, correo, usuarioId));
     });
+    const disponible = await convertirDireccionOcupada(registro);
     if (disponible) {
       await this.envio.enviarCodigoCorreoRecuperacion(correo, codigo, venceEn);
     } else {
@@ -247,6 +280,7 @@ export class CorreosRecuperacionService {
       if (bloqueada.correo === direccion.correo) {
         throw new ConflictException(MENSAJE_RECUPERACION_CORREO_ACCESO);
       }
+      await exigirIndependencia(tx, usuarioId, direccion.correo, direccion.reemplazaId !== null);
       const anteriores = await direccionesDeAviso(tx, cuenta);
       await codigos.usar(tx, pendiente.id);
       await repositorio.verificar(tx, cuenta, direccion);

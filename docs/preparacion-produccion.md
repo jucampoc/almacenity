@@ -220,9 +220,11 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 | Consultar rechazos por teléfono | `plataforma.rechazos_telefono.ver` |
 | Revisar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.revisar` |
 | Aprobar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.aprobar` |
+| Administrar dominios corporativos | `plataforma.dominios.gestionar` |
 
 - Una persona puede tener varias funciones. Aunque tenga las de revisar y aprobar, la base no le deja aprobar lo que ella misma revisó o propuso.
 - Ninguno de estos permisos de reclamos, recuperaciones, avisos y colas se combina con los de administración de empresas: hace falta otra cuenta de operador.
+- `plataforma.dominios.gestionar` no se combina con ningún otro permiso: la base lo rechaza. Necesita una cuenta de operador propia (D290).
 - Ninguna migración ni script concede permisos por su cuenta. Se asignan con el procedimiento de la sección 8.16, porque el comando reemplaza la lista completa.
 - [ ] Anotar quién recibió cada permiso, quién lo autorizó y cuándo. El sistema no guarda ese historial.
 - [ ] Definir qué hacer si una de las dos personas no está: sin la segunda, los casos que exigen aprobación quedan en espera.
@@ -308,15 +310,22 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [x] Aprobar la matriz de evidencia por perfil que exige D240. **Resuelto por D284 y D285** (sección 8.30 de `autenticacion-centralizada.md`).
 - [x] Decidir los detalles del contacto de recuperación que D242 dejó abiertos. **Resuelto por D245:** correo secundario, sesión central, MFA en las cuentas administrativas, espera de 24 horas y avisos a las direcciones verificadas.
 - [x] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta. **Resuelto por D246:** una sola cuenta por empresa, sin coincidir con ningún correo de acceso de ella; entre empresas puede repetirse. Implementado y probado en una base desechable.
-- [ ] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242, D286). **Criterio aprobado en D289, sin implementar; la recuperación de esas cuentas sigue bloqueada.** Un dominio distinto no demuestra por sí solo quién controla el buzón.
-- [ ] Definir el dato del dominio corporativo de cada empresa: quién lo registra, cómo se comprueba, quién lo cambia y qué pasa con las empresas que no tienen uno (D289, sección 8.31). **Sin definir.**
+- [x] Definir cómo se comprueba que el contacto del Administrador único es independiente de la empresa (D241, D242, D286). **Resuelto por D289 y D290; implementado, sin probar** (sección 8.31). Un dominio distinto no demuestra por sí solo quién controla el buzón.
+- [x] Definir el dato del dominio corporativo de cada empresa: quién lo registra, cómo se comprueba, quién lo cambia y qué pasa con las empresas que no tienen uno. **Resuelto por D290; implementado, sin probar** (sección 8.31).
+- [ ] Aplicar `20270216120000_dominios_corporativos` y ejecutar `db:roles` antes de desplegar esa versión de la API. Sin ella fallan los correos de recuperación, la recuperación central y el panel de dominios. **Sin aplicar.**
+- [ ] Elegir servidores DNS de confianza y ponerlos en `DOMINIOS_DNS_SERVIDORES`. **Sin configurar.** Sin ellos no se verifica ningún dominio. La API no valida DNSSEC.
+- [ ] Designar a quien administra los dominios y crear su cuenta de operador (D290). **Sin designar.**
+- [ ] Registrar **todos** los dominios de correo de cada empresa, empezando por el principal. Con uno solo verificado ya se habilita la recuperación del Administrador único. **Sin hacer.**
+- [ ] Confirmar las 72 horas de vigencia del desafío, que son un valor técnico. **Sin aprobar.**
+- [ ] Decidir si los dominios verificados se vuelven a comprobar cada cierto tiempo. **Sin decidir.** Hoy siguen verificados hasta que se retiren.
+- [ ] Probar la verificación de dominios y la regla del Administrador único antes de habilitarlas. **Sin probar.**
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270203120000_codigos_recuperacion_con_sal` antes de desplegar esa versión de la API. Sin ella, crear o reemplazar códigos falla. **Sin aplicar.**
 - [x] Limitar a 100 los fallos consecutivos de los códigos guardados (D244). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Aplicar `20270204120000_limite_fallos_codigos_recuperacion` antes de desplegar esa versión de la API. Sin ella, la API falla al consultar usuarios. **Sin aplicar.**
 - [ ] Decidir si los avisos de seguridad se reintentan y qué contacto de soporte llevan. **Sin decidir.** Ya llegan a todas las direcciones verificadas de la cuenta (D245).
-- [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243, D284). **Implementada, sin probar.** No cubre al Administrador único (D286).
+- [ ] Implementar la recuperación de las cuentas administrativas con dos pruebas, además de las dos aprobaciones del soporte (D243, D284). **Implementada, sin probar.** Cubre al Administrador único solo si su empresa tiene un dominio verificado (D289, D290).
 - [x] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Resuelto por D284 y D287:** no se recupera por el soporte y conserva temporalmente el acceso por teléfono.
 - [x] Implementar el registro, la verificación y el cambio de los correos de recuperación (D242, D245). **Implementado y probado en una base desechable** (sección 8.27). Sin revisión visual.
 - [ ] Aplicar `20270205120000_correos_recuperacion_cuenta` antes de desplegar esa versión de la API. Sin ella fallan el canje de códigos guardados, la lista nueva y el cambio del correo de acceso. **Sin aplicar.**

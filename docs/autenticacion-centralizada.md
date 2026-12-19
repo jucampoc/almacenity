@@ -4,13 +4,13 @@ Estado: **diseño aprobado; las entregas 1 a 4 de la sección 8 están en el có
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D253 y D284 a D289, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D253 y D284 a D290, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D289)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D290)
 
 **Terminología (D118, aprobada; en la interfaz, sin implementar).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -95,7 +95,7 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **MFA de desarrolladores (D152).** La clase `desarrollador` pasa MFA antes de entrar al panel, sin convertirse en administradora de empresa (D148).
 - **Código inicial (D153).** El subdominio actual es el código inicial solo si cumple D146 y no está reservado por D21; si no, un operador asigna uno válido, único y estable. Los nombres reservados de D21 también valen para el código, que sigue siendo público, no secreto y sin conceder acceso.
 
-**Decisiones aprobadas registradas después (D154 a D253 y D284 a D289).**
+**Decisiones aprobadas registradas después (D154 a D253 y D284 a D290).**
 
 - **Perfiles de clientes inactivos (D154).** Desactivar un perfil conserva el perfil y su historial de pedidos y no borra datos. La cuenta de acceso sigue funcionando, pero no puede comprar con ese perfil mientras esté inactivo. El Administrador de la empresa puede reactivarlo. El teléfono de contacto de un perfil inactivo puede usarse en otro perfil; el teléfono no identifica ni vincula cuentas. El reclamo de perfiles sigue D151.
 - **Encargada y `clientes.gestionar` (D155).** El permiso no es predeterminado del rol Encargada; el Administrador de la empresa puede asignárselo explícitamente en su empresa. Sigue limitado a la empresa y se valida en la API.
@@ -199,10 +199,11 @@ Aprobado por el dueño del producto el 2026-12-02, sin implementar. Reemplaza la
 - **Google al cambiar la contraseña (D253).** Cuando la persona cambia y confirma correctamente su contraseña desde su perfil, también se desvincula Google. Ocurre únicamente al completar el cambio: si la solicitud falla, se rechaza o no cambia la contraseña, el vínculo se conserva. Al completarlo se elimina el vínculo, se revocan todas las sesiones y los JWT heredados de la cuenta y se envía un aviso a los correos verificados disponibles, sin datos de Google. Después, la persona puede vincular Google otra vez con el flujo aprobado. El restablecimiento de D252 no cambia. Amplía D252, cuyo texto se conserva.
 - **Matriz de evidencia aprobada por perfil (D284).** Queda aprobada la matriz de evidencia que exige D240. Para un empleado basta el código enviado a un correo de recuperación registrado y verificado antes de la solicitud, con la revisión y la aprobación de dos personas autorizadas y distintas del soporte. Para el Administrador de tienda, el Administrador de la empresa y el Administrador único se exige ese código y, además, un código de recuperación guardado, de un solo uso, con las mismas dos aprobaciones. Las aprobaciones no reemplazan ninguna prueba. Precisa D237 a D243. Estado: implementada, sin probar; migraciones sin aplicar (sección 8.30).
 - **Evidencia que solo corrobora (D285).** P2, P4, P6 y P8 de la propuesta, el teléfono heredado y la confirmación de la empresa son solo corroboración: no prueban la titularidad por sí solos. Precisa D239 a D242. Estado: implementada, sin probar: ninguna sustituye una prueba; migraciones sin aplicar (sección 8.30).
-- **Independencia del correo del Administrador único (D286).** El correo de recuperación de un Administrador único debe ser independiente de la empresa y esa independencia debe poder comprobarse. No se asume que un dominio personal baste. Precisa D241 a D243 y D245. Estado: cómo se comprueba, sin definir; por eso su recuperación está bloqueada (sección 8.30).
+- **Independencia del correo del Administrador único (D286).** El correo de recuperación de un Administrador único debe ser independiente de la empresa y esa independencia debe poder comprobarse. No se asume que un dominio personal baste. Precisa D241 a D243 y D245. Estado: cómo se comprueba lo fijan D289 y D290 (sección 8.31).
 - **Sin contacto verificado previamente (D287).** A quien perdió sus factores y no tiene un contacto de recuperación verificado previamente no se le concede acceso central con solo un documento de identidad, una llamada telefónica o la aprobación del soporte. Conserva temporalmente el acceso heredado por teléfono y no recibe acceso central hasta acreditar la titularidad por un método aprobado. No hay otra vía y no se inventa ninguna para eludir este límite. Precisa D237 a D242. Estado: se cumple: no existe ninguna vía alternativa (sección 8.30).
-- **Alcance de la recuperación central (D288).** La recuperación y su revisión por dos personas distintas cubren los perfiles de D240 y D243: empleado, Administrador de tienda, Administrador de la empresa y Administrador único. Las cuentas de clientes y la clase `desarrollador` quedan fuera y no se habilitan por analogía. Precisa D240, D242 y D243. Estado: implementada, sin probar, salvo el Administrador único (D286); migraciones sin aplicar (sección 8.30).
-- **Criterio de independencia del correo del Administrador único (D289).** El correo de recuperación del Administrador único se registra y se verifica mientras la persona todavía tiene acceso a la cuenta, con la espera de 24 horas de D245. Debe ser distinto del correo de acceso y pertenecer a un dominio diferente del dominio corporativo registrado para la empresa. No puede cambiarse mientras haya una recuperación pendiente; si se cambia, debe verificarse de nuevo y cumplir la espera de D245. Si no cumple los criterios, no se habilita la recuperación central y la cuenta conserva el acceso heredado por teléfono. Se mantienen las dos aprobaciones del soporte, y la confirmación de la empresa no sustituye la comprobación del contacto. El dominio corporativo no se sustituye por el subdominio ni por el código de empresa, ni se infiere de los correos de usuarios. Un dominio distinto no demuestra por sí solo quién controla el buzón. Precisa D286. Estado: sin implementar: no existe un dato confiable del dominio corporativo de la empresa (sección 8.31).
+- **Alcance de la recuperación central (D288).** La recuperación y su revisión por dos personas distintas cubren los perfiles de D240 y D243: empleado, Administrador de tienda, Administrador de la empresa y Administrador único. Las cuentas de clientes y la clase `desarrollador` quedan fuera y no se habilitan por analogía. Precisa D240, D242 y D243. Estado: implementada, sin probar, también el Administrador único desde D290; migraciones sin aplicar (sección 8.30).
+- **Criterio de independencia del correo del Administrador único (D289).** El correo de recuperación del Administrador único se registra y se verifica mientras la persona todavía tiene acceso a la cuenta, con la espera de 24 horas de D245. Debe ser distinto del correo de acceso y pertenecer a un dominio diferente del dominio corporativo registrado para la empresa. No puede cambiarse mientras haya una recuperación pendiente; si se cambia, debe verificarse de nuevo y cumplir la espera de D245. Si no cumple los criterios, no se habilita la recuperación central y la cuenta conserva el acceso heredado por teléfono. Se mantienen las dos aprobaciones del soporte, y la confirmación de la empresa no sustituye la comprobación del contacto. El dominio corporativo no se sustituye por el subdominio ni por el código de empresa, ni se infiere de los correos de usuarios. Un dominio distinto no demuestra por sí solo quién controla el buzón. Precisa D286. Estado: implementada, sin probar; migración sin aplicar (sección 8.31).
+- **Dominios corporativos verificados por DNS (D290).** Una empresa puede tener varios dominios corporativos verificados. Un dominio se verifica con un desafío aleatorio publicado como TXT en su DNS y solo queda verificado después de comprobar que el valor publicado coincide. El desafío es de un solo uso, vence, está ligado a la empresa y al dominio exactos y no revela datos de recuperación. Lo inicia un operador de plataforma con un permiso explícito, que no se combina con permisos de soporte ni comerciales; se registra quién lo inició y quién y cuándo lo verificó, y se conserva un historial auditable de altas, cambios y retiros. Los subdominios de un dominio verificado son parte de él, y los dominios se normalizan para evitar comparaciones ambiguas. El correo de recuperación del Administrador único debe ser distinto del de acceso, y su dominio no puede ser un dominio verificado de la empresa ni uno de sus subdominios. Sin un dominio verificable, su recuperación central sigue bloqueada y conserva el acceso heredado por teléfono. No sirven como sustitutos el dominio de Almacenity, el código de empresa, el subdominio asignado por Almacenity ni los correos de usuarios. Un dominio diferente no demuestra quién controla el buzón ni que este sea independiente de la empresa, y la verificación DNS no es prueba de control del correo. Se mantienen las dos aprobaciones del soporte. Precisa D289. Estado: implementada, sin probar; migración sin aplicar (sección 8.31).
 
 **Datos personales.** Los correos, los datos de contacto y las compras vinculados a personas son datos personales. Por eso los permisos limitan su acceso por empresa y por función (D103, D104), y los textos legales de tratamiento de datos siguen pendientes (sección 7.2).
 
@@ -1013,10 +1014,11 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D253 | *Aprobada el 2026-12-18; implementada y probada en una base desechable con un Google simulado, sin migración nueva (sección 8.28).* Google al cambiar la contraseña: cuando la persona cambia y confirma correctamente su contraseña desde su perfil, también se desvincula Google. Ocurre únicamente al completar el cambio: si la solicitud falla, se rechaza o no cambia la contraseña, el vínculo se conserva. Al completarlo se elimina el vínculo, se revocan todas las sesiones y los JWT heredados de la cuenta y se envía un aviso a los correos verificados disponibles, sin datos de Google. Después, la persona puede vincular Google otra vez con el flujo aprobado. El restablecimiento de D252 no cambia. Amplía D252, cuyo texto se conserva |
 | D284 | *Aprobada el 2026-12-19; implementada, sin probar; migraciones sin aplicar (sección 8.30).* Matriz de evidencia aprobada por perfil: queda aprobada la matriz de evidencia que exige D240. Para un empleado basta el código enviado a un correo de recuperación registrado y verificado antes de la solicitud, con la revisión y la aprobación de dos personas autorizadas y distintas del soporte. Para el Administrador de tienda, el Administrador de la empresa y el Administrador único se exige ese código y, además, un código de recuperación guardado, de un solo uso, con las mismas dos aprobaciones. Las aprobaciones no reemplazan ninguna prueba. Precisa D237 a D243 |
 | D285 | *Aprobada el 2026-12-19; implementada, sin probar: ninguna sustituye una prueba; migraciones sin aplicar (sección 8.30).* Evidencia que solo corrobora: P2, P4, P6 y P8 de la propuesta, el teléfono heredado y la confirmación de la empresa son solo corroboración: no prueban la titularidad por sí solos. Precisa D239 a D242 |
-| D286 | *Precisada por D289.* *Aprobada el 2026-12-19; cómo se comprueba, sin definir; por eso su recuperación está bloqueada (sección 8.30).* Independencia del correo del Administrador único: el correo de recuperación de un Administrador único debe ser independiente de la empresa y esa independencia debe poder comprobarse. No se asume que un dominio personal baste. Precisa D241 a D243 y D245 |
+| D286 | *Precisada por D289 y D290.* *Aprobada el 2026-12-19; cómo se comprueba lo fijan D289 y D290 (sección 8.31).* Independencia del correo del Administrador único: el correo de recuperación de un Administrador único debe ser independiente de la empresa y esa independencia debe poder comprobarse. No se asume que un dominio personal baste. Precisa D241 a D243 y D245 |
 | D287 | *Aprobada el 2026-12-19; se cumple: no existe ninguna vía alternativa (sección 8.30).* Sin contacto verificado previamente: a quien perdió sus factores y no tiene un contacto de recuperación verificado previamente no se le concede acceso central con solo un documento de identidad, una llamada telefónica o la aprobación del soporte. Conserva temporalmente el acceso heredado por teléfono y no recibe acceso central hasta acreditar la titularidad por un método aprobado. No hay otra vía y no se inventa ninguna para eludir este límite. Precisa D237 a D242 |
-| D288 | *Aprobada el 2026-12-19; implementada, sin probar, salvo el Administrador único (D286); migraciones sin aplicar (sección 8.30).* Alcance de la recuperación central: la recuperación y su revisión por dos personas distintas cubren los perfiles de D240 y D243: empleado, Administrador de tienda, Administrador de la empresa y Administrador único. Las cuentas de clientes y la clase `desarrollador` quedan fuera y no se habilitan por analogía. Precisa D240, D242 y D243 |
-| D289 | *Aprobada el 2026-12-19; sin implementar: no existe un dato confiable del dominio corporativo de la empresa (sección 8.31).* Criterio de independencia del correo del Administrador único: el correo de recuperación del Administrador único se registra y se verifica mientras la persona todavía tiene acceso a la cuenta, con la espera de 24 horas de D245. Debe ser distinto del correo de acceso y pertenecer a un dominio diferente del dominio corporativo registrado para la empresa. No puede cambiarse mientras haya una recuperación pendiente; si se cambia, debe verificarse de nuevo y cumplir la espera de D245. Si no cumple los criterios, no se habilita la recuperación central y la cuenta conserva el acceso heredado por teléfono. Se mantienen las dos aprobaciones del soporte, y la confirmación de la empresa no sustituye la comprobación del contacto. El dominio corporativo no se sustituye por el subdominio ni por el código de empresa, ni se infiere de los correos de usuarios. Un dominio distinto no demuestra por sí solo quién controla el buzón. Precisa D286 |
+| D288 | *Aprobada el 2026-12-19; implementada, sin probar, también el Administrador único desde D290; migraciones sin aplicar (sección 8.30).* Alcance de la recuperación central: la recuperación y su revisión por dos personas distintas cubren los perfiles de D240 y D243: empleado, Administrador de tienda, Administrador de la empresa y Administrador único. Las cuentas de clientes y la clase `desarrollador` quedan fuera y no se habilitan por analogía. Precisa D240, D242 y D243 |
+| D289 | *Precisada por D290.* *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Criterio de independencia del correo del Administrador único: el correo de recuperación del Administrador único se registra y se verifica mientras la persona todavía tiene acceso a la cuenta, con la espera de 24 horas de D245. Debe ser distinto del correo de acceso y pertenecer a un dominio diferente del dominio corporativo registrado para la empresa. No puede cambiarse mientras haya una recuperación pendiente; si se cambia, debe verificarse de nuevo y cumplir la espera de D245. Si no cumple los criterios, no se habilita la recuperación central y la cuenta conserva el acceso heredado por teléfono. Se mantienen las dos aprobaciones del soporte, y la confirmación de la empresa no sustituye la comprobación del contacto. El dominio corporativo no se sustituye por el subdominio ni por el código de empresa, ni se infiere de los correos de usuarios. Un dominio distinto no demuestra por sí solo quién controla el buzón. Precisa D286 |
+| D290 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.31).* Dominios corporativos verificados por DNS: una empresa puede tener varios dominios corporativos verificados. Un dominio se verifica con un desafío aleatorio publicado como TXT en su DNS y solo queda verificado después de comprobar que el valor publicado coincide. El desafío es de un solo uso, vence, está ligado a la empresa y al dominio exactos y no revela datos de recuperación. Lo inicia un operador de plataforma con un permiso explícito, que no se combina con permisos de soporte ni comerciales; se registra quién lo inició y quién y cuándo lo verificó, y se conserva un historial auditable de altas, cambios y retiros. Los subdominios de un dominio verificado son parte de él, y los dominios se normalizan para evitar comparaciones ambiguas. El correo de recuperación del Administrador único debe ser distinto del de acceso, y su dominio no puede ser un dominio verificado de la empresa ni uno de sus subdominios. Sin un dominio verificable, su recuperación central sigue bloqueada y conserva el acceso heredado por teléfono. No sirven como sustitutos el dominio de Almacenity, el código de empresa, el subdominio asignado por Almacenity ni los correos de usuarios. Un dominio diferente no demuestra quién controla el buzón ni que este sea independiente de la empresa, y la verificación DNS no es prueba de control del correo. Se mantienen las dos aprobaciones del soporte. Precisa D289 |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1045,7 +1047,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Parámetros obligatorios de producción** (D215 a D222): `LIMITES_CLAVE`, `CONFIAR_PROXY`, `POSTGRES_ESPERA_CONEXION_MS`, `POSTGRES_ESPERA_CONSULTA_MS`, `POSTGRES_ESPERA_RED_MS` y `LIMITES_ESPERA_OPERACION_MS`, sin valores aprobados.
 - **Destino externo de las alertas** (D211, D219): hay una interfaz, pero ningún adaptador ni destino. Hasta tenerlo, una caída de PostgreSQL puede ocultar rechazos.
 - **Lista completa antes de producción:** `preparacion-produccion.md`, con los responsables por designar.
-- **Recuperación central** (D284 a D288, sección 8.30): implementada, **sin probar** y con sus migraciones sin aplicar. D289 ya fija cómo se comprueba la independencia del correo del Administrador único (D286), pero falta el dato del dominio corporativo de la empresa (sección 8.31); hasta tenerlo, su recuperación está bloqueada. El punto siguiente describe la situación anterior a esas decisiones.
+- **Recuperación central** (D284 a D288, sección 8.30): implementada, **sin probar** y con sus migraciones sin aplicar. Incluye al Administrador único cuando su empresa tiene un dominio corporativo verificado (D289, D290, sección 8.31); sin él, sigue bloqueada. El punto siguiente describe la situación anterior a esas decisiones.
 - **Migración de cuentas** (D134, D147): falta implementar el proceso de revisión central (D237, D238), con la comprobación de identidad de D239 (sección 8.27). **Lo bloquea la matriz de evidencia que exige D240, sin aprobar:** hay una propuesta en `propuesta-matriz-evidencia.md`. D242 ya acepta como evidencia el código a un contacto de recuperación verificado antes; el registro de ese contacto está implementado (D245), pero no su uso para recuperar; en las cuentas administrativas, D243 exige además un código de recuperación guardado. También falta definir la vía excepcional para las cuentas sin factores ni contactos previos (D241). Las aceptaciones en el primer acceso central (D235) y la reversión (D236) ya están implementadas (sección 8.27); los textos siguen pendientes de revisión jurídica (D140, D150).
 - **Proveedor de correo** (D84, D144): no se elige en esta actualización. La implementación usa una interfaz desacoplada para configurarlo después. Bloquea producción.
 - **Soporte central** (D86, D129, D148): acceso mínimo, registro de cada recuperación y sin acceso por defecto a datos comerciales. D239 exige dos personas autorizadas distintas en toda recuperación sin sesión ni factores, también en las cuentas administrativas; antes era solo una recomendación. La designación concreta del equipo y los límites de evidencia y retención son tareas operativas antes de producción. D165 también le asigna los reclamos conflictivos de perfiles, con una segunda aprobación interna para revincular historiales distintos: el mecanismo existe desde D170 (permisos de operador propios, sección 8.9), pero hace falta designar al menos dos personas, una para revisar y otra para aprobar.
@@ -1332,6 +1334,7 @@ Decisiones anteriores a D43 y de D97 a D163 afectadas por D105 a D253:
 | D237 a D242 | Precisadas: sin contacto verificado previamente no hay acceso central ni vía alternativa | D287 |
 | D240, D242, D243 | Precisadas: perfiles incluidos en la recuperación central y cuentas excluidas | D288 |
 | D286 | Precisada: el correo debe ser de un dominio distinto del corporativo registrado para la empresa | D289 |
+| D289 | Precisada: varios dominios verificados por DNS, con sus subdominios incluidos, y bloqueo sin un dominio verificable | D290 |
 | D124, D228 | Precisadas: origen permitido y token fuera de `Referer` y registros | D233 |
 
 ### 7.6 Estado para empezar la implementación
@@ -4252,18 +4255,18 @@ Fallos intermedios: al cambiar el cálculo fallaron 69 pruebas e2e, 7 unitarias 
 | Empleado | Código al correo de recuperación | Dos personas distintas del soporte | Implementada |
 | Administrador de tienda | Ese código y un código de recuperación guardado | Las mismas dos | Implementada |
 | Administrador de la empresa, si hay otro activo | Ese código y un código de recuperación guardado | Las mismas dos | Implementada |
-| Administrador único | Ese código, con un correo independiente de la empresa, y un código de recuperación guardado | Las mismas dos | **Bloqueada** (D286) |
+| Administrador único | Ese código, con un correo independiente de la empresa, y un código de recuperación guardado | Las mismas dos | Implementada si la empresa tiene un dominio verificado; si no, **bloqueada** (D289, D290) |
 | Clientes y clase `desarrollador` | Fuera de alcance (D288) | No aplica | No disponible |
 
 El correo debe cumplir D245: verificado antes de la solicitud, con la espera de 24 horas ya cumplida y todavía vigente. El código guardado debe tener el formato con sal de D243; los anteriores, en SHA-256, no sirven aquí.
 
 **Solo corroboran (D285):** P2, P4, P6, P8, el teléfono heredado y la confirmación de la empresa. El sistema no tiene un campo para presentarlas y ninguna permite aprobar una solicitud sin las pruebas.
 
-**Bloqueo del Administrador único (D286).** *Precisado por D289: el criterio ya está aprobado, pero falta el dato para aplicarlo (sección 8.31). El comportamiento descrito aquí sigue igual.* Ninguna decisión dice cómo se comprueba que su correo es independiente de la empresa, así que el sistema no lo intenta:
+**Administrador único (D286, D289, D290).** La base compara el dominio de su correo de recuperación con los dominios verificados de la empresa (sección 8.31). Si no cumple el criterio, o la empresa no tiene ningún dominio verificado:
 
-- Al confirmar el código recibe un 409 con la explicación. No se gasta ningún código y el caso no llega al soporte.
-- Si la persona queda como única administradora después de dar sus pruebas, el soporte solo puede rechazar la solicitud (`independencia_sin_regla`).
-- Para habilitarla hace falta aprobar ese método.
+- Al pedir la recuperación se responde el mismo 202, no se abre ninguna solicitud y ese correo recibe un aviso en lugar de un código.
+- Si deja de cumplirlo antes de confirmar el código, recibe un 409 con la explicación y no se gasta ningún código guardado.
+- Si la solicitud ya está en revisión, el soporte solo puede rechazarla, y un enlace ya enviado deja de servir.
 
 **Sin vía alternativa (D287).** Estas cuentas no se pueden recuperar por el soporte y conservan temporalmente el acceso por teléfono:
 
@@ -4308,44 +4311,58 @@ Pantallas: `/recuperar-cuenta`, `/completar-recuperacion` y `/plataforma/recuper
 
 **Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable, ya eliminado, las migraciones se aplicaron desde cero y la reversión terminó sin errores. **Sin comprobar:** las funciones de la base, las rutas y las pantallas. Las pruebas que enumeran tablas, rutas, permisos o propósitos pueden fallar hasta que se actualicen.
 
-**Esto no autoriza retirar el acceso por teléfono.** Las cuentas bloqueadas por D286 y D287 lo siguen necesitando.
+**Esto no autoriza retirar el acceso por teléfono.** Las cuentas bloqueadas por D287, D289 y D290 lo siguen necesitando.
 
-### 8.31 Estado del correo independiente del Administrador único (D289)
+### 8.31 Estado del correo independiente del Administrador único (D289 y D290)
 
-**Aprobada, sin implementar.** No cambió el código, la base ni la interfaz. El Administrador único sigue bloqueado como describe la sección 8.30 y conserva el acceso por teléfono.
+**Implementada en la API, la base y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron, no se consultó ningún DNS y no hubo revisión visual. La migración `20270216120000_dominios_corporativos` no se ha aplicado en ninguna base persistente.
 
-**Qué lo bloquea.** El criterio compara el dominio del correo de recuperación con el dominio corporativo registrado para la empresa, y ese dato no existe. Se revisaron el esquema, las migraciones, el alta de empresas y el panel de la plataforma:
+**Qué demuestra y qué no.** Verificar un dominio demuestra que alguien pudo publicar en su DNS en ese momento. **No** es prueba de control de ningún correo. Que el correo de recuperación sea de otro dominio **no** demuestra quién controla el buzón ni que sea independiente de la empresa: puede ser de la empresa en otro proveedor, compartido o de otra persona. Por eso se mantienen el código guardado y las dos aprobaciones del soporte.
 
-| Dato existente | Por qué no sirve |
+**Antes de D290.** D289 quedó aprobada sin implementar porque ningún dato existente servía: el subdominio y el código son de Almacenity, los correos de usuarios pueden ser personales y la tabla `dominios` de la arquitectura multiempresa está pospuesta (D2). D290 crea ese dato y sigue excluyendo esos sustitutos.
+
+**Verificar un dominio.**
+
+| Paso | Ruta (`/api/plataforma/dominios`) | Qué ocurre |
+|---|---|---|
+| 1. Elegir la empresa | `GET /empresas` y `GET /empresas/:id` | Nombre, número de dominios verificados e historial. No muestra cuentas, correos ni datos comerciales |
+| 2. Iniciar | `POST /empresas/:id` | Crea un desafío para esa empresa y ese dominio. Si había otro sin usar, queda retirado |
+| 3. Publicar | Fuera del sistema | La empresa publica el TXT `_almacenity-verificacion.<dominio>` con el valor `almacenity-verificacion=<desafío>` |
+| 4. Comprobar | `POST /:id/verificacion` | La API consulta el DNS y la base compara el valor exacto. Si no coincide, nada cambia y se puede repetir hasta que venza |
+| 5. Retirar | `POST /:id/retiro` | Exige motivo y segundo factor reciente. La fila queda en el historial |
+
+Pantallas: `/plataforma/dominios` y `/plataforma/dominios/:id`.
+
+**Desafío.** Son 32 bytes aleatorios, vence a las 72 horas y sirve una sola vez. Las 72 horas son un **valor técnico, no aprobado como decisión**: es el plazo más largo que ya usan los enlaces y deja tiempo para publicar el registro. El desafío no es secreto, porque se publica, y no contiene datos de la empresa ni de recuperación.
+
+**Permiso.** `plataforma.dominios.gestionar` es exclusivo: la base rechaza un operador que lo tenga junto con cualquier otro permiso. Ninguna migración lo concede. Hace falta una cuenta de operador propia, con MFA.
+
+**Consulta al DNS.** Solo usa los servidores de `DOMINIOS_DNS_SERVIDORES`, de una a cuatro direcciones IP separadas por comas. Si hay varios, todos deben devolver el valor. Sin esa variable, o si un servidor no responde, verificar responde 503 y nada cambia. No existe una forma manual de marcar un dominio como verificado.
+
+**Comparación.** Los dominios se guardan en minúsculas y en su forma ASCII (punycode), sin punto final. Se comparan etiquetas completas: `empresa.com` incluye `correo.empresa.com`, pero no `otraempresa.com`. Una dirección cuyo dominio no tiene esa forma se rechaza. No se puede registrar el dominio de Almacenity ni sus subdominios.
+
+**Dónde se aplica al Administrador único,** siempre en el servidor:
+
+| Momento | Regla |
 |---|---|
-| `empresas.subdominio` y sus cambios | Es la dirección de la tienda bajo el dominio de Almacenity. D289 lo excluye |
-| `empresas.codigo_empresa` e `identificador` | Son códigos de Almacenity, no dominios. D289 excluye el código |
-| `empresas.nombre` y `empresas.whatsapp` | No contienen un dominio |
-| Correos de `usuarios`, también el de la invitación del primer Administrador | Pueden ser personales. D289 prohíbe inferir el dominio a partir de ellos |
-| `DOMINIO_PUBLICO` | Es el dominio de Almacenity, común a todas las empresas |
-| Tabla `dominios` de la arquitectura multiempresa | Pospuesta por D2: no existe |
+| Pedir y confirmar un correo de recuperación | 409 si es de un dominio de la empresa. Depende solo del dominio y no revela si otra cuenta usa la dirección |
+| Cambiar un correo de recuperación | 409 mientras haya una recuperación pendiente. Después se verifica de nuevo y espera 24 horas (D245) |
+| Pedir la recuperación | Sección 8.30 |
+| Confirmar, revisar, aprobar y completar | La base vuelve a comprobar el criterio en cada paso |
 
-**Qué falta aprobar:**
+Sin un dominio verificado se puede registrar el correo, porque también recibe avisos de seguridad, pero no sirve para recuperar la cuenta. La pantalla de la persona lo indica. Lo mismo ocurre con un correo registrado cuando había otro Administrador: si no cumple el criterio, hay que cambiarlo.
 
-1. **Registro y comprobación:** quién registra el dominio y cómo se comprueba que es de la empresa.
-2. **Empresas sin dominio corporativo:** si su Administrador único queda sin recuperación central o se aplica otro criterio. Un dato vacío no permite distinguir «no tiene» de «no se registró».
-3. **Coincidencia:** si una empresa puede tener varios dominios y si sus subdominios cuentan como el mismo dominio.
-4. **Cambios:** quién puede cambiar el dominio, qué se audita y qué pasa con los correos ya verificados y las recuperaciones pendientes.
-5. **Cuentas que pasan a ser únicas:** qué ocurre con un correo registrado cuando había otro Administrador activo y que no cumple el criterio.
-6. **Migración:** el dato nuevo y, si lo registra un operador, su permiso.
+Una recuperación está pendiente desde que se dan las pruebas hasta que se rechaza, se completa o vence su enlace. Si la persona titular no la pidió, cambiar su contraseña la detiene.
 
-**Qué partes de D289 ya se cumplen:**
+**Riesgos y límites conocidos.**
 
-| Regla | Estado |
-|---|---|
-| Registro con acceso a la cuenta, verificación y espera de 24 horas | Se cumple por D245, para todas las cuentas |
-| Distinto del correo de acceso | Se cumple por D246, dentro de la empresa |
-| Verificar de nuevo y esperar al cambiarlo | Se cumple por D245 |
-| Dos aprobaciones distintas, sin que la confirmación de la empresa sustituya la prueba | Se cumple por D284 y D285 |
-| Sin acceso central si no cumple | Se cumple: está bloqueado siempre |
-| Dominio distinto del corporativo | **Falta**, por el dato |
-| No cambiar el correo con una recuperación pendiente | **Falta.** Hoy un Administrador único no puede llegar a tener una recuperación en revisión, salvo que pase a serlo después de dar sus pruebas |
+- **Dominio equivocado.** El sistema no sabe si el dominio es el que la empresa usa de verdad. Verificar uno secundario habilita la recuperación aunque falte el principal. Quien opera debe registrar todos los dominios de correo de la empresa.
+- **Dominio principal.** Registrar `correo.empresa.com` no incluye `empresa.com`.
+- **Una sola persona.** Un operador puede verificar y retirar dominios sin segunda aprobación. Queda auditado.
+- **Sin revisión periódica.** Un dominio que la empresa pierde sigue verificado hasta que se retire.
+- **DNS.** La API no valida DNSSEC: depende de los servidores configurados y de la red hasta ellos. Los cambios pueden tardar en verse.
+- **Rechazos.** Los intentos fallidos de verificar no se guardan en el historial.
 
-**Dónde debe comprobarse al implementarlo,** siempre en el servidor: al pedir y al confirmar el correo de recuperación, al iniciar y confirmar la recuperación, y al revisarla, aprobarla y completarla. Al registrar el correo, el rechazo debe depender solo del dominio y no revelar si otro buzón o cuenta existe. La solicitud pública de recuperación conserva su respuesta genérica.
+**Migración, sin aplicar:** `20270216120000_dominios_corporativos`. Va después de las de la sección 8.30 y, con `npm run db:roles`, antes que esta versión de la API. La reversión se detiene si hay dominios registrados o si algún operador tiene el permiso.
 
-**Límite del criterio.** Que el dominio sea distinto no demuestra quién controla el buzón: puede ser de la empresa en otro proveedor, compartido o de otra persona. Solo descarta los buzones del dominio registrado. Por eso se mantienen el código guardado y las dos aprobaciones.
+**Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable, ya eliminado, las migraciones se aplicaron desde cero, el esquema de Prisma no mostró diferencias nuevas, los privilegios de las funciones quedaron como se esperaba y la reversión terminó sin errores. **Sin comprobar:** el comportamiento de las funciones, las rutas, la consulta real al DNS y las pantallas. Las pruebas que enumeran tablas, rutas o permisos pueden fallar hasta que se actualicen.

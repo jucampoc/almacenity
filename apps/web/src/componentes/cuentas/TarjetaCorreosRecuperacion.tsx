@@ -7,6 +7,7 @@ import {
   type CorreoRecuperacionPendiente,
   type EstadoCorreosRecuperacion,
   type EstadoMfaCuenta,
+  type ImpedimentoIndependencia,
   type Reautenticacion,
 } from '@almacenity/tipos';
 import {
@@ -28,6 +29,15 @@ import {
 } from '../formulario/estilos';
 
 type AlCompletar = (mensaje: string) => void;
+
+const TEXTO_INDEPENDENCIA: Record<ImpedimentoIndependencia, string> = {
+  sin_dominio_verificado:
+    'Recibe avisos, pero todavía no sirve para recuperar tu cuenta: la empresa no tiene un dominio corporativo verificado.',
+  dominio_no_admitido:
+    'No sirve para recuperar tu cuenta: no se puede comprobar su dominio. Cámbialo por uno de otro dominio.',
+  dominio_corporativo:
+    'No sirve para recuperar tu cuenta: es de un dominio de la empresa. Cámbialo por uno de otro dominio.',
+};
 
 function textoSituacion(correo: CorreoRecuperacion): string {
   if (correo.situacion === 'saliente' && correo.vigenteHasta) {
@@ -220,6 +230,8 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
     return correo.situacion !== 'saliente';
   }).length;
 
+  const enRecuperacion = estado.administradorUnico?.recuperacionPendiente === true;
+
   function editar(reemplazado: CorreoRecuperacion | null) {
     asignarMensaje(null);
     asignarEdicion({ reemplazado });
@@ -232,6 +244,18 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
 
   return (
     <>
+      {estado.administradorUnico && (
+        <p className="text-cuerpo text-texto">
+          Eres la única persona que administra la empresa: tu correo de recuperación debe ser de un
+          dominio distinto de los de la empresa y de sus subdominios.
+        </p>
+      )}
+      {enRecuperacion && (
+        <p role="status" className="text-cuerpo text-texto">
+          Hay una recuperación de tu cuenta en curso, así que no puedes cambiar estos correos. Si no
+          la pediste, cambia tu contraseña: eso la detiene.
+        </p>
+      )}
       {estado.correos.length === 0 ? (
         <p className="text-cuerpo text-texto">Todavía no tienes correos de recuperación.</p>
       ) : (
@@ -249,8 +273,13 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
                   <span className="text-cuerpo-pequeno text-texto-suave">
                     {textoSituacion(correo)}
                   </span>
+                  {correo.impedimento && (
+                    <span className="text-cuerpo-pequeno text-texto">
+                      {TEXTO_INDEPENDENCIA[correo.impedimento]}
+                    </span>
+                  )}
                 </div>
-                {correo.situacion !== 'saliente' && !edicion && (
+                {correo.situacion !== 'saliente' && !edicion && !enRecuperacion && (
                   <button
                     type="button"
                     className={CLASES_BOTON_TEXTO}
@@ -345,10 +374,6 @@ export function TarjetaCorreosRecuperacion({
             Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse{' '}
             {HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos
             allí de los cambios de seguridad de tu cuenta.
-          </p>
-          <p className="text-cuerpo-pequeno text-texto-suave">
-            Si eres la única persona que administra la empresa, usa correos personales que no
-            dependan de ella.
           </p>
           <ConsultaCorreos />
         </>

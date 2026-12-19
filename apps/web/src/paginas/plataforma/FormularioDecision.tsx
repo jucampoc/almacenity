@@ -70,6 +70,7 @@ export function FormularioDecision<T extends string>({
       asignarCodigo('');
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'reclamos'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'recuperaciones'] });
+      void clienteConsultas.invalidateQueries({ queryKey: clavesSoporte.dominios });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'correcciones'] });
       void clienteConsultas.invalidateQueries({ queryKey: ['plataforma', 'solicitudes'] });
       void clienteConsultas.invalidateQueries({

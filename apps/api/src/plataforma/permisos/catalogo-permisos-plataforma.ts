@@ -14,12 +14,17 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.avisos_vinculo.cerrar',
   'plataforma.cola_correo.reanudar',
   'plataforma.rechazos_telefono.ver',
+  'plataforma.dominios.gestionar',
 ] as const;
 
 export type PermisoPlataforma = (typeof PERMISOS_PLATAFORMA)[number];
 
 export function esPermisoPlataforma(valor: string): valor is PermisoPlataforma {
   return (PERMISOS_PLATAFORMA as readonly string[]).includes(valor);
+}
+
+export function combinaDominios(permisos: readonly string[]): boolean {
+  return permisos.includes('plataforma.dominios.gestionar') && permisos.length > 1;
 }
 
 export function mezclaSoporteYEmpresas(permisos: readonly string[]): boolean {

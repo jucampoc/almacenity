@@ -12,12 +12,14 @@ import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CargandoSoporte } from './CargandoSoporte';
 import { FormularioOperador, MfaOperador } from './AccesoOperador';
 import {
+  PERMISO_DOMINIOS,
   PERMISO_EMPRESAS_VER,
   PERMISO_RECHAZOS,
   PERMISO_RECUPERACIONES_VER,
   PERMISO_VER,
   RUTA_AVISOS_REVISION,
   RUTA_CORRECCIONES,
+  RUTA_DOMINIOS,
   RUTA_EMPRESAS,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
@@ -31,6 +33,7 @@ const ENLACES = [
   { ruta: RUTA_RECUPERACIONES, texto: 'Recuperaciones', permiso: PERMISO_RECUPERACIONES_VER },
   { ruta: RUTA_CORRECCIONES, texto: 'Correcciones', permiso: PERMISO_VER },
   { ruta: RUTA_AVISOS_REVISION, texto: 'Avisos en revisión', permiso: PERMISO_VER },
+  { ruta: RUTA_DOMINIOS, texto: 'Dominios', permiso: PERMISO_DOMINIOS },
   { ruta: RUTA_RECHAZOS, texto: 'Rechazos por teléfono', permiso: PERMISO_RECHAZOS },
 ];
 

@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
+  ImpedimentoIndependencia,
   PerfilRecuperacion,
   RespuestaSolicitudEnviada,
   ResultadoRecuperacionCuenta,
@@ -21,10 +22,12 @@ import { CodigosCuentaRepository } from '../codigos-cuenta/codigos-cuenta.reposi
 import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { avisarDirecciones } from '../correos-recuperacion/avisar-direcciones';
 import {
+  condicionDeCorreo,
   direccionesDeAviso,
   type CuentaRecuperacion,
 } from '../correos-recuperacion/correos-recuperacion.repository';
 import { CorreosRecuperacionService } from '../correos-recuperacion/correos-recuperacion.service';
+import { mensajeIndependencia } from '../correos-recuperacion/reglas-correos-recuperacion';
 import { exigeMfa } from '../cuentas/activacion.service';
 import { CentralCuentasService, type ContextoCentral } from '../cuentas/central-cuentas.service';
 import { CuentasRepository, type EmpresaDeEnlace } from '../cuentas/cuentas.repository';
@@ -56,7 +59,6 @@ import { rechazadaPorReglas, RecuperacionCuentaRepository } from './recuperacion
 import {
   codigoGuardadoRequerido,
   exigeCodigoGuardado,
-  MENSAJE_INDEPENDENCIA_SIN_REGLA,
   MENSAJE_RECUPERACION_EN_REVISION,
   MENSAJE_RECUPERACION_NO_CONFIRMADA,
   MENSAJE_RECUPERACION_PEDIDA,
@@ -75,6 +77,7 @@ interface CodigoComprobado {
   correoId: number;
   solicitadaEn: Date;
   perfil: PerfilRecuperacion;
+  impedimento: ImpedimentoIndependencia | null;
 }
 
 interface CuentaRecuperada {
@@ -187,6 +190,10 @@ export class RecuperacionCuentaService {
         ) {
           return null;
         }
+        const { impedimento } = await condicionDeCorreo(tx, usuarioId, admitido.correo);
+        if (impedimento) {
+          return 'no_disponible';
+        }
         await repositorio.abrir(tx, cuenta, correoId);
         await codigos.emitir(
           tx,
@@ -196,10 +203,13 @@ export class RecuperacionCuentaService {
           hashCodigoRegistro(empresaId, usuarioId, codigo),
           VIGENCIA_CODIGO_REGISTRO_MS,
         );
-        return true;
+        return 'abierta';
       }),
     );
-    if (abierta) {
+    if (abierta === 'no_disponible') {
+      await this.envio.avisar('recuperacion_no_disponible', admitido.correo);
+    }
+    if (abierta === 'abierta') {
       await this.envio.enviarCodigoRecuperacionCuenta(admitido.correo, codigo, venceEn);
     }
   }
@@ -223,7 +233,7 @@ export class RecuperacionCuentaService {
     const cuenta =
       empresa && contacto ? { empresaId: empresa.id, usuarioId: contacto.usuarioId } : null;
     const comprobado = cuenta
-      ? await this.comprobarCodigo(cuenta, solicitud.codigo, contacto?.correoId ?? null)
+      ? await this.comprobarCodigo(cuenta, solicitud.codigo, contacto?.correoId ?? null, correo)
       : null;
     const admitido =
       cuenta && comprobado
@@ -237,8 +247,8 @@ export class RecuperacionCuentaService {
       await this.limites.registrarFallo(intento);
       throw noConfirmada();
     }
-    if (comprobado.perfil === 'administrador_unico') {
-      throw new ConflictException(MENSAJE_INDEPENDENCIA_SIN_REGLA);
+    if (comprobado.impedimento) {
+      throw new ConflictException(mensajeIndependencia(comprobado.impedimento));
     }
     let guardado: CodigoReconocido | null = null;
     if (exigeCodigoGuardado(comprobado.perfil) || admitido.exigeCodigoGuardado) {
@@ -269,6 +279,7 @@ export class RecuperacionCuentaService {
     cuenta: CuentaRecuperacion,
     codigo: string,
     correoId: number | null,
+    correo: string,
   ): Promise<CodigoComprobado | null> {
     const { repositorio } = this;
     const pendienteValido = this.pendienteValido.bind(this);
@@ -281,14 +292,17 @@ export class RecuperacionCuentaService {
       if (!abierta || abierta.correoId !== correoId || !perfil) {
         return null;
       }
-      return (await pendienteValido(tx, cuenta, codigo)) === null
-        ? null
-        : {
-            recuperacionId: abierta.id,
-            correoId: abierta.correoId,
-            solicitadaEn: abierta.solicitadaEn,
-            perfil,
-          };
+      if ((await pendienteValido(tx, cuenta, codigo)) === null) {
+        return null;
+      }
+      const { impedimento } = await condicionDeCorreo(tx, cuenta.usuarioId, correo);
+      return {
+        recuperacionId: abierta.id,
+        correoId: abierta.correoId,
+        solicitadaEn: abierta.solicitadaEn,
+        perfil,
+        impedimento,
+      };
     });
   }
 

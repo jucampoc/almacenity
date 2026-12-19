@@ -38,6 +38,8 @@ import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
 import { PaginaCorrecciones } from '../paginas/plataforma/PaginaCorrecciones';
 import { PaginaEmpresa } from '../paginas/plataforma/PaginaEmpresa';
+import { PaginaDominios } from '../paginas/plataforma/PaginaDominios';
+import { PaginaDominiosEmpresa } from '../paginas/plataforma/PaginaDominiosEmpresa';
 import { PaginaEmpresas } from '../paginas/plataforma/PaginaEmpresas';
 import { PaginaInicioPlataforma } from '../paginas/plataforma/PaginaInicioPlataforma';
 import { PaginaNuevaEmpresa } from '../paginas/plataforma/PaginaNuevaEmpresa';
@@ -57,6 +59,7 @@ import {
   RUTA_AVISOS_REVISION,
   RUTA_RECHAZOS,
   RUTA_RECLAMOS,
+  RUTA_DOMINIOS,
   RUTA_RECUPERACIONES,
   RUTA_REVINCULAR,
   RUTA_SOLICITUDES,
@@ -124,6 +127,8 @@ export const rutas: RouteObject[] = [
       { path: `${RUTA_EMPRESAS}/:id`, Component: PaginaEmpresa },
       { path: RUTA_RECLAMOS, Component: PaginaReclamos },
       { path: `${RUTA_RECLAMOS}/:id`, Component: PaginaReclamo },
+      { path: RUTA_DOMINIOS, Component: PaginaDominios },
+      { path: `${RUTA_DOMINIOS}/:id`, Component: PaginaDominiosEmpresa },
       { path: RUTA_RECUPERACIONES, Component: PaginaRecuperaciones },
       { path: `${RUTA_RECUPERACIONES}/:id`, Component: PaginaRecuperacion },
       { path: RUTA_CORRECCIONES, Component: PaginaCorrecciones },
