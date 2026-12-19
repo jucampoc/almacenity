@@ -14,11 +14,12 @@ import {
   SENTIDOS_SALDO,
   type SentidoSaldo,
   type SolicitudAnularSaldo,
+  type SolicitudLiquidarSaldo,
   type SolicitudRegistrarSaldo,
 } from '@almacenity/tipos';
 import { MONTO_MAXIMO } from './limites-suscripciones';
 
-export class AnularSaldoDto implements SolicitudAnularSaldo {
+export class AnularSaldoDto implements SolicitudAnularSaldo, SolicitudLiquidarSaldo {
   @MaxLength(LONGITUD_MOTIVO_SUSCRIPCION, {
     message: `El motivo admite máximo ${LONGITUD_MOTIVO_SUSCRIPCION} caracteres`,
   })

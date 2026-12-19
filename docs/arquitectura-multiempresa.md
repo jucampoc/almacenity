@@ -1,6 +1,6 @@
 # Arquitectura multiempresa
 
-Estado: documento vivo de diseño y seguimiento. Empezó como propuesta (fase 0) y hoy registra decisiones aprobadas (D1a y D1 a D273, sección 14; las reemplazadas se conservan como diseño histórico) y el estado de cada fase. Muchas fases ya están implementadas; el estado de cada una se indica en su sección y en la tabla de la sección 13. Siguen sin implementar, entre otras, las fases 16, 17, 19 y 21 (la 18 y la 20 están en el código, sin planes cargados ni migraciones aplicadas; secciones 10.4 y 10.5), la autenticación centralizada (fase 28) y las partes de las fases 13 y 15 que sus secciones marcan como pendientes. Las decisiones marcadas como **pendientes** requieren confirmación antes de la fase que las usa.
+Estado: documento vivo de diseño y seguimiento. Empezó como propuesta (fase 0) y hoy registra decisiones aprobadas (D1a y D1 a D283, sección 14; las reemplazadas se conservan como diseño histórico) y el estado de cada fase. Muchas fases ya están implementadas; el estado de cada una se indica en su sección y en la tabla de la sección 13. Siguen sin implementar, entre otras, las fases 16, 17, 19 y 21 (la 18 y la 20 están en el código, sin planes cargados ni migraciones aplicadas; secciones 10.4 a 10.6), la autenticación centralizada (fase 28) y las partes de las fases 13 y 15 que sus secciones marcan como pendientes. Las decisiones marcadas como **pendientes** requieren confirmación antes de la fase que las usa.
 
 **Autenticación con entrada central (aprobada, sin implementar).** El diseño vigente es el de D97 a D253 (sección 14): cuentas y credenciales propias de cada empresa, con el correo verificado como identificador, único dentro de cada empresa y repetible entre empresas, y una página central de acceso con código de empresa, correo y contraseña; el subdominio no autentica al personal. Reemplaza la identidad global de D43 a D96 en todo lo que la contradice (teléfono obligatorio y global, cuenta global con membresías, invitaciones y cuentas de empleados, recuperación y lo que el dueño ve de las credenciales); las decisiones reemplazadas se conservan como **diseño histórico reemplazado**. Antes, D43 a D51 habían reemplazado D1, D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas. Flujo, estado de cada decisión, migración y pendientes en [autenticacion-centralizada.md](autenticacion-centralizada.md); resumen en la sección 5.12.
 
@@ -123,7 +123,7 @@ Sin `empresa_id`. El rol de aplicación solo lee lo indispensable (por ejemplo, 
 
 - `empresas`: nombre visible, `identificador` interno, estable y no reutilizable (D8, D19), `subdominio` público, distinto del identificador (D2, D19), `activa` como indicador de publicación y un estado operativo separado (D20), marca de empresa interna (D8) y datos públicos como el número de WhatsApp, que hoy es la variable `WHATSAPP_BODEGA`. Hoy `identificador` hace también de subdominio; la subfase 15d los separa (sección 10.1).
 - `dominios`: pospuesta. D2 deja los dominios propios para más adelante.
-- `planes` y `suscripciones` (creadas en la primera parte de la fase 18, sección 10.3), `cobros_suscripcion` (sección 10.4), `saldos_suscripcion` y `avisos_suscripcion` (sección 10.5), y `eventos_facturacion` (webhooks de la pasarela, sin crear).
+- `planes` y `suscripciones` (creadas en la primera parte de la fase 18, sección 10.3), `cobros_suscripcion` (sección 10.4), `saldos_suscripcion` y `avisos_suscripcion` (sección 10.5), `terminaciones_suscripcion` y `pruebas_correo_cobros` (sección 10.6), y `eventos_facturacion` (webhooks de la pasarela, sin crear).
 - `operadores_plataforma`, sus sesiones, factores de MFA y códigos de recuperación (D22 a D24, subfase 15b), y `accesos_soporte` (sección 10). El MFA de las cuentas de empresa no está aquí: usa tablas propias con `empresa_id` y RLS (`mfa_totp_cuenta`, `mfa_passkeys_cuenta`, `mfa_codigos_recuperacion_cuenta`, `mfa_desafios_cuenta` y `mfa_ingresos_cuenta`), separadas de las de los operadores (entrega 6, `autenticacion-centralizada.md`, sección 8.6).
 - `identidades` e `identidad_proveedores`: cuentas globales y sus vínculos con Google (D44 a D47, sección 5.12). *Diseño histórico reemplazado por D97: no hay cuentas globales; D109 vincula Google a cuentas de empresa.*
 - El catálogo de permisos sigue siendo código (`packages/tipos/src/permisos.ts`), no una tabla. Con los roles por empresa (sección 5.5, diseñados y sin implementar), cada permiso declara además su ámbito, y los roles de cada empresa solo guardan códigos de ese catálogo.
@@ -2950,6 +2950,8 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 
 ### 10.5 Ciclos, saldos, terminación y avisos (fases 18 y 20)
 
+> **Precisada por la sección 10.6 (D274 a D283, 2026-12-18).** Lo que sigue describe esa entrega como se hizo. Ya no rigen: la fecha efectiva escrita al terminar, que la terminación cierre siempre en el acto, que un saldo solo se pueda anular, que los avisos solo salgan por correo y que una suspensión por impago no pueda pasar a manual. Las decisiones abiertas 2, 4, 6 y 11 quedaron resueltas, y las 5, 7, 8, 9 y 10, en la parte que indica la sección 10.6.
+
 **Estado.** Implementadas en el código y probadas en una base desechable las reglas D263 a D273. La migración `20270212120000_ciclos_saldos_y_avisos_suscripcion` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. Siguen sin cargarse planes y sin proveedor de correo, así que hoy nada de esto actúa sobre ninguna empresa.
 
 **Comparación previa con D4, D5, D8 y D254 a D262.** No hay contradicciones. Cambian varias interpretaciones de la sección 10.4, marcadas allí.
@@ -3019,6 +3021,74 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 **Pruebas.** E2E `test/cobros-suspension-impago.e2e-spec.ts` y `test/suscripciones-plataforma.e2e-spec.ts`, más las de privilegios, separación, aislamiento e inventario de rutas; unitarias del servicio, la revisión, los avisos y la medición; web `empresas.test.tsx`. Los planes de las pruebas son ficticios y los correos quedan en un buzón en memoria. Sin revisión visual.
 
 **Resultados (2026-12-18, PostgreSQL desechable con datos ficticios).** E2E: 149 suites y 3416 pruebas. Unitarias de la API: 171 y 2607. Web: 150 archivos y 2200 pruebas. Compilación, lint, tipos y formato sin errores. `prisma migrate diff` solo muestra la diferencia previa y ajena del nombre de una llave foránea de `invitaciones_dueno`.
+
+### 10.6 Cierre de las fases 18 y 20
+
+**Estado.** Implementadas en el código y probadas en una base desechable las reglas D274 a D283, salvo el piloto (D283), que solo se documenta. La migración `20270213120000_cierre_cobros_manuales` **no se ha aplicado** en la base de desarrollo ni en ninguna base real. No hay planes cargados ni proveedor de correo: hoy no se puede contratar ni cobrar.
+
+**Comparación previa con D4, D5, D7, D8 y D254 a D273.** No hay contradicciones que bloqueen. Dos puntos se precisan:
+- **D267 pedía una fecha efectiva al terminar; D276 la fija al final del periodo pagado y D277 rechaza fechas futuras.** Se cumplen las tres si nadie escribe la fecha: el sistema la calcula y la solicitud que envíe una responde 400.
+- **D268 y D274 no se oponen.** D268 evita cobrar lo que no se pagó mientras el servicio estuvo suspendido. D274 dice que lo ya pagado no se devuelve ni se corre.
+
+| Tema | Regla implementada |
+|---|---|
+| Suspensión manual (D274) | El periodo pagado sigue corriendo. Sin cambios en el cálculo: ahora tiene prueba propia |
+| Saldos (D275) | `POST …/saldos/:saldoId/liquidacion` deja motivo, operador y fecha, una sola vez. No crea cobros ni cambia suscripciones. Un saldo anulado no se liquida; uno liquidado por error se puede anular y conserva ambos registros |
+| Terminación (D276) | La solicitud queda registrada. Si no hay periodo pagado por delante, cierra en el acto; si lo hay, la revisión de cada hora cierra la suscripción al acabarse. No cambia el estado operativo de la empresa |
+| Correcciones (D277) | Una terminación pendiente se anula con motivo. Los cobros, saldos y suscripciones ya tenían la suya (D255, D257, D266). Las fechas futuras y los montos distintos del pactado se rechazan |
+| Avisos (D278) | El Administrador de la empresa ve en su panel el vencimiento, la gracia y la suspensión por impago, aunque el correo no haya salido |
+| Correo (D279) | Registrar o reemplazar una suscripción y registrar un cobro responden 409 (`correo_sin_probar`) hasta que haya canal, calendario de reintentos y una prueba confirmada |
+| Almacenamiento (D280) | Sin cambios: se guarda en la suscripción y no se exige |
+| De impago a manual (D281) | `POST …/suspension-manual` con `plataforma.empresas.suspender`, motivo, versión y clave. La empresa no deja de estar suspendida y queda un evento `convertida_manual`. Desde ahí ningún pago la reactiva |
+| Planes (D282) | La tabla sigue vacía |
+
+**Interpretaciones de implementación, reversibles.** No son decisiones de negocio aprobadas:
+- **Final del periodo pagado.** La suscripción cierra el día siguiente al último que cubre un cobro vigente. Si nunca se pagó, la fecha del cierre es la de contratación.
+- **Durante una terminación pendiente** todo sigue igual: límites, cobros y reemplazo. Otro pago aplaza el cierre al final del periodo que cubra. No se avisa del vencimiento siguiente.
+- **Anular un cobro con una terminación pendiente** recalcula el final. Si ya pasó, cierra la suscripción en vez de suspender la empresa.
+- **Una empresa suspendida por impago que termina su suscripción** sigue suspendida. Desde entonces se puede reactivar a mano, como antes.
+- **Convertida en manual y reactivada a mano**, la revisión siguiente la vuelve a suspender por impago si sigue vencida.
+- **Prueba del correo.** Un operador con `plataforma.empresas.suscripcion` pide un código, que llega solo a su propio correo verificado, y lo confirma antes de 10 minutos. Solo se guarda la huella del código. La prueba vale para la cuenta, credencial o instancia del proveedor usado: si cambia, hay que repetirla. No caduca.
+- **Qué no bloquea el correo.** Consultar, anular, terminar, liquidar y suspender, para poder corregir aunque el proveedor falle.
+- **Aviso del panel.** Solo lo ve la clase `dueno`, también con la empresa suspendida. Se calcula en el momento y no marca lectura. No aparece con una suspensión manual ni con una terminación pendiente.
+
+**Base de datos.**
+- Nuevas: `terminaciones_suscripcion` y `pruebas_correo_cobros`. La api no las lee.
+- `saldos_suscripcion` agrega `liquidado_en`, `liquidado_por` y `motivo_liquidacion`.
+- `eventos_estado_empresa` admite la acción `convertida_manual`, la única que sube la versión sin cambiar el estado, y solo en una empresa suspendida.
+- `terminar_suscripcion_empresa` ya no recibe fecha. Funciones nuevas para anular una terminación, liquidar, convertir, probar el correo y consultar el aviso del panel.
+- La reversión se detiene si hay suscripciones o suspensiones convertidas.
+- Ninguna migración crea planes ni concede permisos.
+
+**API.** Con `plataforma.empresas.suscripcion`: `POST …/:id/suscripcion/terminacion` (sin fecha; responde `cierraEl` y `cerrada`), `POST …/suscripcion/terminacion/anulacion`, `POST …/saldos/:saldoId/liquidacion`, `GET /api/plataforma/correo-cobros`, `POST …/correo-cobros/prueba` y `POST …/prueba/confirmacion`. Con `plataforma.empresas.suspender`: `POST …/:id/suspension-manual`. Para la empresa: `GET /api/seguridad/aviso-suscripcion`.
+
+**Piloto, antes de una pasarela (D283).** Sin ejecutar. Quien decide debe dejar por escrito:
+1. Qué empresas participan, con su aceptación. **Sin elegir.** La empresa interna no puede ser una de ellas (D8).
+2. Qué evidencia validará los cobros manuales. **Sin definir.** Tampoco están definidos cuántos ciclos ni cuánto tiempo.
+3. Quién revisa esa evidencia y aprueba el paso a la pasarela. **Sin designar.**
+
+El historial ya registra cobros, anulaciones, suspensiones, terminaciones, saldos y avisos, y puede servir de evidencia. Cuál cuenta y con qué umbral es parte de la decisión.
+
+**Decisiones abiertas.**
+1. Nombres, precios, límites, impuestos y periodo de prueba de los dos planes (D282).
+2. Qué pasa con una empresa después de terminar: hoy queda activa, sin plan ni límites, hasta que alguien actúe. La cancelación y la exportación son de D7 y la fase 21.
+3. Si los 7 días de gracia con servicio deben cobrarse a quien vuelve después de una suspensión por impago.
+4. Días de anticipación de los avisos, hora de envío, si el soporte puede reenviarlos y si la suspensión debe esperar a que se entreguen.
+5. El límite de almacenamiento y desde cuándo se exige, después de medir (D280).
+6. Empresas, evidencia y responsable del piloto (D283).
+7. Si la prueba del correo debe repetirse cada cierto tiempo.
+
+**Riesgos.**
+- La migración y `db:roles` van **antes** que esta versión de la API: sin ellas fallan el panel de empresas, las suscripciones y los cobros. La API anterior tampoco puede terminar suscripciones con la migración aplicada. Antes de aplicarla, seguir D162.
+- **El requisito del correo está en la API, no en la base.** Una migración o una orden directa pueden cargar planes sin la prueba; con planes cargados, la API sigue sin dejar contratar.
+- La prueba confirma que el correo llega a un operador, no que llegue a cada Administrador. Tampoco impide apagar después el envío con `AVISOS_SUSCRIPCION=desactivados`.
+- Con `SUSPENSION_IMPAGO=desactivada` las terminaciones pendientes no se cierran solas: tampoco corre la revisión que las cierra.
+- Si el proveedor deja de funcionar o cambia, no se pueden registrar cobros hasta repetir la prueba, mientras la revisión sigue suspendiendo por impago.
+- Convertir una suspensión en manual deja a la empresa suspendida aunque pague: alguien debe reactivarla.
+
+**Pruebas.** E2E `test/cobros-suspension-impago.e2e-spec.ts` y `test/suscripciones-plataforma.e2e-spec.ts`, que aplica y revierte la migración, más las de privilegios, separación, aislamiento e inventario de rutas; unitarias de los servicios; web `empresas.test.tsx` y `AvisoSuscripcion.test.tsx`. Los planes de las pruebas son ficticios y los correos quedan en un buzón en memoria. Sin revisión visual.
+
+**Resultados (2026-12-18 y 2026-12-19, PostgreSQL desechable con datos ficticios).** E2E: 149 suites y 3429 pruebas; en la corrida completa pasaron 3425 y cuatro, de `codigos-recuperacion-cuentas` y `soporte-reclamos`, agotaron su tiempo con otras tareas en paralelo. Repetidas, `codigos-recuperacion-cuentas` pasó y `soporte-reclamos` volvió a agotar los 5 segundos en una prueba, lo que hizo fallar a la siguiente. Esa prueba tarda lo mismo en la versión anterior (2,8 s y 2,7 s, medidas seguidas) y ahora declara 30 segundos, como las demás pruebas largas de la suite, que terminó con sus 146 en verde. La corrida completa no se repitió después. Unitarias de la API: 172 y 2627. Web: 151 archivos y 2210 pruebas. Compilación, lint, tipos y formato sin errores. `prisma migrate diff` solo muestra la diferencia previa y ajena del nombre de una llave foránea de `invitaciones_dueno`.
 
 ## 11. Migración de la bodega actual
 
@@ -3393,9 +3463,9 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 | 15 | Plataforma: operadores, alta, suspensión y reactivación de empresas, guard de estado con el modo de solo lectura de D5 (catálogo visible sin compra); marca de empresa interna no facturable para la bodega (D8); retirar la restricción de una sola empresa. Diseño y subfases 15a a 15k en la sección 10.1 (D16 a D42); sin acceso de soporte ni acceso del operador a datos de negocio | 14, D5, D8, D16–D42 | `feat(platform): manage companies and their status` |
 | 16 | Acceso de soporte auditado y separación del rol `desarrollador` (con los roles por empresa, también el alta de desarrolladores desde la plataforma, sección 5.5; con D6, la clase `desarrollador` conserva sus privilegios solo dentro de su empresa y el acceso a otras empresas queda para operadores de plataforma con `accesos_soporte`: temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño, con escrituras aprobadas aparte y acceso de emergencia auditado; definir la duración de las sesiones antes de implementarla); llaves de autor también en `rol_permisos.asignado_por` y `roles_historial`, con columna hacia `operadores_plataforma` para los autores de plataforma | 15, D6 | `feat(platform): add audited support access` |
 | 17 | Semillas de demo por empresa: una empresa de demostración separada, con datos sintéticos restablecibles (D8) | 15, D8 | `chore(db): seed demo data per company` |
-| 18 | (Implementada sin planes cargados ni migraciones aplicadas; faltan nombres, precios y límites: secciones 10.3 a 10.5) Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8, D254 a D259, D263 a D268, D271, D273 | `feat(billing): add plans and subscriptions` |
-| 19 | (Fuera de alcance hasta validar la recurrencia con cobros manuales y clientes piloto, D260 y D272) Pasarela, webhooks idempotentes y fallos de pago; se implementa después de validar la recurrencia con los cobros manuales (D4) | 18, D4 | `feat(billing): integrate recurring payments` |
-| 20 | (Implementada sin migraciones aplicadas; los avisos no salen hasta tener proveedor de correo: secciones 10.4 y 10.5) Tareas programadas: vencimientos, gracia de 7 días y suspensión por impago, distinta de la cancelación (D5) | 18, D5, D260 a D262, D268 a D270, D273 | `feat(billing): schedule subscription lifecycle` |
+| 18 | (Implementada sin planes cargados ni migraciones aplicadas; faltan nombres, precios y límites: secciones 10.3 a 10.6) Planes y suscripciones (modelo y estados): dos planes mensuales en COP con límites de usuarios, productos activos y almacenamiento de fotos, sin cobro por pedido; cobros iniciales registrados a mano; la bodega interna queda fuera (D4, D8) | 15, D4, D8, D254 a D259, D263 a D268, D271, D273 a D277, D279, D280, D282 | `feat(billing): add plans and subscriptions` |
+| 19 | (Fuera de alcance hasta validar la recurrencia con cobros manuales y clientes piloto, D260, D272 y D283) Pasarela, webhooks idempotentes y fallos de pago; se implementa después de validar la recurrencia con los cobros manuales (D4) | 18, D4 | `feat(billing): integrate recurring payments` |
+| 20 | (Implementada sin migraciones aplicadas; los avisos no salen hasta tener proveedor de correo: secciones 10.4 a 10.6) Tareas programadas: vencimientos, gracia de 7 días y suspensión por impago, distinta de la cancelación (D5) | 18, D5, D260 a D262, D268 a D270, D273, D274, D278, D279, D281 | `feat(billing): schedule subscription lifecycle` |
 | 21 | Exportación y cierre de datos al cancelar: CSV, JSON completo y ZIP de fotos con manifiesto; período de descarga y política de eliminación sin borrar datos con conservación legal; fijar los plazos con revisión legal y operativa antes de implementarla (D7, D9) | 15, D7, D9 | `feat(platform): export and close company data` |
 | 23 | (Sección 5.5) Ámbito de cada permiso del catálogo (`plataforma`, `dueno`, `cliente`, `negocio`), junto a `exclusivoDe` hasta la fase 25, y permiso nuevo `roles.administrar` (sección 5.7); verificación previa de la migración, de solo lectura y ejecutable sobre una copia de la base (sección 5.6); sin cambio de comportamiento. Implementada | 9e, D12–D15 | `refactor(auth): classify permissions by scope` |
 | 24 | Tablas `roles`, `rol_permisos` y `roles_historial` con RLS y `FORCE`; `usuarios.clase` y `usuarios.rol_id` con su llave compuesta, su `CHECK` y los triggers de la clase `desarrollador` y de los roles protegidos; roles por defecto en cada empresa, roles derivados de los ajustes (D14) y relleno de los usuarios, detenido si la verificación previa encuentra casos. Implementada (sección 5.8); adelanta el 403 al asignar o retirar la clase `desarrollador` desde la API | 6c, 10, 23 | `feat(db): add company roles` |
@@ -3407,7 +3477,7 @@ Cada fase es un commit independiente, deja las pruebas en verde y no cambia el c
 
 ## 14. Decisiones
 
-D1a está confirmada por el dueño, y D1 a D273 están aprobadas. D43 a D96 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas. D97 a D253 (sin implementar, salvo lo que indica D105) reemplazan a su vez las decisiones de D43 a D96 que las contradicen; cada fila lo indica al principio. La nota de terminología del principio del documento (D118) se aplica a todas las filas: «dueño» como rol o clase designa al hoy llamado Administrador. Las filas reemplazadas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
+D1a está confirmada por el dueño, y D1 a D283 están aprobadas. D43 a D96 (autenticación centralizada, sin implementar) reemplazan D1 y D3 y la parte de D2 que usa el subdominio para el inicio de sesión, el registro y las rutas privadas. D97 a D253 (sin implementar, salvo lo que indica D105) reemplazan a su vez las decisiones de D43 a D96 que las contradicen; cada fila lo indica al principio. La nota de terminología del principio del documento (D118) se aplica a todas las filas: «dueño» como rol o clase designa al hoy llamado Administrador. Las filas reemplazadas se conservan como **diseño histórico reemplazado**. Algunas dejan detalles para definir antes de su fase, sin cambiar la decisión:
 
 - la duración de las sesiones de soporte (D6, antes de la fase 16);
 - los nombres, los precios, los límites numéricos, los impuestos y el periodo de prueba de los planes (D4, con pilotos); hasta aprobarlos no hay planes ni límites activos (D259);
@@ -3697,3 +3767,13 @@ D15 no tiene detalles abiertos. La discrepancia de implementación por la que la
 | D271 | Límite de almacenamiento. **Aprobada el 2026-12-18; herramienta de medición implementada y probada en una base desechable, sin ejecutar en ninguna base real; sección 10.5:** primero se mide el almacenamiento real de las fotos y, hasta entonces, ese límite no se exige. Precisa D259 | Fase 18 |
 | D272 | Pasarela. **Aprobada el 2026-12-18; sin implementar:** sigue fuera de alcance hasta validar los cobros manuales con clientes piloto y definir el criterio aprobado de validación. Precisa D260 | Fase 19 |
 | D273 | Gracia y anulación de cobros. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.5:** los siete días de gracia cuentan desde el vencimiento real, no desde que se registró la suscripción. Al anular un cobro se recalcula de inmediato el estado comercial y se aplica la suspensión que corresponda, sin esperar la revisión de cada hora. Precisa D5, D257 y D261 | Fases 18 y 20 |
+| D274 | Suspensión manual y tiempo pagado. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.6:** una suspensión manual no pausa ni extiende el tiempo ya pagado. Precisa D256 y D269. No cambia D268: los periodos suspendidos no acumulan deuda | Fases 18 y 20 |
+| D275 | Liquidación de saldos. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.6:** los saldos son informativos. Solo se liquidan con una acción explícita y auditada del operador, y nunca se aplican automáticamente a pagos o suscripciones. Precisa D266 | Fase 18 |
+| D276 | Cuándo cierra una terminación. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.6:** terminar una suscripción la cierra al final del periodo pagado. Por sí sola, la terminación no suspende ni elimina la empresa. Precisa D267: la fecha efectiva es esa y nadie la escribe | Fase 18 |
+| D277 | Fechas futuras, pagos parciales y correcciones. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.6:** en la primera versión se rechazan las fechas efectivas futuras y los pagos parciales. Se permiten correcciones con motivo, operador y auditoría. Reafirma D255 y D257 | Fase 18 |
+| D278 | Dónde se ven los avisos. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar y sin proveedor de correo; sección 10.6:** los avisos de vencimiento y suspensión se muestran en el panel y se envían por correo. Precisa D270 | Fase 20 |
+| D279 | Correo antes de cobrar. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar y sin proveedor de correo; sección 10.6:** no se pueden activar planes ni cobros hasta configurar y probar el proveedor de correo. Precisa D270 | Fases 18 y 20 |
+| D280 | Límite de almacenamiento. **Aprobada el 2026-12-18; se cumple, sección 10.6:** sigue sin aplicarse hasta medir las fotos y aprobar el valor. Reafirma D271 | Fase 18 |
+| D281 | De suspensión por impago a manual. **Aprobada el 2026-12-18; implementada y probada en una base desechable, con la migración sin aplicar; sección 10.6:** una suspensión automática por impago solo se puede cambiar a manual con motivo, operador y auditoría. Registrar un pago nunca reactiva automáticamente una empresa con suspensión manual. Precisa D261, D262 y D269 | Fase 20 |
+| D282 | Planes vacíos. **Aprobada el 2026-12-18; se cumple, sección 10.6:** los nombres, precios, límites, impuestos y periodo de prueba quedan pendientes de la definición comercial y no se inventan. Reafirma D263 | Fase 18 |
+| D283 | Piloto de los cobros manuales. **Aprobada el 2026-12-18; sin ejecutar; sección 10.6:** antes de integrar una pasarela debe elegirse explícitamente qué empresas participan en el piloto y qué evidencia validará los cobros manuales. La lista de empresas y el número de ciclos no están definidos. Precisa D272 | Fase 19 |

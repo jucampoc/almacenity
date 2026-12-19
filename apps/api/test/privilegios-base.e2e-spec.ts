@@ -352,6 +352,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'cobros_suscripcion',
             'saldos_suscripcion',
             'avisos_suscripcion',
+            'terminaciones_suscripcion',
+            'pruebas_correo_cobros',
           ],
         ],
       );
@@ -377,7 +379,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
                                  'rechazos_accion_soporte_id_seq', 'planes_id_seq',
                                  'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
-                                 'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq')`,
+                                 'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq',
+                                 'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -402,7 +405,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'rechazos_reenvio_aviso_id_seq', 'cierres_aviso_vinculo_id_seq',
                            'rechazos_accion_soporte_id_seq', 'planes_id_seq',
                            'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
-                           'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq']) AS s`,
+                           'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq',
+                           'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -428,7 +432,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'direcciones_correo_empresa'::regclass,
                               'planes'::regclass, 'suscripciones'::regclass,
                               'cobros_suscripcion'::regclass,
-                              'saldos_suscripcion'::regclass, 'avisos_suscripcion'::regclass)
+                              'saldos_suscripcion'::regclass, 'avisos_suscripcion'::regclass,
+                              'terminaciones_suscripcion'::regclass,
+                              'pruebas_correo_cobros'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -505,6 +511,8 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'cobros_suscripcion',
         'saldos_suscripcion',
         'avisos_suscripcion',
+        'terminaciones_suscripcion',
+        'pruebas_correo_cobros',
       ].map(function (tabla) {
         return {
           tabla,
@@ -589,6 +597,13 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       { secuencia: 'cobros_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
       { secuencia: 'saldos_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
       { secuencia: 'avisos_suscripcion_id_seq', uso: false, leer: false, actualizar: false },
+      {
+        secuencia: 'terminaciones_suscripcion_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
+      { secuencia: 'pruebas_correo_cobros_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -766,7 +781,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
       });
     });
 
-    it('solo tiene CONNECT en la base, USAGE en el esquema, SELECT sobre empresas, operadores, planes, suscripciones, cobros, saldos y avisos y EXECUTE sobre la función de consumo de tokens', async function () {
+    it('solo tiene CONNECT en la base, USAGE en el esquema, SELECT sobre empresas, operadores, planes, suscripciones, cobros, saldos, avisos y terminaciones y EXECUTE sobre la función de consumo de tokens', async function () {
       const concedidos = await privilegiosDe([rolPlataforma]);
 
       const baseActual = await conCliente(poolPlataforma, async function (cliente) {
@@ -783,6 +798,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'ancla_suscripcion(integer)',
           'anular_cobro_suscripcion(text,integer,integer,text)',
           'anular_saldo_suscripcion(text,integer,integer,text)',
+          'anular_terminacion_suscripcion(text,integer,integer,text)',
           'aprobar_correccion_vinculo_operador(text,integer,text,text)',
           'aprobar_reclamo_operador(text,integer,integer,text,text)',
           'asignar_codigo_empresa(text,integer,text)',
@@ -799,6 +815,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'claves_limites_en_uso()',
           'colas_correo_operador(text,text)',
           'condiciones_reenvio_aviso_operador(text,integer,integer)',
+          'confirmar_prueba_correo(text,text,text)',
           'confirmar_totp_operador(text,text,bigint,text[])',
           'consultar_correcciones_vinculo_operador(text,integer,integer,integer,text,text,integer,integer)',
           'consultar_limites_plataforma(text[])',
@@ -809,14 +826,17 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'consumir_verificacion_correo_operador(text)',
           'contar_limite_operacion(text,integer)',
           'contar_limite_versionado(text,integer,text)',
+          'convertir_suspension_manual(text,integer,text,integer,text)',
           'crear_desafio_reautenticacion_operador(text,text)',
           'crear_desafio_webauthn_operador(text,text,text)',
           'crear_empresa(text,text,text,text)',
           'crear_sesion_operador(integer,text)',
           'estado_mfa_operador(text)',
+          'fin_pagado_suscripcion(integer)',
           'historial_reclamo_operador(text,integer)',
           'inicio_periodo_suscripcion(date,integer)',
           'invitar_primer_administrador(text,integer,text,text,text)',
+          'liquidar_saldo_suscripcion(text,integer,integer,text)',
           'metricas_auditoria_soporte(text,integer)',
           'metricas_detecciones_acceso(text,integer)',
           'passkeys_operador_sesion(text)',
@@ -826,6 +846,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'programar_avisos_suscripcion()',
           'proponer_revinculacion_operador(text,integer,integer,text)',
           'proponer_separacion_perfil_operador(text,integer,text)',
+          'prueba_correo_confirmada(text)',
           'purgar_limites_plataforma(integer)',
           'purgar_sesiones_operador(integer)',
           'reanudar_cola_correo_operador(text,text,text)',
@@ -849,10 +870,11 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'revision_avisos_operador(text,integer,integer,text)',
           'revocar_sesiones_operador(text)',
           'situacion_suscripcion(integer)',
+          'solicitar_prueba_correo(text,text,text)',
           'sumar_deteccion_acceso(text,text)',
           'suspender_empresas_por_impago()',
           'suspendida_por_impago(integer)',
-          'terminar_suscripcion_empresa(text,integer,integer,date,text)',
+          'terminar_suscripcion_empresa(text,integer,integer,text)',
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
@@ -873,6 +895,12 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tipo: 'tabla', objeto: 'planes', rol: rolPlataforma, privilegio: 'SELECT' },
         { tipo: 'tabla', objeto: 'saldos_suscripcion', rol: rolPlataforma, privilegio: 'SELECT' },
         { tipo: 'tabla', objeto: 'suscripciones', rol: rolPlataforma, privilegio: 'SELECT' },
+        {
+          tipo: 'tabla',
+          objeto: 'terminaciones_suscripcion',
+          rol: rolPlataforma,
+          privilegio: 'SELECT',
+        },
       ]);
     });
 
@@ -932,6 +960,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         { tabla: 'planes', privilegios: ['SELECT'] },
         { tabla: 'saldos_suscripcion', privilegios: ['SELECT'] },
         { tabla: 'suscripciones', privilegios: ['SELECT'] },
+        { tabla: 'terminaciones_suscripcion', privilegios: ['SELECT'] },
       ]);
       expect(efectivos.secuencias).toBe(0);
       expect(efectivos.otros).toEqual({
@@ -1058,7 +1087,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(87);
+      ).toHaveLength(95);
     }, 30_000);
   });
 
@@ -1807,7 +1836,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(87);
+      ).toHaveLength(95);
     }, 30_000);
   });
 });

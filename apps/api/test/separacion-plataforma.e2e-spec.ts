@@ -58,6 +58,8 @@ const TABLAS_PLATAFORMA = [
   'cobros_suscripcion',
   'saldos_suscripcion',
   'avisos_suscripcion',
+  'terminaciones_suscripcion',
+  'pruebas_correo_cobros',
 ];
 const LECTURA_PLATAFORMA = [
   'empresas',
@@ -67,10 +69,12 @@ const LECTURA_PLATAFORMA = [
   'cobros_suscripcion',
   'saldos_suscripcion',
   'avisos_suscripcion',
+  'terminaciones_suscripcion',
 ];
 const RUTAS_PLATAFORMA = [
   'GET /api/plataforma/avisos-vinculo/en-revision',
   'GET /api/plataforma/cola-correo',
+  'GET /api/plataforma/correo-cobros',
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
@@ -102,8 +106,13 @@ const RUTAS_PLATAFORMA = [
   'POST /api/plataforma/empresas/:id/suscripcion',
   'POST /api/plataforma/empresas/:id/suscripcion/reemplazo',
   'POST /api/plataforma/empresas/:id/suscripcion/terminacion',
+  'POST /api/plataforma/empresas/:id/suscripcion/terminacion/anulacion',
+  'POST /api/plataforma/empresas/:id/suspension-manual',
+  'POST /api/plataforma/correo-cobros/prueba',
+  'POST /api/plataforma/correo-cobros/prueba/confirmacion',
   'POST /api/plataforma/empresas/:id/suscripciones/:suscripcionId/saldos',
   'POST /api/plataforma/empresas/:id/saldos/:saldoId/anulacion',
+  'POST /api/plataforma/empresas/:id/saldos/:saldoId/liquidacion',
   'POST /api/plataforma/empresas/:id/suspender',
   'POST /api/plataforma/mfa/codigos-recuperacion',
   'POST /api/plataforma/mfa/passkeys/opciones-reautenticacion',
@@ -129,6 +138,7 @@ const RUTAS_SOPORTE = [
   'GET /api/plataforma/metricas-auditoria',
   'GET /api/plataforma/avisos-vinculo/en-revision',
   'GET /api/plataforma/cola-correo',
+  'GET /api/plataforma/correo-cobros',
   'GET /api/plataforma/correcciones-vinculo',
   'GET /api/plataforma/correcciones-vinculo/:id',
   'GET /api/plataforma/correcciones-vinculo/solicitudes',
@@ -173,6 +183,7 @@ const CAMPOS_PERMITIDOS = new Set([
   'periodoPendienteDesde',
   'periodoPendienteHasta',
   'graciaHasta',
+  'terminaEl',
 ]);
 
 function urlDe(variable: string): string {
@@ -467,7 +478,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso|^planes$|^suscripciones$|cobros_suscripcion|saldos_suscripcion|avisos_suscripcion/.test(
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso|^planes$|^suscripciones$|cobros_suscripcion|saldos_suscripcion|avisos_suscripcion|terminaciones_suscripcion|pruebas_correo_cobros/.test(
             tabla,
           );
         }),

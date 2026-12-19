@@ -10,6 +10,10 @@ import {
 
 export const ENTORNOS_BUZON_LOCAL = ['development', 'test'];
 export const CAPACIDAD_BUZON_LOCAL = 100;
+export const AMBITO_BUZON_LOCAL: AmbitoCorreo = {
+  tipo: 'instancia',
+  identificador: 'buzon_local',
+};
 
 export function exigirEntornoLocal(entorno: string | undefined): void {
   if (!entorno || !ENTORNOS_BUZON_LOCAL.includes(entorno)) {
@@ -18,7 +22,7 @@ export function exigirEntornoLocal(entorno: string | undefined): void {
 }
 
 export class BuzonLocalCorreo implements CorreoTransaccional {
-  readonly ambito: AmbitoCorreo = { tipo: 'instancia', identificador: 'buzon_local' };
+  readonly ambito = AMBITO_BUZON_LOCAL;
   private readonly recibidos: MensajeTransaccional[] = [];
 
   constructor(entorno: string | undefined) {

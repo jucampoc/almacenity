@@ -111,6 +111,31 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (fase 18): cierra la suscripción de una empresa con una función acotada; no lee datos de negocio.',
   },
+  'POST /api/plataforma/empresas/:id/suscripcion/terminacion/anulacion': {
+    exclusion:
+      'Ruta de plataforma (D277): anula una terminación pendiente con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/saldos/:saldoId/liquidacion': {
+    exclusion:
+      'Ruta de plataforma (D275): deja constancia de que un saldo se liquidó con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/suspension-manual': {
+    exclusion:
+      'Ruta de plataforma (D281): pasa una suspensión por impago a manual con una función acotada, versión e idempotencia; no lee datos de negocio.',
+  },
+  'GET /api/plataforma/correo-cobros': {
+    exclusion:
+      'Ruta de plataforma (D279): estado de la prueba del proveedor de correo, común a todas las empresas; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/correo-cobros/prueba': {
+    exclusion:
+      'Ruta de plataforma (D279): envía un código al correo del propio operador; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/correo-cobros/prueba/confirmacion': {
+    exclusion:
+      'Ruta de plataforma (D279): confirma la prueba del correo con una función acotada; no lee datos de negocio.',
+  },
+  'GET /api/seguridad/aviso-suscripcion': { caso: 'cobros-suspension-impago.e2e-spec.ts' },
   'POST /api/plataforma/empresas/:id/suscripciones/:suscripcionId/saldos': {
     exclusion:
       'Ruta de plataforma (fase 18): registra un saldo de una suscripción cerrada con una función acotada; no lee datos de negocio.',

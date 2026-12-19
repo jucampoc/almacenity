@@ -271,6 +271,8 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       await cliente.query('DROP TABLE eventos_estado_empresa');
       await cliente.query('DROP TABLE avisos_suscripcion');
       await cliente.query('DROP TABLE saldos_suscripcion');
+      await cliente.query('DROP TABLE terminaciones_suscripcion');
+      await cliente.query('DROP TABLE pruebas_correo_cobros');
       await cliente.query('DROP TABLE cobros_suscripcion');
       await cliente.query('DROP TABLE suscripciones');
       await cliente.query('DROP TABLE invitaciones_dueno');

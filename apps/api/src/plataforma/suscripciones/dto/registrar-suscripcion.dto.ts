@@ -61,11 +61,6 @@ export class TerminarSuscripcionDto implements SolicitudTerminarSuscripcion {
   @IsDefined({ message: 'La suscripción es obligatoria' })
   suscripcionId: number;
 
-  @Matches(FORMATO_DIA, { message: 'La fecha efectiva debe tener el formato AAAA-MM-DD' })
-  @IsISO8601({ strict: true }, { message: 'La fecha efectiva no es válida' })
-  @IsDefined({ message: 'La fecha efectiva es obligatoria' })
-  fechaEfectiva: string;
-
   @MaxLength(LONGITUD_MOTIVO_SUSCRIPCION, {
     message: `El motivo admite máximo ${LONGITUD_MOTIVO_SUSCRIPCION} caracteres`,
   })

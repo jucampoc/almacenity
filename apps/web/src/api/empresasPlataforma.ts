@@ -1,17 +1,21 @@
 import type {
   EmpresaCreadaPlataforma,
   EmpresaPlataforma,
+  EstadoCorreoCobros,
   EstadoOperativoEmpresa,
   FiltroSuscripcion,
   PeriodoPorCobrar,
   PlanPlataforma,
+  PruebaCorreoCobros,
   RespuestaSolicitudEnviada,
   ResultadoAnulacionCobro,
   ResultadoAnulacionSaldo,
+  ResultadoAnulacionTerminacion,
   ResultadoCobroSuscripcion,
   ResultadoReemplazoSuscripcion,
   ResultadoCodigoEmpresa,
   ResultadoEstadoEmpresa,
+  ResultadoLiquidacionSaldo,
   ResultadoSaldoSuscripcion,
   ResultadoSubdominioEmpresa,
   ResultadoSuscripcionEmpresa,
@@ -21,6 +25,7 @@ import type {
   SolicitudCrearEmpresa,
   SolicitudEstadoEmpresa,
   SolicitudInvitacionAdministrador,
+  SolicitudLiquidarSaldo,
   SolicitudReemplazarSuscripcion,
   SolicitudRegistrarCobro,
   SolicitudRegistrarSaldo,
@@ -31,10 +36,12 @@ import type {
 import { solicitar } from './cliente';
 
 const RUTA = '/plataforma/empresas';
+const RUTA_CORREO = '/plataforma/correo-cobros';
 
 export const clavesEmpresas = {
   todas: ['plataforma', 'empresas'] as const,
   planes: ['plataforma', 'planes'] as const,
+  correo: ['plataforma', 'correo-cobros'] as const,
   lista: function (
     nombre: string,
     estado: EstadoOperativoEmpresa | '',
@@ -109,6 +116,13 @@ export function terminarSuscripcion(
   return enviar('POST', `/${id}/suscripcion/terminacion`, solicitud);
 }
 
+export function anularTerminacion(
+  id: number,
+  solicitud: SolicitudTerminarSuscripcion,
+): Promise<ResultadoAnulacionTerminacion> {
+  return enviar('POST', `/${id}/suscripcion/terminacion/anulacion`, solicitud);
+}
+
 export function registrarSaldo(
   id: number,
   suscripcionId: number,
@@ -123,6 +137,30 @@ export function anularSaldo(
   solicitud: SolicitudAnularSaldo,
 ): Promise<ResultadoAnulacionSaldo> {
   return enviar('POST', `/${id}/saldos/${saldoId}/anulacion`, solicitud);
+}
+
+export function liquidarSaldo(
+  id: number,
+  saldoId: number,
+  solicitud: SolicitudLiquidarSaldo,
+): Promise<ResultadoLiquidacionSaldo> {
+  return enviar('POST', `/${id}/saldos/${saldoId}/liquidacion`, solicitud);
+}
+
+export function obtenerCorreoCobros(): Promise<EstadoCorreoCobros> {
+  return solicitar(RUTA_CORREO, { sinSesion: true });
+}
+
+export function pedirPruebaCorreo(): Promise<PruebaCorreoCobros> {
+  return solicitar(`${RUTA_CORREO}/prueba`, { metodo: 'POST', sinSesion: true });
+}
+
+export function confirmarPruebaCorreo(codigo: string): Promise<EstadoCorreoCobros> {
+  return solicitar(`${RUTA_CORREO}/prueba/confirmacion`, {
+    metodo: 'POST',
+    cuerpo: { codigo },
+    sinSesion: true,
+  });
 }
 
 export function obtenerPeriodoPorCobrar(id: number, fechaPago: string): Promise<PeriodoPorCobrar> {
@@ -162,6 +200,13 @@ export function reactivarEmpresa(
   solicitud: SolicitudEstadoEmpresa,
 ): Promise<ResultadoEstadoEmpresa> {
   return enviar('POST', `/${id}/reactivar`, solicitud);
+}
+
+export function convertirSuspensionManual(
+  id: number,
+  solicitud: SolicitudEstadoEmpresa,
+): Promise<ResultadoEstadoEmpresa> {
+  return enviar('POST', `/${id}/suspension-manual`, solicitud);
 }
 
 export function cambiarSubdominioEmpresa(

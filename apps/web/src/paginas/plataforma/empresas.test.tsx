@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type {
   EmpresaPlataforma,
+  EstadoCorreoCobros,
   EstadoSesionOperador,
   PlanPlataforma,
   SuscripcionHistorial,
@@ -57,6 +58,7 @@ const NORTE: EmpresaPlataforma = {
     periodoPendienteDesde: '2026-12-05',
     periodoPendienteHasta: '2027-01-04',
     graciaHasta: '2026-12-12',
+    terminaEl: null,
   },
   suspendidaPorImpago: false,
   creadoEn: '2026-12-01T15:00:00.000Z',
@@ -100,6 +102,7 @@ const HISTORIAL: SuscripcionHistorial[] = [
     motivoCierre: null,
     cerradaEl: null,
     tipoCierre: null,
+    terminaciones: [],
     saldos: [],
     avisos: [
       {
@@ -156,6 +159,7 @@ const HISTORIAL: SuscripcionHistorial[] = [
     motivoCierre: 'Cambió de plan',
     cerradaEl: '2026-11-04',
     tipoCierre: 'reemplazo',
+    terminaciones: [],
     saldos: [
       {
         id: 51,
@@ -167,12 +171,23 @@ const HISTORIAL: SuscripcionHistorial[] = [
         anuladoPor: null,
         anuladoEn: null,
         motivoAnulacion: null,
+        liquidadoPor: null,
+        liquidadoEn: null,
+        motivoLiquidacion: null,
       },
     ],
     avisos: [],
     cobros: [],
   },
 ];
+
+const CORREO: EstadoCorreoCobros = {
+  canalConfigurado: true,
+  reintentosConfigurados: true,
+  confirmadaEn: '2026-12-01T15:00:00.000Z',
+  confirmadaPor: 'Operadora',
+  habilitado: true,
+};
 
 function sesionCon(permisos: string[]): EstadoSesionOperador {
   return {
@@ -201,6 +216,7 @@ describe('Panel de empresas de la plataforma', function () {
     vi.resetAllMocks();
     vi.mocked(api.listarPlanes).mockResolvedValue([]);
     vi.mocked(api.listarSuscripciones).mockResolvedValue([]);
+    vi.mocked(api.obtenerCorreoCobros).mockResolvedValue(CORREO);
     vi.mocked(api.obtenerPeriodoPorCobrar).mockResolvedValue({
       suscripcionId: 8,
       periodoDesde: '2026-12-05',
@@ -574,7 +590,7 @@ describe('Panel de empresas de la plataforma', function () {
     });
     renderizar('/plataforma/empresas/5');
     expect(await screen.findByText(/Se suspendió automáticamente por impago/)).toBeVisible();
-    const boton = screen.getByRole('button', { name: 'Registrar cobro' });
+    const boton = await screen.findByRole('button', { name: 'Registrar cobro' });
     expect(boton).toBeDisabled();
     expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Fecha del pago'), { target: { value: '2026-12-07' } });
@@ -674,30 +690,145 @@ describe('Panel de empresas de la plataforma', function () {
     expect(screen.getByRole('button', { name: 'Registrar cobro' })).toBeDisabled();
   });
 
-  it('termina la suscripción con motivo y fecha efectiva', async function () {
+  it('termina la suscripción con motivo, sin pedir una fecha', async function () {
     vi.mocked(api.terminarSuscripcion).mockImplementation(function () {
       vi.mocked(api.obtenerEmpresa).mockResolvedValue({
         ...NORTE,
         situacionSuscripcion: 'sin_suscripcion',
         suscripcion: null,
       });
-      return Promise.resolve({ id: 5, suscripcionId: 8 });
+      return Promise.resolve({ id: 5, suscripcionId: 8, cierraEl: '2026-12-05', cerrada: true });
     });
     renderizar('/plataforma/empresas/5');
     const boton = await screen.findByRole('button', { name: 'Terminar suscripción' });
     expect(boton).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Fecha efectiva de la terminación'), {
-      target: { value: '2026-12-10' },
-    });
+    expect(screen.queryByLabelText(/Fecha efectiva de la terminación/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Motivo de la terminación'), ' Se retira ');
     await userEvent.click(boton);
     expect(await screen.findByText('Sin suscripción')).toBeVisible();
     expect(api.terminarSuscripcion).toHaveBeenCalledWith(5, {
       suscripcionId: 8,
-      fechaEfectiva: '2026-12-10',
       motivo: 'Se retira',
     });
     expect(screen.queryByRole('button', { name: 'Terminar suscripción' })).not.toBeInTheDocument();
+  });
+
+  it('con una terminación pedida muestra cuándo cierra y permite anularla con motivo', async function () {
+    vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+      ...NORTE,
+      suscripcion: { ...NORTE.suscripcion!, terminaEl: '2027-01-05' },
+    });
+    vi.mocked(api.listarSuscripciones).mockResolvedValue([
+      {
+        ...HISTORIAL[0],
+        terminaciones: [
+          {
+            id: 61,
+            motivo: 'Se retira',
+            solicitadaPor: 'Operadora',
+            solicitadaEn: '2026-12-10T10:00:00.000Z',
+            anuladaPor: null,
+            anuladaEn: null,
+            motivoAnulacion: null,
+          },
+        ],
+      },
+    ]);
+    vi.mocked(api.anularTerminacion).mockResolvedValue({ id: 5, suscripcionId: 8 });
+    renderizar('/plataforma/empresas/5');
+    const terminacion = await screen.findByRole('region', { name: 'Terminar la suscripción' });
+    expect(terminacion).toHaveTextContent('la suscripción cierra el 5/01/2027');
+    expect(screen.queryByRole('button', { name: 'Terminar suscripción' })).not.toBeInTheDocument();
+    expect(await screen.findByText(/: Se retira$/)).toBeVisible();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Anular la terminación de la suscripción' }),
+    );
+    await userEvent.type(screen.getByLabelText('Motivo de la anulación'), ' Se queda ');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar anulación' }));
+    await waitFor(function () {
+      expect(api.anularTerminacion).toHaveBeenCalledWith(5, {
+        suscripcionId: 8,
+        motivo: 'Se queda',
+      });
+    });
+  });
+
+  it('convierte una suspensión por impago en manual con motivo, versión y clave', async function () {
+    vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+      ...NORTE,
+      estadoOperativo: 'suspendida',
+      suspendidaPorImpago: true,
+    });
+    vi.mocked(api.convertirSuspensionManual).mockRejectedValueOnce(new Error('sin red'));
+    renderizar('/plataforma/empresas/5');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Convertir la suspensión por impago en manual' }),
+    );
+    const confirmar = screen.getByRole('button', { name: 'Confirmar suspensión manual' });
+    expect(confirmar).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Motivo de la suspensión manual'), ' Contrato ');
+    await userEvent.click(confirmar);
+    await waitFor(function () {
+      expect(confirmar).toBeEnabled();
+    });
+    vi.mocked(api.convertirSuspensionManual).mockResolvedValue({
+      id: 5,
+      estadoOperativo: 'suspendida',
+      versionEstado: 3,
+      repetido: false,
+    });
+    await userEvent.click(confirmar);
+    await waitFor(function () {
+      expect(api.convertirSuspensionManual).toHaveBeenCalledTimes(2);
+    });
+    const [primera, segunda] = vi.mocked(api.convertirSuspensionManual).mock.calls;
+    expect(primera).toEqual([
+      5,
+      {
+        motivo: 'Contrato',
+        versionEsperada: 2,
+        claveIdempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
+      },
+    ]);
+    expect(segunda).toEqual(primera);
+  });
+
+  it('sin probar el correo no ofrece contratar ni cobrar, y al confirmarlo sí', async function () {
+    vi.mocked(api.listarPlanes).mockResolvedValue([PLAN]);
+    vi.mocked(api.obtenerCorreoCobros).mockResolvedValue({
+      ...CORREO,
+      confirmadaEn: null,
+      confirmadaPor: null,
+      habilitado: false,
+    });
+    vi.mocked(api.pedirPruebaCorreo).mockResolvedValue({ venceEn: '2026-12-10T15:10:00.000Z' });
+    vi.mocked(api.confirmarPruebaCorreo).mockResolvedValue(CORREO);
+    renderizar('/plataforma/empresas/5');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Enviar una prueba a mi correo' }),
+    );
+    expect(await screen.findByText(/Enviamos un código a tu correo/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Registrar cobro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reemplazar suscripción' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Terminar suscripción' })).toBeVisible();
+    await userEvent.type(screen.getByLabelText('Código que recibiste'), 'A1B2C3D4E5F6');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar que llegó' }));
+    expect(await screen.findByRole('button', { name: 'Registrar cobro' })).toBeVisible();
+    expect(vi.mocked(api.confirmarPruebaCorreo).mock.calls[0][0]).toBe('A1B2C3D4E5F6');
+  });
+
+  it('sin proveedor de correo explica qué falta y no deja pedir la prueba', async function () {
+    vi.mocked(api.obtenerCorreoCobros).mockResolvedValue({
+      canalConfigurado: false,
+      reintentosConfigurados: false,
+      confirmadaEn: null,
+      confirmadaPor: null,
+      habilitado: false,
+    });
+    renderizar('/plataforma/empresas/5');
+    expect(await screen.findByText('Falta configurar el proveedor de correo.')).toBeVisible();
+    expect(screen.getByText(/Falta configurar las esperas/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Enviar una prueba a mi correo' })).toBeNull();
   });
 
   it('muestra los límites contratados, el cierre y los avisos', async function () {
@@ -718,6 +849,7 @@ describe('Panel de empresas de la plataforma', function () {
     vi.mocked(api.listarSuscripciones).mockResolvedValue(HISTORIAL);
     vi.mocked(api.registrarSaldo).mockResolvedValue({ id: 52, repetido: false });
     vi.mocked(api.anularSaldo).mockResolvedValue({ id: 51, anulado: true });
+    vi.mocked(api.liquidarSaldo).mockResolvedValue({ id: 51, liquidado: true });
     renderizar('/plataforma/empresas/5');
     await userEvent.click(await screen.findByRole('button', { name: 'Registrar un saldo' }));
     const guardar = screen.getByRole('button', { name: 'Guardar saldo' });
@@ -735,6 +867,12 @@ describe('Panel de empresas de la plataforma', function () {
         motivo: 'Quedó debiendo',
         claveIdempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
       });
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^Liquidar el saldo/ }));
+    await userEvent.type(screen.getByLabelText('Motivo de la liquidación'), ' Devuelto ');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar liquidación' }));
+    await waitFor(function () {
+      expect(api.liquidarSaldo).toHaveBeenCalledWith(5, 51, { motivo: 'Devuelto' });
     });
     await userEvent.click(screen.getByRole('button', { name: /^Anular el saldo/ }));
     await userEvent.type(screen.getByLabelText('Motivo de la anulación'), 'Error');

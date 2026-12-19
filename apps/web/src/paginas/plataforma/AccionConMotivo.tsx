@@ -9,26 +9,32 @@ import {
   CLASES_BOTON_SECUNDARIO,
   CLASES_BOTON_TEXTO,
 } from '../../componentes/formulario/estilos';
+import { generarUuid } from '../../pedidos/claveIdempotencia';
 
-export function AnulacionConMotivo({
+export function AccionConMotivo({
   id,
   texto,
   descripcion,
   ayuda,
-  anular,
+  etiqueta = 'Motivo de la anulación',
+  confirmar = 'Confirmar anulación',
+  accion,
 }: {
   id: string;
   texto: string;
   descripcion: string;
   ayuda: string;
-  anular: (motivo: string) => Promise<unknown>;
+  etiqueta?: string;
+  confirmar?: string;
+  accion: (motivo: string, clave: string) => Promise<unknown>;
 }) {
   const clienteConsultas = useQueryClient();
   const [abierta, asignarAbierta] = useState(false);
   const [motivo, asignarMotivo] = useState('');
-  const anulacion = useMutation({
+  const [clave, asignarClave] = useState(generarUuid);
+  const envio = useMutation({
     mutationFn: function () {
-      return anular(motivo.trim());
+      return accion(motivo.trim(), clave);
     },
     onSettled: function () {
       return clienteConsultas.invalidateQueries({ queryKey: clavesEmpresas.todas });
@@ -54,28 +60,29 @@ export function AnulacionConMotivo({
       className="flex flex-col gap-3"
       onSubmit={function (evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
-        anulacion.mutate();
+        envio.mutate();
       }}
     >
       <CampoTexto
         id={id}
-        etiqueta="Motivo de la anulación"
+        etiqueta={etiqueta}
         ayuda={ayuda}
         required
         maxLength={LONGITUD_MOTIVO_SUSCRIPCION}
         value={motivo}
         onChange={function (evento) {
           asignarMotivo(evento.target.value);
+          asignarClave(generarUuid());
         }}
       />
-      <ErroresApi error={anulacion.error} />
+      <ErroresApi error={envio.error} />
       <div className="flex flex-wrap gap-3">
         <button
           type="submit"
-          disabled={motivo.trim() === '' || anulacion.isPending}
+          disabled={motivo.trim() === '' || envio.isPending}
           className={CLASES_BOTON_PELIGRO}
         >
-          {anulacion.isPending ? 'Anulando…' : 'Confirmar anulación'}
+          {envio.isPending ? 'Guardando…' : confirmar}
         </button>
         <button
           type="button"

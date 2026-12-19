@@ -33,6 +33,9 @@ import { AvisosPlataformaService } from './avisos-vinculo/avisos-plataforma.serv
 import { ColaCorreoController } from './cola-correo/cola-correo.controller';
 import { ColaCorreoRepository } from './cola-correo/cola-correo.repository';
 import { ColaCorreoService } from './cola-correo/cola-correo.service';
+import { CorreoCobrosController } from './correo-cobros/correo-cobros.controller';
+import { CorreoCobrosRepository } from './correo-cobros/correo-cobros.repository';
+import { CorreoCobrosService } from './correo-cobros/correo-cobros.service';
 import { CorreccionesVinculoController } from './correcciones-vinculo/correcciones-vinculo.controller';
 import { CorreccionesVinculoRepository } from './correcciones-vinculo/correcciones-vinculo.repository';
 import { CorreccionesVinculoService } from './correcciones-vinculo/correcciones-vinculo.service';
@@ -65,6 +68,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     EmpresasPlataformaController,
     PlanesPlataformaController,
     SuscripcionesPlataformaController,
+    CorreoCobrosController,
     ReclamosPlataformaController,
     CorreccionesVinculoController,
     AvisosPlataformaController,
@@ -81,6 +85,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     SuscripcionesPlataformaRepository,
     SuscripcionesPlataformaService,
     SuspensionImpagoService,
+    CorreoCobrosRepository,
+    CorreoCobrosService,
     MfaPlataformaRepository,
     MfaPlataformaService,
     PasskeysPlataformaService,

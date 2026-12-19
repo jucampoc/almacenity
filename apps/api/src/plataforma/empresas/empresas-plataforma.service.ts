@@ -34,6 +34,7 @@ import {
 import { esCodigoEmpresaValido } from './codigo-empresa';
 import {
   EmpresasPlataformaRepository,
+  type CambioEstadoRegistrado,
   type EmpresaPlataforma,
   type EstadoOperativo,
 } from './empresas-plataforma.repository';
@@ -68,6 +69,8 @@ export const MENSAJE_ESTADO_INVALIDO = 'Revisa el motivo, la versión y la clave
 
 export const MENSAJE_REACTIVACION_IMPAGO =
   'La empresa está suspendida automáticamente por impago. Se reactiva al registrar un pago que la ponga al día.';
+export const MENSAJE_SUSPENSION_NO_AUTOMATICA =
+  'La empresa no está suspendida automáticamente por impago.';
 
 export interface SolicitudCambioEstado {
   motivo: string;
@@ -115,6 +118,46 @@ export interface CambioSubdominio {
 
 export function normalizarSubdominio(valor: string): string {
   return valor.normalize('NFC').trim().toLowerCase();
+}
+
+function estadoRegistrado(
+  empresaId: number,
+  cambio: CambioEstadoRegistrado | null,
+  mensajeTransicion: string,
+): EstadoEmpresa {
+  switch (cambio?.resultado) {
+    case 'cambiado':
+    case 'repetido':
+      return {
+        id: empresaId,
+        estadoOperativo: cambio.estado as EstadoOperativo,
+        versionEstado: cambio.version as number,
+        repetido: cambio.resultado === 'repetido',
+      };
+    case 'version':
+      throw new ConflictException({
+        statusCode: 409,
+        message: MENSAJE_VERSION_ESTADO,
+        error: 'Conflict',
+        estadoOperativo: cambio.estado,
+        versionEstado: cambio.version,
+      });
+    case 'transicion':
+    case 'no_impago':
+      throw new ConflictException(mensajeTransicion);
+    case 'clave_en_uso':
+      throw new ConflictException(MENSAJE_CLAVE_ESTADO_EN_USO);
+    case 'interna':
+      throw new ConflictException(MENSAJE_INTERNA_NO_SE_SUSPENDE);
+    case 'impago':
+      throw new ConflictException(MENSAJE_REACTIVACION_IMPAGO);
+    case 'invalido':
+      throw new BadRequestException(MENSAJE_ESTADO_INVALIDO);
+    case 'inexistente':
+      throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
+    default:
+      throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
+  }
 }
 
 @Injectable()
@@ -189,42 +232,33 @@ export class EmpresasPlataformaService {
         clave: solicitud.claveIdempotencia,
       });
     });
-    switch (cambio?.resultado) {
-      case 'cambiado':
-      case 'repetido':
-        return {
-          id: empresaId,
-          estadoOperativo: cambio.estado as EstadoOperativo,
-          versionEstado: cambio.version as number,
-          repetido: cambio.resultado === 'repetido',
-        };
-      case 'version':
-        throw new ConflictException({
-          statusCode: 409,
-          message: MENSAJE_VERSION_ESTADO,
-          error: 'Conflict',
-          estadoOperativo: cambio.estado,
-          versionEstado: cambio.version,
-        });
-      case 'transicion':
-        throw new ConflictException(
-          nuevo === 'suspendida'
-            ? MENSAJE_TRANSICION_ESTADO_SUSPENDER
-            : MENSAJE_TRANSICION_ESTADO_REACTIVAR,
-        );
-      case 'clave_en_uso':
-        throw new ConflictException(MENSAJE_CLAVE_ESTADO_EN_USO);
-      case 'interna':
-        throw new ConflictException(MENSAJE_INTERNA_NO_SE_SUSPENDE);
-      case 'impago':
-        throw new ConflictException(MENSAJE_REACTIVACION_IMPAGO);
-      case 'invalido':
-        throw new BadRequestException(MENSAJE_ESTADO_INVALIDO);
-      case 'inexistente':
-        throw new NotFoundException(MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE);
-      default:
-        throw new ForbiddenException(MENSAJE_PERMISO_PLATAFORMA);
-    }
+    return estadoRegistrado(
+      empresaId,
+      cambio,
+      nuevo === 'suspendida'
+        ? MENSAJE_TRANSICION_ESTADO_SUSPENDER
+        : MENSAJE_TRANSICION_ESTADO_REACTIVAR,
+    );
+  }
+
+  async convertirEnManual(
+    sesion: SesionPlataformaActual,
+    empresaId: number,
+    solicitud: SolicitudCambioEstado,
+  ): Promise<EstadoEmpresa> {
+    const repositorio = this.repositorio;
+    const cambio = await disponible(function () {
+      return repositorio.convertirEnManual(
+        hashDeIdentificadorSesion(sesion.identificador),
+        empresaId,
+        {
+          motivo: solicitud.motivo.normalize('NFC').trim(),
+          versionEsperada: solicitud.versionEsperada,
+          clave: solicitud.claveIdempotencia,
+        },
+      );
+    });
+    return estadoRegistrado(empresaId, cambio, MENSAJE_SUSPENSION_NO_AUTOMATICA);
   }
 
   async invitarDueno(

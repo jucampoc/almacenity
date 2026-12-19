@@ -2,7 +2,12 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LONGITUD_MOTIVO_ESTADO_EMPRESA, type EmpresaPlataforma } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
-import { clavesEmpresas, reactivarEmpresa, suspenderEmpresa } from '../../api/empresasPlataforma';
+import {
+  clavesEmpresas,
+  convertirSuspensionManual,
+  reactivarEmpresa,
+  suspenderEmpresa,
+} from '../../api/empresasPlataforma';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -13,6 +18,7 @@ import {
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
+import { AccionConMotivo } from './AccionConMotivo';
 import { CLASES_TARJETA } from './textos';
 
 export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
@@ -57,10 +63,27 @@ export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           : 'Al suspenderla, solo su Administrador puede entrar, sin hacer cambios. El catálogo sigue visible, pero no recibe pedidos. No se borra ningún dato.'}
       </p>
       {empresa.suspendidaPorImpago && (
-        <p className="text-cuerpo text-texto">
-          Se suspendió automáticamente por impago. Se reactiva sola al registrar un pago que la
-          ponga al día. Mientras tenga una suscripción abierta, no se puede reactivar a mano.
-        </p>
+        <>
+          <p className="text-cuerpo text-texto">
+            Se suspendió automáticamente por impago. Se reactiva sola al registrar un pago que la
+            ponga al día. Mientras tenga una suscripción abierta, no se puede reactivar a mano.
+          </p>
+          <AccionConMotivo
+            id="motivo-suspension-manual"
+            texto="Convertir en suspensión manual"
+            descripcion="Convertir la suspensión por impago en manual"
+            ayuda="La empresa sigue suspendida, pero un pago ya no la reactiva: tendrá que hacerlo una persona."
+            etiqueta="Motivo de la suspensión manual"
+            confirmar="Confirmar suspensión manual"
+            accion={function (motivoManual, claveManual) {
+              return convertirSuspensionManual(empresa.id, {
+                motivo: motivoManual,
+                versionEsperada: empresa.versionEstado,
+                claveIdempotencia: claveManual,
+              });
+            }}
+          />
+        </>
       )}
       {cambio.isSuccess && motivo === '' && (
         <AvisoExito

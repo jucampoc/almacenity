@@ -379,6 +379,10 @@ model OperadorPlataforma {
   cobrosAnulados         CobroSuscripcion[]            @relation("CobroAnuladoPor")
   saldosRegistrados      SaldoSuscripcion[]            @relation("SaldoRegistradoPor")
   saldosAnulados         SaldoSuscripcion[]            @relation("SaldoAnuladoPor")
+  saldosLiquidados       SaldoSuscripcion[]            @relation("SaldoLiquidadoPor")
+  terminacionesPedidas   TerminacionSuscripcion[]      @relation("TerminacionSolicitadaPor")
+  terminacionesAnuladas  TerminacionSuscripcion[]      @relation("TerminacionAnuladaPor")
+  pruebasCorreo          PruebaCorreoCobros[]
   codigosEmpresa         CodigoEmpresa[]
   revisionesReclamo      RevisionReclamoOperador[]
   aprobacionesReclamo    AprobacionReclamoOperador[]
@@ -2350,12 +2354,13 @@ model Suscripcion {
   cerradaEl                 DateTime? @map("cerrada_el") @db.Date
   tipoCierre                String?   @map("tipo_cierre")
 
-  empresa       Empresa               @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  plan          Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  operador      OperadorPlataforma    @relation("SuscripcionRegistradaPor", fields: [registradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  cierre        OperadorPlataforma?   @relation("SuscripcionCerradaPor", fields: [cerradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan          Plan                     @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador      OperadorPlataforma       @relation("SuscripcionRegistradaPor", fields: [registradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cierre        OperadorPlataforma?      @relation("SuscripcionCerradaPor", fields: [cerradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cobros        CobroSuscripcion[]
   saldos        SaldoSuscripcion[]
+  terminaciones TerminacionSuscripcion[]
   avisos        AvisoSuscripcion[]
   eventosEstado EventoEstadoEmpresa[]
 
@@ -2407,15 +2412,56 @@ model SaldoSuscripcion {
   anuladoEn         DateTime? @map("anulado_en") @db.Timestamptz(3)
   anuladoPor        Int?      @map("anulado_por")
   motivoAnulacion   String?   @map("motivo_anulacion")
+  liquidadoEn       DateTime? @map("liquidado_en") @db.Timestamptz(3)
+  liquidadoPor      Int?      @map("liquidado_por")
+  motivoLiquidacion String?   @map("motivo_liquidacion")
 
   suscripcion Suscripcion         @relation(fields: [suscripcionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   operador    OperadorPlataforma  @relation("SaldoRegistradoPor", fields: [registradoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
   anulacion   OperadorPlataforma? @relation("SaldoAnuladoPor", fields: [anuladoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  liquidacion OperadorPlataforma? @relation("SaldoLiquidadoPor", fields: [liquidadoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([suscripcionId])
   @@index([registradoPor])
   @@index([anuladoPor])
+  @@index([liquidadoPor])
   @@map("saldos_suscripcion")
+}
+
+model TerminacionSuscripcion {
+  id              Int       @id @default(autoincrement())
+  suscripcionId   Int       @map("suscripcion_id")
+  motivo          String
+  solicitadaPor   Int       @map("solicitada_por")
+  solicitadaEn    DateTime  @default(now()) @map("solicitada_en") @db.Timestamptz(3)
+  anuladaEn       DateTime? @map("anulada_en") @db.Timestamptz(3)
+  anuladaPor      Int?      @map("anulada_por")
+  motivoAnulacion String?   @map("motivo_anulacion")
+
+  suscripcion Suscripcion         @relation(fields: [suscripcionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador    OperadorPlataforma  @relation("TerminacionSolicitadaPor", fields: [solicitadaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  anulacion   OperadorPlataforma? @relation("TerminacionAnuladaPor", fields: [anuladaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([suscripcionId])
+  @@index([solicitadaPor])
+  @@index([anuladaPor])
+  @@map("terminaciones_suscripcion")
+}
+
+model PruebaCorreoCobros {
+  id           Int       @id @default(autoincrement())
+  ambitoHash   String    @map("ambito_hash")
+  operadorId   Int       @map("operador_id")
+  codigoHash   String    @unique @map("codigo_hash")
+  solicitadaEn DateTime  @default(now()) @map("solicitada_en") @db.Timestamptz(3)
+  venceEn      DateTime  @map("vence_en") @db.Timestamptz(3)
+  confirmadaEn DateTime? @map("confirmada_en") @db.Timestamptz(3)
+
+  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ambitoHash])
+  @@index([operadorId])
+  @@map("pruebas_correo_cobros")
 }
 
 model AvisoSuscripcion {

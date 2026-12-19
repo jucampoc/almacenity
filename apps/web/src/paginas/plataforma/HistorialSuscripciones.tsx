@@ -1,12 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import type { AvisoSuscripcion, CobroSuscripcion, SuscripcionHistorial } from '@almacenity/tipos';
+import type {
+  AvisoSuscripcion,
+  CobroSuscripcion,
+  SuscripcionHistorial,
+  TerminacionSuscripcion,
+} from '@almacenity/tipos';
 import { anularCobro, clavesEmpresas, listarSuscripciones } from '../../api/empresasPlataforma';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearDia } from '../reportes/formato';
-import { AnulacionConMotivo } from './AnulacionConMotivo';
+import { AccionConMotivo } from './AccionConMotivo';
 import { CargandoSoporte } from './CargandoSoporte';
 import { Dato } from './Dato';
 import { SaldosSuscripcion } from './SaldosSuscripcion';
@@ -42,12 +47,12 @@ function Cobro({ empresaId, cobro }: { empresaId: number; cobro: CobroSuscripcio
       </dl>
       <div className="mt-auto flex flex-col gap-3">
         {cobro.anuladoEn === null ? (
-          <AnulacionConMotivo
+          <AccionConMotivo
             id={`motivo-anulacion-${cobro.id}`}
             texto="Anular cobro"
             descripcion={`Anular el cobro del periodo que empieza el ${formatearDia(cobro.periodoDesde)}`}
             ayuda="El periodo vuelve a quedar pendiente. Si con eso la suscripción queda vencida, la empresa se suspende de inmediato."
-            anular={function (motivo) {
+            accion={function (motivo) {
               return anularCobro(empresaId, cobro.id, { motivo });
             }}
           />
@@ -70,6 +75,26 @@ function Avisos({ avisos }: { avisos: AvisoSuscripcion[] }) {
               {TEXTO_AVISO_SUSCRIPCION[aviso.tipo]}, periodo del {formatearDia(aviso.periodoDesde)}:{' '}
               {TEXTO_ESTADO_AVISO_SUSCRIPCION[aviso.estado]} (
               {formatearFechaHora(aviso.resueltoEn ?? aviso.creadoEn)})
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Terminaciones({ terminaciones }: { terminaciones: TerminacionSuscripcion[] }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <h4 className="text-cuerpo font-semibold text-texto">Terminaciones pedidas</h4>
+      <ul className="flex flex-col gap-1">
+        {terminaciones.map(function (terminacion) {
+          return (
+            <li key={terminacion.id} className="break-words text-cuerpo-pequeno text-texto">
+              {terminacion.solicitadaPor}, {formatearFechaHora(terminacion.solicitadaEn)}:{' '}
+              {terminacion.motivo}
+              {terminacion.anuladaEn !== null &&
+                `. Anulada por ${terminacion.anuladaPor}, ${formatearFechaHora(terminacion.anuladaEn)}: ${terminacion.motivoAnulacion}`}
             </li>
           );
         })}
@@ -126,6 +151,9 @@ function Suscripcion({
       )}
       {suscripcion.cerradaEn !== null && (
         <SaldosSuscripcion empresaId={empresaId} suscripcion={suscripcion} />
+      )}
+      {suscripcion.terminaciones.length > 0 && (
+        <Terminaciones terminaciones={suscripcion.terminaciones} />
       )}
       {suscripcion.avisos.length > 0 && <Avisos avisos={suscripcion.avisos} />}
     </li>

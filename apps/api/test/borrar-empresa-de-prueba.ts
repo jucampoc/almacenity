@@ -97,7 +97,7 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       ids,
     );
     await borrarConTriggerApagado(cliente, 'avisos_suscripcion', 'avisos_suscripcion_reglas', ids);
-    for (const tabla of ['saldos_suscripcion', 'cobros_suscripcion']) {
+    for (const tabla of ['saldos_suscripcion', 'terminaciones_suscripcion', 'cobros_suscripcion']) {
       await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER ${tabla}_reglas`);
       await cliente.query(
         `DELETE FROM ${tabla} WHERE suscripcion_id IN

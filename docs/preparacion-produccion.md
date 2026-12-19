@@ -278,21 +278,23 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 - [ ] Probar con cuentas de ensayo reales: vincular, entrar, cancelar, quitar el vínculo y entrar con una cuenta administrativa. **Sin hacer;** las pruebas usan un Google simulado.
 - [ ] Revisar las pautas de marca de Google para el botón, que hoy solo lleva texto, y si la revisión jurídica de los textos debe mencionar a Google (D150). **Sin hacer.**
 
-### Planes, cobros y suspensión por impago (D254 a D273)
+### Planes, cobros y suspensión por impago (D254 a D283)
 
-Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.5. Nada de esto se ha hecho en un entorno real.
+Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.6. Nada de esto se ha hecho en un entorno real.
 
-1. Aplicar las migraciones `20270210120000_planes_suscripciones`, `20270211120000_cobros_y_suspension_impago` y `20270212120000_ciclos_saldos_y_avisos_suscripcion` (antes, D162) y `npm run db:roles`, **antes** de desplegar esta versión de la API.
+1. Aplicar las migraciones `20270210120000_planes_suscripciones`, `20270211120000_cobros_y_suspension_impago`, `20270212120000_ciclos_saldos_y_avisos_suscripcion` y `20270213120000_cierre_cobros_manuales` (antes, D162) y `npm run db:roles`, **antes** de desplegar esta versión de la API.
 2. Aprobar por escrito nombres, precios, límites e impuestos, y cargarlos con una migración propia. Hasta entonces los planes siguen vacíos y no hay límites ni suspensión automática.
-3. Medir las fotos reales con `npm run fotos:medir -- --base <nombre>` antes de decidir el límite de almacenamiento (D271). Hasta entonces no se exige; exigirlo necesita una decisión y una migración nueva.
+3. Medir las fotos reales con `npm run fotos:medir -- --base <nombre>` antes de decidir el límite de almacenamiento (D271). Hasta entonces no se exige; exigirlo necesita aprobar el valor (D280) y una migración nueva.
 4. Antes de registrar la primera suscripción, acordar quién registra los cobros y en qué plazo. Un cobro sin registrar suspende a la empresa a los 7 días del vencimiento real, aunque la suscripción se haya registrado tarde (D273).
 5. Conceder `plataforma.empresas.suscripcion` a quien corresponda; ninguna migración lo concede.
+6. Configurar el proveedor de correo (D84, D144) y `AVISOS_VINCULO_ESPERAS_SEGUNDOS` **antes de cargar planes**: sin ellos no sale ningún aviso (D270) y la API no deja contratar ni cobrar (D279). Después, un operador confirma la prueba de envío desde la ficha de una empresa; hay que repetirla si cambia el proveedor o su credencial. Comprobar que cada Administrador tenga su correo de acceso verificado.
+7. Resolver las decisiones abiertas de la sección 10.6, en especial qué pasa con una empresa después de terminar su suscripción: hoy queda activa, sin plan ni límites.
+8. Piloto, antes de empezar la pasarela (D272, D283). Dejar por escrito:
+   - [ ] Qué empresas participan, elegidas una por una y con su aceptación. **Sin elegir.**
+   - [ ] Qué evidencia validará los cobros manuales, con cuántos ciclos o cuánto tiempo. **Sin definir.**
+   - [ ] Quién revisa la evidencia y aprueba el paso a la pasarela. **Sin designar.**
 
-6. Configurar el proveedor de correo (D84, D144) y `AVISOS_VINCULO_ESPERAS_SEGUNDOS` **antes de cargar planes**: sin ellos no sale ningún aviso (D270). Comprobar que cada Administrador tenga su correo de acceso verificado.
-7. Resolver las decisiones abiertas de la sección 10.5, en especial el tiempo pagado durante una suspensión manual y qué pasa con una empresa al terminar su suscripción.
-8. Elegir los clientes piloto y aprobar el criterio de validación de los cobros manuales antes de empezar la pasarela (D272).
-
-`SUSPENSION_IMPAGO=desactivada` detiene la revisión automática y los avisos que esta programa. No cambia el estado comercial ni reactiva a nadie, y anular un cobro sigue suspendiendo si la suscripción queda vencida. `AVISOS_SUSCRIPCION=desactivados` detiene el envío de avisos.
+`SUSPENSION_IMPAGO=desactivada` detiene la revisión automática y los avisos que esta programa. No cambia el estado comercial ni reactiva a nadie, y anular un cobro sigue suspendiendo si la suscripción queda vencida. Tampoco se cierran las terminaciones pendientes. `AVISOS_SUSCRIPCION=desactivados` detiene el envío de avisos.
 
 ### Migración de las cuentas actuales (D134, D147)
 

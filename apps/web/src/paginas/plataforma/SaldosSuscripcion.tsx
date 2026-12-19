@@ -7,7 +7,12 @@ import {
   type SentidoSaldo,
   type SuscripcionHistorial,
 } from '@almacenity/tipos';
-import { anularSaldo, clavesEmpresas, registrarSaldo } from '../../api/empresasPlataforma';
+import {
+  anularSaldo,
+  clavesEmpresas,
+  liquidarSaldo,
+  registrarSaldo,
+} from '../../api/empresasPlataforma';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
@@ -22,7 +27,7 @@ import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { interpretarMonto } from '../../utilidades/montos';
-import { AnulacionConMotivo } from './AnulacionConMotivo';
+import { AccionConMotivo } from './AccionConMotivo';
 import { Dato } from './Dato';
 import { TEXTO_SENTIDO_SALDO } from './textos';
 
@@ -66,8 +71,8 @@ function FormularioSaldo({
       }}
     >
       <p className="text-cuerpo-pequeno text-texto-suave">
-        Solo deja constancia. No se descuenta, no se cobra y no cambia la suscripción ni el estado
-        de la empresa.
+        Solo deja constancia. No se aplica a ningún pago ni suscripción y no cambia el estado de la
+        empresa. Cuando se liquide por fuera, márcalo como liquidado.
       </p>
       <div className="flex flex-col gap-1">
         <label htmlFor={`sentido-saldo-${suscripcionId}`} className={CLASES_ETIQUETA}>
@@ -140,6 +145,14 @@ function Saldo({ empresaId, saldo }: { empresaId: number; saldo: SaldoSuscripcio
         <Dato etiqueta="Registrado por">
           {saldo.registradoPor}, {formatearFechaHora(saldo.registradoEn)}
         </Dato>
+        {saldo.liquidadoEn !== null && (
+          <>
+            <Dato etiqueta="Liquidado por">
+              {saldo.liquidadoPor}, {formatearFechaHora(saldo.liquidadoEn)}
+            </Dato>
+            <Dato etiqueta="Motivo de la liquidación">{saldo.motivoLiquidacion}</Dato>
+          </>
+        )}
         {saldo.anuladoEn !== null && (
           <>
             <Dato etiqueta="Anulado por">
@@ -151,15 +164,32 @@ function Saldo({ empresaId, saldo }: { empresaId: number; saldo: SaldoSuscripcio
       </dl>
       <div className="mt-auto flex flex-col gap-3">
         {saldo.anuladoEn === null ? (
-          <AnulacionConMotivo
-            id={`motivo-anulacion-saldo-${saldo.id}`}
-            texto="Anular saldo"
-            descripcion={`Anular el saldo de ${formatearPesos(saldo.montoCop)}`}
-            ayuda="El saldo queda en el historial como anulado."
-            anular={function (motivo) {
-              return anularSaldo(empresaId, saldo.id, { motivo });
-            }}
-          />
+          <>
+            {saldo.liquidadoEn === null ? (
+              <AccionConMotivo
+                id={`motivo-liquidacion-saldo-${saldo.id}`}
+                texto="Marcar como liquidado"
+                descripcion={`Liquidar el saldo de ${formatearPesos(saldo.montoCop)}`}
+                ayuda="Escribe cómo se liquidó. Solo deja constancia: no registra ningún pago."
+                etiqueta="Motivo de la liquidación"
+                confirmar="Confirmar liquidación"
+                accion={function (motivo) {
+                  return liquidarSaldo(empresaId, saldo.id, { motivo });
+                }}
+              />
+            ) : (
+              <Etiqueta variante="exito">Liquidado</Etiqueta>
+            )}
+            <AccionConMotivo
+              id={`motivo-anulacion-saldo-${saldo.id}`}
+              texto="Anular saldo"
+              descripcion={`Anular el saldo de ${formatearPesos(saldo.montoCop)}`}
+              ayuda="Para corregir un error. El saldo queda en el historial como anulado."
+              accion={function (motivo) {
+                return anularSaldo(empresaId, saldo.id, { motivo });
+              }}
+            />
+          </>
         ) : (
           <Etiqueta variante="neutra">Anulado</Etiqueta>
         )}

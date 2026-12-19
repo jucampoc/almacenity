@@ -35,6 +35,7 @@ export interface SuscripcionEmpresa extends LimitesContratados {
   periodoPendienteDesde: string;
   periodoPendienteHasta: string;
   graciaHasta: string;
+  terminaEl: string | null;
 }
 
 export interface CobroSuscripcion {
@@ -68,6 +69,19 @@ export interface SaldoSuscripcion {
   registradoEn: string;
   anuladoPor: string | null;
   anuladoEn: string | null;
+  motivoAnulacion: string | null;
+  liquidadoPor: string | null;
+  liquidadoEn: string | null;
+  motivoLiquidacion: string | null;
+}
+
+export interface TerminacionSuscripcion {
+  id: number;
+  motivo: string;
+  solicitadaPor: string;
+  solicitadaEn: string;
+  anuladaPor: string | null;
+  anuladaEn: string | null;
   motivoAnulacion: string | null;
 }
 
@@ -117,6 +131,35 @@ export interface SuscripcionHistorial extends LimitesContratados {
   cobros: CobroSuscripcion[];
   saldos: SaldoSuscripcion[];
   avisos: AvisoSuscripcion[];
+  terminaciones: TerminacionSuscripcion[];
+}
+
+export interface AvisoSuscripcionPanel {
+  tipo: Exclude<TipoAvisoSuscripcion, 'pago_confirmado'>;
+  periodoDesde: string;
+  graciaHasta: string;
+}
+
+export interface RespuestaAvisoSuscripcion {
+  aviso: AvisoSuscripcionPanel | null;
+}
+
+export const CODIGO_CORREO_SIN_PROBAR = 'correo_sin_probar';
+
+export interface EstadoCorreoCobros {
+  canalConfigurado: boolean;
+  reintentosConfigurados: boolean;
+  confirmadaEn: string | null;
+  confirmadaPor: string | null;
+  habilitado: boolean;
+}
+
+export interface PruebaCorreoCobros {
+  venceEn: string;
+}
+
+export interface SolicitudConfirmarPruebaCorreo {
+  codigo: string;
 }
 
 export interface PlanPlataforma extends LimitesContratados {
@@ -143,13 +186,28 @@ export interface ResultadoReemplazoSuscripcion {
 
 export interface SolicitudTerminarSuscripcion {
   suscripcionId: number;
-  fechaEfectiva: string;
   motivo: string;
 }
 
 export interface ResultadoTerminacionSuscripcion {
   id: number;
   suscripcionId: number;
+  cierraEl: string;
+  cerrada: boolean;
+}
+
+export interface ResultadoAnulacionTerminacion {
+  id: number;
+  suscripcionId: number;
+}
+
+export interface SolicitudLiquidarSaldo {
+  motivo: string;
+}
+
+export interface ResultadoLiquidacionSaldo {
+  id: number;
+  liquidado: boolean;
 }
 
 export interface SolicitudRegistrarSaldo {

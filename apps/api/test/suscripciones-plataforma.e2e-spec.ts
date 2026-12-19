@@ -19,6 +19,7 @@ import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
 import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
 import { poolPropietario } from './propietario';
+import { confirmarPruebaCorreoE2e } from './prueba-correo-e2e';
 
 const FRASE = 'frase de acceso de suscripciones e2e';
 const CHEQUEO = '23514';
@@ -27,6 +28,7 @@ const MARCA = `Suscripción ${randomBytes(4).toString('hex')}`;
 const NOMBRE_MIGRACION = '20270210120000_planes_suscripciones';
 const MIGRACION_COBROS = '20270211120000_cobros_y_suspension_impago';
 const MIGRACION_CICLOS = '20270212120000_ciclos_saldos_y_avisos_suscripcion';
+const MIGRACION_CIERRE = '20270213120000_cierre_cobros_manuales';
 const PRISMA = join(__dirname, '..', 'prisma');
 const REGISTRAR = 'plataforma.empresas.suscripcion';
 const VER = 'plataforma.empresas.ver';
@@ -148,12 +150,14 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
   }
 
   beforeAll(async function () {
+    process.env.CORREO_CUENTAS_CANAL = 'buzon_local';
     hashFrase = await hashearContrasena(FRASE);
     const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
     administrador = await operador([VER, REGISTRAR, 'plataforma.empresas.suspender']);
+    await confirmarPruebaCorreoE2e(administrador.id);
     const { rows } = await poolPropietario().query<{ id: number }>(
       `INSERT INTO planes (nombre, precio_mensual_cop, limite_usuarios, limite_productos_activos,
                            limite_almacenamiento_bytes, actualizado_en)
@@ -459,16 +463,24 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       await cliente.query('BEGIN');
       expect(await codigoDeError(cliente.query(reversion))).toBe(CHEQUEO);
       await cliente.query('ROLLBACK');
-      for (const posterior of [MIGRACION_COBROS, MIGRACION_CICLOS]) {
+      for (const posterior of [MIGRACION_COBROS, MIGRACION_CICLOS, MIGRACION_CIERRE]) {
         await cliente.query('BEGIN');
         expect(await codigoDeError(cliente.query(leerReversion(posterior)))).toBe(CHEQUEO);
         await cliente.query('ROLLBACK');
       }
       await cliente.query('BEGIN');
       await cliente.query('ALTER TABLE eventos_estado_empresa DISABLE TRIGGER USER');
-      await cliente.query("DELETE FROM eventos_estado_empresa WHERE origen <> 'operador'");
+      await cliente.query(
+        `DELETE FROM eventos_estado_empresa
+         WHERE origen <> 'operador' OR accion = 'convertida_manual'`,
+      );
       await cliente.query('ALTER TABLE eventos_estado_empresa ENABLE TRIGGER USER');
-      for (const tabla of ['avisos_suscripcion', 'saldos_suscripcion', 'cobros_suscripcion']) {
+      for (const tabla of [
+        'avisos_suscripcion',
+        'saldos_suscripcion',
+        'terminaciones_suscripcion',
+        'cobros_suscripcion',
+      ]) {
         await cliente.query(`ALTER TABLE ${tabla} DISABLE TRIGGER USER`);
         await cliente.query(`DELETE FROM ${tabla}`);
       }
@@ -480,6 +492,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
         [REGISTRAR],
       );
       await cliente.query('ALTER TABLE suscripciones ENABLE TRIGGER USER');
+      await cliente.query(leerReversion(MIGRACION_CIERRE));
       await cliente.query(leerReversion(MIGRACION_CICLOS));
       const fotos = await cliente.query(
         `SELECT tgname FROM pg_trigger WHERE tgname LIKE '%_fotos_limite_plan' ORDER BY 1`,
@@ -494,12 +507,15 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       await cliente.query(leerMigracion(NOMBRE_MIGRACION));
       await cliente.query(leerMigracion(MIGRACION_COBROS));
       await cliente.query(leerMigracion(MIGRACION_CICLOS));
+      await cliente.query(leerMigracion(MIGRACION_CIERRE));
       const concedidos = await cliente.query(
         `SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
          WHERE c.relname IN ('planes', 'planes_id_seq', 'suscripciones', 'suscripciones_id_seq',
                              'cobros_suscripcion', 'cobros_suscripcion_id_seq',
                              'saldos_suscripcion', 'saldos_suscripcion_id_seq',
-                             'avisos_suscripcion', 'avisos_suscripcion_id_seq')
+                             'avisos_suscripcion', 'avisos_suscripcion_id_seq',
+                             'terminaciones_suscripcion', 'terminaciones_suscripcion_id_seq',
+                             'pruebas_correo_cobros', 'pruebas_correo_cobros_id_seq')
            AND a.grantee <> c.relowner`,
       );
       expect(concedidos.rows).toEqual([]);

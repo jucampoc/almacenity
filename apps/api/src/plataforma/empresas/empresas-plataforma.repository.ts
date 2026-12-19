@@ -33,6 +33,7 @@ export type ResultadoCambioEstado =
   | 'transicion'
   | 'interna'
   | 'impago'
+  | 'no_impago'
   | 'invalido'
   | 'inexistente';
 
@@ -42,11 +43,14 @@ export interface CambioEstadoRegistrado {
   version: number | null;
 }
 
-export interface DatosCambioEstado {
-  nuevo: EstadoOperativo;
+export interface DatosConversionSuspension {
   motivo: string;
   versionEsperada: number;
   clave: string;
+}
+
+export interface DatosCambioEstado extends DatosConversionSuspension {
+  nuevo: EstadoOperativo;
 }
 
 export type ResultadoCambioSubdominio =
@@ -180,6 +184,20 @@ export class EmpresasPlataformaRepository {
     return filas[0] ?? null;
   }
 
+  async convertirEnManual(
+    hashSesion: string,
+    empresaId: number,
+    datos: DatosConversionSuspension,
+  ): Promise<CambioEstadoRegistrado | null> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<CambioEstadoRegistrado[]>`
+        SELECT "resultado", "estado", "version"
+        FROM public.convertir_suspension_manual(${hashSesion}, ${empresaId}::integer,
+          ${datos.motivo}, ${datos.versionEsperada}::integer, ${datos.clave})`;
+    });
+    return filas[0] ?? null;
+  }
+
   private consultar(condicion: Prisma.Sql): Promise<EmpresaPlataforma[]> {
     return this.conexion.ejecutar(async function (cliente) {
       const filas = await cliente.$queryRaw<FilaEmpresa[]>`
@@ -195,7 +213,10 @@ export class EmpresasPlataformaRepository {
                  'limiteProductosActivos', s."limite_productos_activos",
                  'limiteAlmacenamientoBytes', s."limite_almacenamiento_bytes", 'contratadaEl', s."contratada_el",
                  'estadoComercial', x."estado", 'periodoPendienteDesde', x."desde",
-                 'periodoPendienteHasta', x."hasta", 'graciaHasta', x."gracia_hasta"
+                 'periodoPendienteHasta', x."hasta", 'graciaHasta', x."gracia_hasta",
+                 'terminaEl', CASE WHEN EXISTS (SELECT 1 FROM public."terminaciones_suscripcion" t
+                   WHERE t."suscripcion_id" = s."id" AND t."anulada_en" IS NULL)
+                   THEN public.fin_pagado_suscripcion(s."id") END
                ) AS "datosSuscripcion"
         FROM public."empresas" e
         LEFT JOIN public."suscripciones" s ON s."empresa_id" = e."id" AND s."cerrada_en" IS NULL

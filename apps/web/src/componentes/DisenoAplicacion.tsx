@@ -16,6 +16,7 @@ import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { AvisoEmpresaSuspendida } from './AvisoEmpresaSuspendida';
+import { AvisoSuscripcion } from './AvisoSuscripcion';
 import { CLASES_BOTON_TEXTO } from './formulario/estilos';
 import { TAMANO_ICONO } from './iconos';
 import { BarraNavegacion } from './navegacion/BarraNavegacion';
@@ -63,6 +64,7 @@ export function DisenoAplicacion() {
         </header>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6 print:p-0">
           <AvisoEmpresaSuspendida />
+          <AvisoSuscripcion />
           <AvisoNotificacionesPush />
           <Outlet />
         </main>

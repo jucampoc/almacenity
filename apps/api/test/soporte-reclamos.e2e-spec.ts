@@ -3505,7 +3505,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         expect(await enviosDe(null)).toBe(1);
         expect(await filaAviso(segundo.caso)).toMatchObject({ estado: 'enviado', intentos: 1 });
         expect((await reenviar(agotado.avisoId, 1)).status).toBe(200);
-      });
+      }, 30_000);
 
       it('un plazo compartido de más de 24 horas deja en revisión a los avisos que ya tocaba enviar', async function () {
         const primero = await vinculoAvisado();

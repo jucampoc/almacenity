@@ -242,6 +242,22 @@ export function componerCodigoSeparacion(
   };
 }
 
+export function componerCodigoPruebaCobros(
+  destinatario: string,
+  codigo: string,
+): MensajeTransaccional {
+  return {
+    destinatario,
+    asunto: 'Prueba del correo de cobros de Almacenity',
+    texto: [
+      'Hola:',
+      '',
+      `Tu código para confirmar la prueba es ${codigo}.`,
+      'Vence en 10 minutos y solo sirve una vez. Al confirmarlo en el panel queda constancia de que el correo llega y se pueden registrar suscripciones y cobros. Si no lo pediste, ignora este mensaje.',
+    ].join('\n'),
+  };
+}
+
 export function componerAvisoCuenta(
   aviso: AvisoCuenta,
   destinatario: string,

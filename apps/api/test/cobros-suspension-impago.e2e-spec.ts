@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,7 @@ import type {
   EmpresaPlataforma,
   PeriodoPorCobrar,
   ProductoDetalle,
+  EstadoCorreoCobros,
   ResultadoCobroSuscripcion,
   RespuestaInicioSesion,
   SuscripcionHistorial,
@@ -20,19 +21,32 @@ import type {
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
-import type { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
-import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
+import {
+  AMBITO_BUZON_LOCAL,
+  type BuzonLocalCorreo,
+} from './../src/comun/correo/buzon-local-correo';
+import { ambitoDePlazo, CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { CODIGO_LIMITE_PLAN, MENSAJES_LIMITE_PLAN } from './../src/comun/prisma/limite-plan';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
-import { MENSAJE_REACTIVACION_IMPAGO } from './../src/plataforma/empresas/empresas-plataforma.service';
+import {
+  MENSAJE_CODIGO_PRUEBA,
+  MENSAJE_CORREO_SIN_PROBAR,
+} from './../src/plataforma/correo-cobros/correo-cobros.service';
+import {
+  MENSAJE_REACTIVACION_IMPAGO,
+  MENSAJE_SUSPENSION_NO_AUTOMATICA,
+} from './../src/plataforma/empresas/empresas-plataforma.service';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import {
   MENSAJE_COBRO_CLAVE_EN_USO,
   MENSAJE_COBRO_PARCIAL,
   MENSAJE_COBRO_PERIODO,
+  MENSAJE_EN_TERMINACION,
   MENSAJE_PRECIO_CAMBIADO,
   MENSAJE_SALDO_ABIERTA,
+  MENSAJE_SALDO_ANULADO,
+  MENSAJE_SIN_TERMINACION,
   MENSAJE_SUSCRIPCION_CAMBIADA,
 } from './../src/plataforma/suscripciones/suscripciones-plataforma.service';
 import { SuscripcionesPlataformaRepository } from './../src/plataforma/suscripciones/suscripciones-plataforma.repository';
@@ -48,6 +62,7 @@ import {
   registrarSubdominioDePrueba,
 } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
+import { borrarPruebasCorreoE2e, confirmarPruebaCorreoE2e } from './prueba-correo-e2e';
 
 const FRASE = 'frase de acceso de cobros e2e';
 const CHEQUEO = '23514';
@@ -239,7 +254,11 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
     return rows;
   }
 
-  function cambiarEstado(id: number, accion: 'suspender' | 'reactivar', versionEsperada: number) {
+  function cambiarEstado(
+    id: number,
+    accion: 'suspender' | 'reactivar' | 'suspension-manual',
+    versionEsperada: number,
+  ) {
     return plataforma('post', `empresas/${id}/${accion}`, {
       motivo: 'Decisión del operador',
       versionEsperada,
@@ -306,6 +325,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       'plataforma.empresas.suspender',
       SUSCRIPCION,
     ]);
+    await confirmarPruebaCorreoE2e(administrador.id);
     const { rows } = await poolPropietario().query<{ id: number }>(
       `INSERT INTO planes (nombre, precio_mensual_cop, limite_usuarios, limite_productos_activos,
                            limite_almacenamiento_bytes, actualizado_en)
@@ -658,9 +678,28 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
         `empresas/${id}/suscripcion/terminacion`,
         {
           suscripcionId: cobro.suscripcionId,
-          fechaEfectiva: cobro.fechaPago,
           motivo: 'Sin permiso',
         },
+        sesion,
+      ).expect(403);
+      await plataforma(
+        'post',
+        `empresas/${id}/suscripcion/terminacion/anulacion`,
+        { suscripcionId: cobro.suscripcionId, motivo: 'Sin permiso' },
+        sesion,
+      ).expect(403);
+      await plataforma(
+        'post',
+        `empresas/${id}/saldos/1/liquidacion`,
+        { motivo: 'Sin permiso' },
+        sesion,
+      ).expect(403);
+      await plataforma('get', 'correo-cobros', undefined, sesion).expect(403);
+      await plataforma('post', 'correo-cobros/prueba', undefined, sesion).expect(403);
+      await plataforma(
+        'post',
+        'correo-cobros/prueba/confirmacion',
+        { codigo: 'A1B2C3D4E5F6' },
         sesion,
       ).expect(403);
       await plataforma(
@@ -682,6 +721,13 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
   function terminar(id: number, cambios: object) {
     return plataforma('post', `empresas/${id}/suscripcion/terminacion`, {
       motivo: ' Se retira ',
+      ...cambios,
+    });
+  }
+
+  function anularTerminacion(id: number, cambios: object) {
+    return plataforma('post', `empresas/${id}/suscripcion/terminacion/anulacion`, {
+      motivo: ' Se queda ',
       ...cambios,
     });
   }
@@ -731,45 +777,100 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       expect((await historial(id))[1]).toMatchObject({ contratadaEl, cerradaEl: contratadaEl });
     });
 
-    it('terminar exige motivo y fecha efectiva, conserva todo y deja la empresa sin suscripción', async function () {
+    it('terminar cierra al final del periodo pagado, sin fecha escrita, y conserva todo', async function () {
       const contratadaEl = await dia(-5);
       const id = await contratar(contratadaEl);
       const cobro = await cobrar(id);
-      const suscripcionId = (await abierta(id)).id;
-      const fechaEfectiva = await dia(-1);
+      const { id: suscripcionId, periodoPendienteDesde } = await abierta(id);
       for (const cambios of [
-        { suscripcionId, fechaEfectiva, motivo: ' ' },
+        { suscripcionId, motivo: ' ' },
+        { motivo: 'Sin suscripción' },
         { suscripcionId, fechaEfectiva: await dia(1) },
-        { suscripcionId, fechaEfectiva: await dia(-6) },
-        { suscripcionId },
-        { suscripcionId, fechaEfectiva, borrar: true },
+        { suscripcionId, fechaEfectiva: await dia(-1) },
       ]) {
         await terminar(id, cambios).expect(400);
       }
-      await terminar(id, { suscripcionId: suscripcionId + 1000, fechaEfectiva }).expect(409);
+      await terminar(id, { suscripcionId: suscripcionId + 1000 }).expect(409);
       const otra = await contratar(contratadaEl);
-      await terminar(otra, { suscripcionId, fechaEfectiva }).expect(409);
-      expect((await terminar(id, { suscripcionId, fechaEfectiva }).expect(200)).body).toEqual({
+      await terminar(otra, { suscripcionId }).expect(409);
+      expect((await terminar(id, { suscripcionId }).expect(200)).body).toEqual({
         id,
         suscripcionId,
+        cierraEl: periodoPendienteDesde,
+        cerrada: false,
       });
-      await terminar(id, { suscripcionId, fechaEfectiva }).expect(409);
+      expect((await terminar(id, { suscripcionId }).expect(409)).body).toMatchObject({
+        message: MENSAJE_EN_TERMINACION,
+      });
+      await revisar();
+      expect(await empresa(id)).toMatchObject({
+        estadoOperativo: 'activa',
+        situacionSuscripcion: 'con_suscripcion',
+        suscripcion: { id: suscripcionId, terminaEl: periodoPendienteDesde },
+      });
+      expect(await historial(id)).toEqual([
+        expect.objectContaining({
+          id: suscripcionId,
+          cerradaEn: null,
+          cobros: [expect.objectContaining({ id: cobro.id, anuladoEn: null })],
+          terminaciones: [
+            {
+              id: expect.any(Number) as number,
+              motivo: 'Se retira',
+              solicitadaPor: 'Operador cobros',
+              solicitadaEn: expect.any(String) as string,
+              anuladaPor: null,
+              anuladaEn: null,
+              motivoAnulacion: null,
+            },
+          ],
+        }),
+      ]);
+    });
+
+    it('al acabar el periodo pagado la revisión cierra la suscripción sin suspender ni avisar', async function () {
+      const id = await contratar(await dia(-5, -1));
+      await cobrar(id);
+      const suscripcion = await abierta(id);
+      const cierraEl = suscripcion.periodoPendienteDesde;
+      expect(suscripcion.estadoComercial).toBe('en_gracia');
+      await usuario(id, 'dueno');
+      await poolPropietario().query(
+        `INSERT INTO terminaciones_suscripcion (suscripcion_id, motivo, solicitada_por)
+         VALUES ($1, 'Se retira', $2)`,
+        [suscripcion.id, administrador.id],
+      );
+      await app.get(SuscripcionesPlataformaRepository).programarAvisos();
+      await revisar();
       expect(await empresa(id)).toMatchObject({
         estadoOperativo: 'activa',
         situacionSuscripcion: 'sin_suscripcion',
         suscripcion: null,
       });
-      expect(await historial(id)).toEqual([
-        expect.objectContaining({
-          id: suscripcionId,
-          cerradaEl: fechaEfectiva,
-          tipoCierre: 'terminacion',
-          motivoCierre: 'Se retira',
-          cerradaPor: 'Operador cobros',
-          cobros: [expect.objectContaining({ id: cobro.id, anuladoEn: null })],
-        }),
-      ]);
-      await plataforma('get', `empresas/${id}/cobros/periodo?fechaPago=${fechaEfectiva}`).expect(
+      expect((await historial(id))[0]).toMatchObject({
+        cerradaEl: cierraEl,
+        tipoCierre: 'terminacion',
+        motivoCierre: 'Se retira',
+        cerradaPor: 'Operador cobros',
+        avisos: [],
+      });
+      expect(await eventos(id)).toEqual([]);
+      await anularTerminacion(id, { suscripcionId: suscripcion.id }).expect(409);
+    });
+
+    it('sin nada pagado por delante cierra en el acto, y se puede contratar de nuevo', async function () {
+      const contratadaEl = await dia(-5);
+      const id = await contratar(contratadaEl);
+      const { id: suscripcionId } = await abierta(id);
+      expect((await terminar(id, { suscripcionId }).expect(200)).body).toEqual({
+        id,
+        suscripcionId,
+        cierraEl: contratadaEl,
+        cerrada: true,
+      });
+      await terminar(id, { suscripcionId }).expect(409);
+      expect((await empresa(id)).estadoOperativo).toBe('activa');
+      await plataforma('get', `empresas/${id}/cobros/periodo?fechaPago=${contratadaEl}`).expect(
         409,
       );
       await plataforma('post', `empresas/${id}/suscripcion`, {
@@ -780,13 +881,57 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       expect((await historial(id))[0].cobros).toEqual([]);
     });
 
+    it('la terminación se anula con motivo y queda auditada; un pago nuevo mueve el cierre', async function () {
+      const id = await contratar(await dia(0));
+      await cobrar(id);
+      const { id: suscripcionId } = await abierta(id);
+      expect((await anularTerminacion(id, { suscripcionId }).expect(409)).body).toMatchObject({
+        message: MENSAJE_SIN_TERMINACION,
+      });
+      await terminar(id, { suscripcionId }).expect(200);
+      await anularTerminacion(id, { suscripcionId, motivo: ' ' }).expect(400);
+      await cobrar(id);
+      const suscripcion = await abierta(id);
+      expect(suscripcion.terminaEl).toBe(suscripcion.periodoPendienteDesde);
+      expect((await anularTerminacion(id, { suscripcionId }).expect(200)).body).toEqual({
+        id,
+        suscripcionId,
+      });
+      expect((await abierta(id)).terminaEl).toBeNull();
+      expect((await historial(id))[0].terminaciones[0]).toMatchObject({
+        anuladaPor: 'Operador cobros',
+        motivoAnulacion: 'Se queda',
+      });
+      await terminar(id, { suscripcionId }).expect(200);
+      expect((await historial(id))[0].terminaciones).toHaveLength(2);
+      for (const sentencia of [
+        `UPDATE terminaciones_suscripcion SET motivo = 'x' WHERE suscripcion_id = ${suscripcionId}`,
+        `DELETE FROM terminaciones_suscripcion WHERE suscripcion_id = ${suscripcionId}`,
+        'TRUNCATE terminaciones_suscripcion',
+      ]) {
+        expect(await codigoDeError(poolPropietario().query(sentencia))).toBe(CHEQUEO);
+      }
+    });
+
+    it('anular el pago con una terminación pendiente la cierra en vez de suspender', async function () {
+      const id = await contratar(await dia(-8));
+      const cobro = await cobrar(id);
+      const { id: suscripcionId } = await abierta(id);
+      await terminar(id, { suscripcionId }).expect(200);
+      expect((await anular(id, cobro.id)).body).toMatchObject({ empresaSuspendida: false });
+      expect(await empresa(id)).toMatchObject({
+        estadoOperativo: 'activa',
+        situacionSuscripcion: 'sin_suscripcion',
+      });
+    });
+
     it('los saldos son explícitos, solo de suscripciones cerradas, y no cambian nada más', async function () {
       const id = await contratar(await dia(-5));
       const { id: suscripcionId } = await abierta(id);
       const ruta = `empresas/${id}/suscripciones/${suscripcionId}/saldos`;
       const sinCerrar = await plataforma('post', ruta, saldo()).expect(409);
       expect(sinCerrar.body).toMatchObject({ message: MENSAJE_SALDO_ABIERTA });
-      await terminar(id, { suscripcionId, fechaEfectiva: await dia(0) }).expect(200);
+      await terminar(id, { suscripcionId }).expect(200);
       const antes = await empresa(id);
       for (const cambios of [
         { sentido: 'otro' },
@@ -815,6 +960,18 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       await plataforma('post', `empresas/${ajena}/saldos/${creado.id}/anulacion`, {
         motivo: 'Ajeno',
       }).expect(404);
+      const liquidacion = `empresas/${id}/saldos/${creado.id}/liquidacion`;
+      await plataforma('post', `empresas/${ajena}/saldos/${creado.id}/liquidacion`, {
+        motivo: 'Ajeno',
+      }).expect(404);
+      await plataforma('post', liquidacion, { motivo: ' ' }).expect(400);
+      expect(
+        (await plataforma('post', liquidacion, { motivo: ' Devuelto ' }).expect(200)).body,
+      ).toEqual({ id: creado.id, liquidado: true });
+      expect((await plataforma('post', liquidacion, { motivo: 'Otra' }).expect(200)).body).toEqual({
+        id: creado.id,
+        liquidado: false,
+      });
       const anulacion = `empresas/${id}/saldos/${creado.id}/anulacion`;
       expect((await plataforma('post', anulacion, { motivo: ' Error ' }).expect(200)).body).toEqual(
         { id: creado.id, anulado: true },
@@ -834,11 +991,28 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
           anuladoPor: 'Operador cobros',
           anuladoEn: expect.any(String) as string,
           motivoAnulacion: 'Error',
+          liquidadoPor: 'Operador cobros',
+          liquidadoEn: expect.any(String) as string,
+          motivoLiquidacion: 'Devuelto',
         },
       ]);
+      expect((await historial(id))[0].cobros).toEqual([]);
       expect(await empresa(id)).toEqual(antes);
+      const anulado = (await plataforma('post', ruta, saldo()).expect(200)).body as { id: number };
+      await plataforma('post', `empresas/${id}/saldos/${anulado.id}/anulacion`, {
+        motivo: 'Error',
+      }).expect(200);
+      expect(
+        (
+          await plataforma('post', `empresas/${id}/saldos/${anulado.id}/liquidacion`, {
+            motivo: 'Tarde',
+          }).expect(409)
+        ).body,
+      ).toMatchObject({ message: MENSAJE_SALDO_ANULADO });
       for (const sentencia of [
         `UPDATE saldos_suscripcion SET monto_cop = 1 WHERE id = ${creado.id}`,
+        `UPDATE saldos_suscripcion SET liquidado_en = NULL, liquidado_por = NULL, motivo_liquidacion = NULL
+         WHERE id = ${creado.id}`,
         `DELETE FROM saldos_suscripcion WHERE id = ${creado.id}`,
         'TRUNCATE saldos_suscripcion',
       ]) {
@@ -1014,11 +1188,69 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       expect(await cobrar(id)).toMatchObject({ empresaReactivada: true });
     });
 
+    it('pasar una suspensión por impago a manual exige motivo, queda auditada y ningún pago la reactiva', async function () {
+      const id = await contratar(await dia(-8));
+      expect((await cambiarEstado(id, 'suspension-manual', 0).expect(409)).body).toMatchObject({
+        message: MENSAJE_SUSPENSION_NO_AUTOMATICA,
+      });
+      await revisar();
+      const ruta = `empresas/${id}/suspension-manual`;
+      const solicitud = {
+        motivo: ' Se revisa el contrato ',
+        versionEsperada: 1,
+        claveIdempotencia: randomUUID(),
+      };
+      const { sesion } = await operador(['plataforma.empresas.ver', SUSCRIPCION]);
+      await plataforma('post', ruta, solicitud, sesion).expect(403);
+      await plataforma('post', ruta, { ...solicitud, motivo: ' ' }).expect(400);
+      await cambiarEstado(id, 'suspension-manual', 0).expect(409);
+      const respuesta = { id, estadoOperativo: 'suspendida', versionEstado: 2 };
+      expect((await plataforma('post', ruta, solicitud).expect(200)).body).toEqual({
+        ...respuesta,
+        repetido: false,
+      });
+      expect((await plataforma('post', ruta, solicitud).expect(200)).body).toEqual({
+        ...respuesta,
+        repetido: true,
+      });
+      await plataforma('post', ruta, { ...solicitud, motivo: 'Otro' }).expect(409);
+      await cambiarEstado(id, 'suspension-manual', 2).expect(409);
+      expect((await eventos(id))[1]).toEqual({
+        accion: 'convertida_manual',
+        origen: 'operador',
+        causa: null,
+        operador: administrador.id,
+        suscripcion: null,
+        cobro: null,
+        motivo: 'Se revisa el contrato',
+      });
+      expect(await empresa(id)).toMatchObject({ suspendidaPorImpago: false });
+      expect(await cobrar(id)).toMatchObject({ empresaReactivada: false });
+      await revisar();
+      expect((await empresa(id)).estadoOperativo).toBe('suspendida');
+      await cambiarEstado(id, 'reactivar', 2).expect(200);
+      expect((await empresa(id)).estadoOperativo).toBe('activa');
+    });
+
+    it('una suspensión manual no pausa ni extiende el periodo ya pagado', async function () {
+      const id = await contratar(await dia(-3));
+      await cobrar(id);
+      const antes = await abierta(id);
+      await cambiarEstado(id, 'suspender', 0).expect(200);
+      await fecharEvento(id, 1, -2);
+      await cambiarEstado(id, 'reactivar', 1).expect(200);
+      expect(await abierta(id)).toEqual(antes);
+      expect(await periodoDe(id, await dia(0))).toMatchObject({
+        periodoDesde: antes.periodoPendienteDesde,
+        cicloNuevo: false,
+      });
+    });
+
     it('terminada la suscripción, una suspendida por impago se puede reactivar a mano', async function () {
       const id = await contratar(await dia(-8));
       await revisar();
       const { id: suscripcionId } = await abierta(id);
-      await terminar(id, { suscripcionId, fechaEfectiva: await dia(0) }).expect(200);
+      await terminar(id, { suscripcionId }).expect(200);
       expect((await empresa(id)).estadoOperativo).toBe('suspendida');
       await cambiarEstado(id, 'reactivar', 1).expect(200);
       await revisar();
@@ -1271,6 +1503,137 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       expect(await avisos(id)).toEqual([{ tipo: 'vencimiento', estado: 'en_curso' }]);
       await repositorio.resolver(segundo!, 'rechazado', null);
       expect(await avisos(id)).toEqual([{ tipo: 'vencimiento', estado: 'no_entregado' }]);
+    });
+  });
+
+  describe('aviso en el panel de la empresa', function () {
+    async function panel(id: number, telefono: string, estado = 200): Promise<object> {
+      const pedir = await comoEmpresa(id, await entrar(id, telefono));
+      return (await pedir('get', '/seguridad/aviso-suscripcion').expect(estado)).body as object;
+    }
+
+    it.each([
+      [0, 'vencimiento'],
+      [-1, 'inicio_gracia'],
+      [-7, 'fin_gracia'],
+    ])('a los %i días del vencimiento muestra %s al Administrador', async function (dias, tipo) {
+      const id = await contratar(await dia(dias));
+      const dueno = await usuario(id, 'dueno');
+      expect(await panel(id, dueno.telefono)).toEqual({
+        aviso: { tipo, periodoDesde: await dia(dias), graciaHasta: await dia(dias + 7) },
+      });
+    });
+
+    it('muestra la suspensión por impago, no la manual, y nada al día ni al terminar', async function () {
+      const id = await contratar(await dia(-8));
+      const dueno = await usuario(id, 'dueno');
+      await revisar();
+      const token = await entrar(id, dueno.telefono);
+      const pedir = await comoEmpresa(id, token);
+      async function aviso() {
+        return (await pedir('get', '/seguridad/aviso-suscripcion').expect(200)).body as object;
+      }
+      expect(await aviso()).toMatchObject({ aviso: { tipo: 'suspension' } });
+      await cambiarEstado(id, 'suspension-manual', 1).expect(200);
+      expect(await aviso()).toEqual({ aviso: null });
+      await cambiarEstado(id, 'reactivar', 2).expect(200);
+      expect(await aviso()).toMatchObject({ aviso: { tipo: 'fin_gracia' } });
+      await cobrar(id);
+      expect(await aviso()).toEqual({ aviso: null });
+    });
+
+    it('solo el Administrador lo consulta, y nunca ve el de otra empresa', async function () {
+      const id = await contratar(await dia(-1));
+      const ajena = await nuevaEmpresa();
+      const empleado = await usuario(id, 'empleado');
+      const otro = await usuario(ajena, 'dueno');
+      await panel(id, empleado.telefono, 403);
+      expect(await panel(ajena, otro.telefono)).toEqual({ aviso: null });
+    });
+  });
+
+  describe('prueba del correo', function () {
+    it('sin una prueba confirmada no se contrata, se reemplaza ni se cobra', async function () {
+      const id = await contratar(await dia(-3));
+      const cobro = await datosDeCobro(id);
+      const contrato = { planId: planes[0], contratadaEl: await dia(0), precioEsperado: PRECIO };
+      await borrarPruebasCorreoE2e();
+      try {
+        for (const [ruta, cuerpo] of [
+          [`empresas/${await nuevaEmpresa()}/suscripcion`, contrato],
+          [
+            `empresas/${id}/suscripcion/reemplazo`,
+            { ...contrato, suscripcionId: cobro.suscripcionId, motivo: 'Cambio' },
+          ],
+          [`empresas/${id}/cobros`, cobro],
+        ] as const) {
+          expect((await plataforma('post', ruta, cuerpo).expect(409)).body).toMatchObject({
+            codigo: 'correo_sin_probar',
+            message: MENSAJE_CORREO_SIN_PROBAR,
+          });
+        }
+        expect((await historial(id))[0]).toMatchObject({ cerradaEn: null, cobros: [] });
+        expect((await plataforma('get', 'correo-cobros').expect(200)).body).toEqual({
+          canalConfigurado: true,
+          reintentosConfigurados: true,
+          confirmadaEn: null,
+          confirmadaPor: null,
+          habilitado: false,
+        });
+        await plataforma('post', 'correo-cobros/prueba').expect(200);
+        const { rows } = await poolPropietario().query<{ correo: string }>(
+          'SELECT correo FROM operadores_plataforma WHERE id = $1',
+          [administrador.id],
+        );
+        const mensaje = app
+          .get<BuzonLocalCorreo>(CORREO_TRANSACCIONAL)
+          .mensajes()
+          .filter(function ({ destinatario }) {
+            return destinatario === rows[0].correo;
+          })
+          .at(-1);
+        const codigo = /[0-9A-F]{12}/.exec(mensaje!.texto)![0];
+        const guardado = await poolPropietario().query(
+          'SELECT codigo_hash FROM pruebas_correo_cobros WHERE codigo_hash = $1',
+          [codigo],
+        );
+        expect(guardado.rows).toEqual([]);
+        const ruta = 'correo-cobros/prueba/confirmacion';
+        await plataforma('post', ruta, { codigo: 'corto' }).expect(400);
+        expect(
+          (await plataforma('post', ruta, { codigo: '000000000000' }).expect(400)).body,
+        ).toMatchObject({ message: MENSAJE_CODIGO_PRUEBA });
+        const otro = await operador([SUSCRIPCION]);
+        await plataforma('post', ruta, { codigo }, otro.sesion).expect(400);
+        const estado = (
+          await plataforma('post', ruta, { codigo: codigo.toLowerCase() }).expect(200)
+        ).body as EstadoCorreoCobros;
+        expect(estado).toMatchObject({ habilitado: true, confirmadaPor: 'Operador cobros' });
+        await plataforma('post', ruta, { codigo }).expect(400);
+        await plataforma('post', `empresas/${id}/cobros`, cobro).expect(200);
+      } finally {
+        await confirmarPruebaCorreoE2e(administrador.id);
+      }
+    });
+
+    it('un código vencido no confirma, y terminar o suspender no dependen de la prueba', async function () {
+      const codigo = createHash('sha256').update('A1B2C3D4E5F6').digest('hex');
+      const id = await contratar(await dia(-3));
+      await borrarPruebasCorreoE2e();
+      try {
+        await poolPropietario().query(
+          `INSERT INTO pruebas_correo_cobros (ambito_hash, operador_id, codigo_hash, solicitada_en, vence_en)
+           VALUES ($1, $2, $3, now() - interval '11 minutes', now() - interval '1 minute')`,
+          [ambitoDePlazo(AMBITO_BUZON_LOCAL).huella, administrador.id, codigo],
+        );
+        await plataforma('post', 'correo-cobros/prueba/confirmacion', {
+          codigo: 'A1B2C3D4E5F6',
+        }).expect(400);
+        await terminar(id, { suscripcionId: (await abierta(id)).id }).expect(200);
+        await cambiarEstado(id, 'suspender', 0).expect(200);
+      } finally {
+        await confirmarPruebaCorreoE2e(administrador.id);
+      }
     });
   });
 

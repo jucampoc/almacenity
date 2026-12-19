@@ -13,6 +13,7 @@ import { OrigenCentralService } from '../sesiones/origen-central.service';
 import {
   componerAvisoCuenta,
   componerCodigoCorreoRecuperacion,
+  componerCodigoPruebaCobros,
   componerCodigoReclamo,
   componerCodigoSeparacion,
   componerMensajeEnlace,
@@ -134,6 +135,10 @@ export class EnvioEnlacesService {
 
   enviarCodigoReclamo(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
     return this.entregar(componerCodigoReclamo(destinatario, codigo), venceEn);
+  }
+
+  enviarCodigoPruebaCobros(destinatario: string, codigo: string, venceEn: Date): Promise<void> {
+    return this.entregar(componerCodigoPruebaCobros(destinatario, codigo), venceEn);
   }
 
   private async entregar(mensaje: MensajeTransaccional, venceEn: Date): Promise<void> {

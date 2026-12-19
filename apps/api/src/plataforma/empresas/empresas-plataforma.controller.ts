@@ -117,6 +117,21 @@ export class EmpresasPlataformaController {
     );
   }
 
+  @PermisoPlataforma('plataforma.empresas.suspender')
+  @Post(':id/suspension-manual')
+  @HttpCode(200)
+  convertirEnManual(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: CambiarEstadoEmpresaDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<EstadoEmpresa> {
+    return this.empresas.convertirEnManual(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo,
+    );
+  }
+
   @PermisoPlataforma('plataforma.empresas.subdominio')
   @Patch(':id/subdominio')
   cambiarSubdominio(

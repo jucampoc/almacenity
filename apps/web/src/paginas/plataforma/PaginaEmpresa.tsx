@@ -15,6 +15,7 @@ import { formatearDia } from '../reportes/formato';
 import { CargandoSoporte } from './CargandoSoporte';
 import { CobroEmpresa } from './CobroEmpresa';
 import { CodigoEmpresa } from './CodigoEmpresa';
+import { CorreoProbado } from './CorreoProbado';
 import { Dato } from './Dato';
 import { EstadoEmpresa } from './EstadoEmpresa';
 import { EtiquetasEmpresa } from './EtiquetasEmpresa';
@@ -79,6 +80,9 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
               <Dato etiqueta="Fin de la gracia">
                 {formatearDia(empresa.suscripcion.graciaHasta)}
               </Dato>
+              {empresa.suscripcion.terminaEl !== null && (
+                <Dato etiqueta="Termina el">{formatearDia(empresa.suscripcion.terminaEl)}</Dato>
+              )}
             </>
           )}
           <Dato etiqueta="Publicada">{siONo(empresa.activa)}</Dato>
@@ -94,14 +98,16 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
         {puedeCrear && !sinCodigo && !empresa.interna && (
           <InvitacionAdministrador empresaId={empresa.id} />
         )}
-        {gestionaSuscripcion && empresa.suscripcion && (
-          <CobroEmpresa empresaId={empresa.id} suscripcion={empresa.suscripcion} />
-        )}
         {gestionaSuscripcion && !empresa.interna && (
-          <SuscripcionEmpresa
-            key={`suscripcion:${empresa.suscripcion?.id ?? 0}`}
-            empresa={empresa}
-          />
+          <CorreoProbado>
+            {empresa.suscripcion && (
+              <CobroEmpresa empresaId={empresa.id} suscripcion={empresa.suscripcion} />
+            )}
+            <SuscripcionEmpresa
+              key={`suscripcion:${empresa.suscripcion?.id ?? 0}`}
+              empresa={empresa}
+            />
+          </CorreoProbado>
         )}
         {gestionaSuscripcion && empresa.suscripcion && (
           <TerminacionSuscripcion

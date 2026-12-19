@@ -6,6 +6,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { SesionPlataformaActual } from '../autenticacion/solicitud-plataforma';
+import type { CorreoCobrosService } from '../correo-cobros/correo-cobros.service';
 import type { EmpresasPlataformaService } from '../empresas/empresas-plataforma.service';
 import type { SuscripcionesPlataformaRepository } from './suscripciones-plataforma.repository';
 import { SuscripcionesPlataformaService } from './suscripciones-plataforma.service';
@@ -13,7 +14,7 @@ import { SuscripcionesPlataformaService } from './suscripciones-plataforma.servi
 const SESION = { identificador: 'sesion', operadorId: 1 } as unknown as SesionPlataformaActual;
 const CONTRATO = { planId: 2, contratadaEl: '2026-12-01', precioEsperado: 10 };
 const REEMPLAZO = { ...CONTRATO, suscripcionId: 7, motivo: ' Cambio ' };
-const TERMINACION = { suscripcionId: 7, fechaEfectiva: '2026-12-10', motivo: ' Se retira ' };
+const TERMINACION = { suscripcionId: 7, motivo: ' Se retira ' };
 const SALDO = {
   sentido: 'a_favor' as const,
   montoCop: 5,
@@ -32,10 +33,12 @@ const COBRO = {
 function servicio(
   repositorio: Partial<SuscripcionesPlataformaRepository>,
   obtener: jest.Mock = jest.fn(),
+  exigirProbado: jest.Mock = jest.fn(),
 ) {
   return new SuscripcionesPlataformaService(
     repositorio as SuscripcionesPlataformaRepository,
     { obtener } as unknown as EmpresasPlataformaService,
+    { exigirProbado } as unknown as CorreoCobrosService,
   );
 }
 
@@ -171,11 +174,38 @@ describe('SuscripcionesPlataformaService', function () {
     expect(anularCobro).toHaveBeenNthCalledWith(1, expect.any(String), 3, 5, 'Error');
   });
 
-  it('termina con el motivo sin espacios sobrantes', async function () {
-    const terminar = jest.fn().mockResolvedValue('terminada');
-    await expect(servicio({ terminar }).terminar(SESION, 3, TERMINACION)).resolves.toEqual({
+  it('sin la prueba del correo no contrata, reemplaza ni cobra', async function () {
+    const nunca = jest.fn();
+    const sinPrueba = jest.fn().mockRejectedValue(new ConflictException());
+    const suscripciones = servicio(
+      { registrar: nunca, reemplazar: nunca, registrarCobro: nunca },
+      jest.fn(),
+      sinPrueba,
+    );
+    for (const promesa of [
+      suscripciones.registrar(SESION, 3, CONTRATO),
+      suscripciones.reemplazar(SESION, 3, REEMPLAZO),
+      suscripciones.registrarCobro(SESION, 3, COBRO),
+    ]) {
+      await expect(promesa).rejects.toBeInstanceOf(ConflictException);
+    }
+    expect(nunca).not.toHaveBeenCalled();
+  });
+
+  it('termina con el motivo sin espacios sobrantes e indica cuándo cierra', async function () {
+    const terminar = jest
+      .fn()
+      .mockResolvedValueOnce({ resultado: 'programada', cierraEl: '2027-01-01' })
+      .mockResolvedValueOnce({ resultado: 'terminada', cierraEl: '2026-12-01' });
+    const suscripciones = servicio({ terminar });
+    await expect(suscripciones.terminar(SESION, 3, TERMINACION)).resolves.toEqual({
       id: 3,
       suscripcionId: 7,
+      cierraEl: '2027-01-01',
+      cerrada: false,
+    });
+    await expect(suscripciones.terminar(SESION, 3, TERMINACION)).resolves.toMatchObject({
+      cerrada: true,
     });
     expect(terminar).toHaveBeenCalledWith(expect.any(String), 3, {
       ...TERMINACION,
@@ -186,15 +216,69 @@ describe('SuscripcionesPlataformaService', function () {
   it.each([
     ['sin_suscripcion', ConflictException],
     ['suscripcion_cambiada', ConflictException],
-    ['fecha_invalida', BadRequestException],
+    ['en_terminacion', ConflictException],
     ['invalido', BadRequestException],
     ['inexistente', NotFoundException],
     [null, ForbiddenException],
   ])('al terminar, %s responde el error que corresponde', async function (resultado, error) {
-    const terminar = jest.fn().mockResolvedValue(resultado);
+    const terminar = jest
+      .fn()
+      .mockResolvedValue(resultado === null ? null : { resultado, cierraEl: null });
     await expect(servicio({ terminar }).terminar(SESION, 3, TERMINACION)).rejects.toBeInstanceOf(
       error,
     );
+  });
+
+  it('anula una terminación pendiente', async function () {
+    const anularTerminacion = jest.fn().mockResolvedValue('anulada');
+    await expect(
+      servicio({ anularTerminacion }).anularTerminacion(SESION, 3, TERMINACION),
+    ).resolves.toEqual({ id: 3, suscripcionId: 7 });
+    expect(anularTerminacion).toHaveBeenCalledWith(expect.any(String), 3, {
+      ...TERMINACION,
+      motivo: 'Se retira',
+    });
+  });
+
+  it.each([
+    ['sin_terminacion', ConflictException],
+    ['sin_suscripcion', ConflictException],
+    ['suscripcion_cambiada', ConflictException],
+    ['invalido', BadRequestException],
+    ['inexistente', NotFoundException],
+    [null, ForbiddenException],
+  ])('al anular la terminación, %s responde su error', async function (resultado, error) {
+    const anularTerminacion = jest.fn().mockResolvedValue(resultado);
+    await expect(
+      servicio({ anularTerminacion }).anularTerminacion(SESION, 3, TERMINACION),
+    ).rejects.toBeInstanceOf(error);
+  });
+
+  it('liquida un saldo una sola vez', async function () {
+    const liquidarSaldo = jest
+      .fn()
+      .mockResolvedValueOnce('liquidado')
+      .mockResolvedValueOnce('ya_liquidado');
+    const suscripciones = servicio({ liquidarSaldo });
+    await expect(
+      suscripciones.liquidarSaldo(SESION, 3, 4, { motivo: ' Devuelto ' }),
+    ).resolves.toEqual({ id: 4, liquidado: true });
+    await expect(
+      suscripciones.liquidarSaldo(SESION, 3, 4, { motivo: 'Devuelto' }),
+    ).resolves.toEqual({ id: 4, liquidado: false });
+    expect(liquidarSaldo).toHaveBeenNthCalledWith(1, expect.any(String), 3, 4, 'Devuelto');
+  });
+
+  it.each([
+    ['anulado', ConflictException],
+    ['invalido', BadRequestException],
+    ['inexistente', NotFoundException],
+    [null, ForbiddenException],
+  ])('al liquidar, %s responde su error', async function (resultado, error) {
+    const liquidarSaldo = jest.fn().mockResolvedValue(resultado);
+    await expect(
+      servicio({ liquidarSaldo }).liquidarSaldo(SESION, 3, 4, { motivo: 'x' }),
+    ).rejects.toBeInstanceOf(error);
   });
 
   it('registra un saldo y reconoce su repetición', async function () {

@@ -14,7 +14,9 @@ import type {
   PeriodoPorCobrar,
   ResultadoAnulacionCobro,
   ResultadoAnulacionSaldo,
+  ResultadoAnulacionTerminacion,
   ResultadoCobroSuscripcion,
+  ResultadoLiquidacionSaldo,
   ResultadoReemplazoSuscripcion,
   ResultadoSaldoSuscripcion,
   ResultadoSuscripcionEmpresa,
@@ -100,6 +102,21 @@ export class SuscripcionesPlataformaController {
   }
 
   @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post('suscripcion/terminacion/anulacion')
+  @HttpCode(200)
+  anularTerminacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() cuerpo: TerminarSuscripcionDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoAnulacionTerminacion> {
+    return this.suscripciones.anularTerminacion(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
   @Post('suscripciones/:suscripcionId/saldos')
   @HttpCode(200)
   registrarSaldo(
@@ -126,6 +143,23 @@ export class SuscripcionesPlataformaController {
     @Req() solicitud: SolicitudPlataforma,
   ): Promise<ResultadoAnulacionSaldo> {
     return this.suscripciones.anularSaldo(
+      solicitud.sesionPlataforma as SesionPlataformaActual,
+      id,
+      saldoId,
+      cuerpo,
+    );
+  }
+
+  @PermisoPlataforma('plataforma.empresas.suscripcion')
+  @Post('saldos/:saldoId/liquidacion')
+  @HttpCode(200)
+  liquidarSaldo(
+    @Param('id', ParseIntPipe) id: number,
+    @Param('saldoId', ParseIntPipe) saldoId: number,
+    @Body() cuerpo: AnularSaldoDto,
+    @Req() solicitud: SolicitudPlataforma,
+  ): Promise<ResultadoLiquidacionSaldo> {
+    return this.suscripciones.liquidarSaldo(
       solicitud.sesionPlataforma as SesionPlataformaActual,
       id,
       saldoId,
