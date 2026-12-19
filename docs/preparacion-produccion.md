@@ -316,7 +316,7 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Elegir servidores DNS de confianza y ponerlos en `DOMINIOS_DNS_SERVIDORES`. **Sin configurar.** Sin ellos no se verifica ningún dominio. La API no valida DNSSEC.
 - [ ] Designar a quien administra los dominios y crear su cuenta de operador (D290). **Sin designar.**
 - [ ] Registrar **todos** los dominios de correo de cada empresa, empezando por el principal. Con uno solo verificado ya se habilita la recuperación del Administrador único. **Sin hacer.**
-- [ ] Confirmar las 72 horas de vigencia del desafío, que son un valor técnico. **Sin aprobar.**
+- [x] Confirmar las 72 horas de vigencia del desafío DNS. **Resuelto por D291.**
 - [ ] Decidir si los dominios verificados se vuelven a comprobar cada cierto tiempo. **Sin decidir.** Hoy siguen verificados hasta que se retiren.
 - [ ] Probar la verificación de dominios y la regla del Administrador único antes de habilitarlas. **Sin probar.**
 - [ ] Evaluar el sistema frente a todos los controles aplicables de AAL2, el nivel objetivo de las cuentas administrativas (D243). **Sin evaluar.** Hasta terminar, no afirmar que Almacenity cumple AAL2.
