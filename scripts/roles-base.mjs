@@ -90,6 +90,7 @@ export const FUNCIONES_PLATAFORMA = [
   'periodo_por_cobrar(integer, date)',
   'suspendida_por_impago(integer)',
   'suspender_empresas_por_impago()',
+  'cerrar_terminaciones_programadas()',
   'programar_avisos_suscripcion()',
   'registrar_suscripcion_empresa(text, integer, integer, date, numeric)',
   'reemplazar_suscripcion_empresa(text, integer, integer, integer, date, numeric, text)',

@@ -2992,7 +2992,7 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 
 **API** (con `plataforma.empresas.suscripcion`): `POST /api/plataforma/empresas/:id/suscripcion/terminacion`, `POST …/:id/suscripciones/:suscripcionId/saldos`, `POST …/:id/saldos/:saldoId/anulacion` y `GET …/:id/cobros/periodo?fechaPago=`, que dice qué periodo cubriría un pago. La anulación de un cobro responde además `empresaSuspendida`. El historial agrega límites, fecha y tipo de cierre, saldos y avisos.
 
-**Interruptores.** `SUSPENSION_IMPAGO=desactivada` detiene la revisión de cada hora y los avisos que esta programa, pero no la suspensión inmediata al anular un cobro. `AVISOS_SUSCRIPCION=desactivados` detiene el envío: los avisos quedan pendientes y, al reactivarlo, se descartan los que ya no sean ciertos.
+**Interruptores.** `SUSPENSION_IMPAGO=desactivada` detiene la revisión de impago de cada hora y los avisos que esta programa, pero no la suspensión inmediata al anular un cobro. `AVISOS_SUSCRIPCION=desactivados` detiene el envío: los avisos quedan pendientes y, al reactivarlo, se descartan los que ya no sean ciertos.
 
 **Medición de fotos.** `npm run fotos:medir -- --base <nombre>` compara, por empresa, el tamaño de los archivos (fotos y miniaturas) con el guardado, sin cambiar nada. Con `--guardar` completa solo los tamaños que faltan. Termina con código 2 si algún archivo no se puede medir. Lee el almacenamiento local y usa `DATABASE_URL_MIGRACIONES`. **No se ha ejecutado** en ninguna base real ni de desarrollo. Con R2 habrá que adaptarla.
 
@@ -3034,7 +3034,7 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 |---|---|
 | Suspensión manual (D274) | El periodo pagado sigue corriendo. Sin cambios en el cálculo: ahora tiene prueba propia |
 | Saldos (D275) | `POST …/saldos/:saldoId/liquidacion` deja motivo, operador y fecha, una sola vez. No crea cobros ni cambia suscripciones. Un saldo anulado no se liquida; uno liquidado por error se puede anular y conserva ambos registros |
-| Terminación (D276) | La solicitud queda registrada. Si no hay periodo pagado por delante, cierra en el acto; si lo hay, la revisión de cada hora cierra la suscripción al acabarse. No cambia el estado operativo de la empresa |
+| Terminación (D276) | La solicitud queda registrada. Si no hay periodo pagado por delante, cierra en el acto; si lo hay, una revisión propia de cada hora cierra la suscripción al acabarse, sin depender de `SUSPENSION_IMPAGO` (sección 10.7). No cambia el estado operativo de la empresa |
 | Correcciones (D277) | Una terminación pendiente se anula con motivo. Los cobros, saldos y suscripciones ya tenían la suya (D255, D257, D266). Las fechas futuras y los montos distintos del pactado se rechazan |
 | Avisos (D278) | El Administrador de la empresa ve en su panel el vencimiento, la gracia y la suspensión por impago, aunque el correo no haya salido |
 | Correo (D279) | Registrar o reemplazar una suscripción y registrar un cobro responden 409 (`correo_sin_probar`) hasta que haya canal, calendario de reintentos y una prueba confirmada |
@@ -3082,13 +3082,41 @@ El historial ya registra cobros, anulaciones, suspensiones, terminaciones, saldo
 - La migración y `db:roles` van **antes** que esta versión de la API: sin ellas fallan el panel de empresas, las suscripciones y los cobros. La API anterior tampoco puede terminar suscripciones con la migración aplicada. Antes de aplicarla, seguir D162.
 - **El requisito del correo está en la API, no en la base.** Una migración o una orden directa pueden cargar planes sin la prueba; con planes cargados, la API sigue sin dejar contratar.
 - La prueba confirma que el correo llega a un operador, no que llegue a cada Administrador. Tampoco impide apagar después el envío con `AVISOS_SUSCRIPCION=desactivados`.
-- Con `SUSPENSION_IMPAGO=desactivada` las terminaciones pendientes no se cierran solas: tampoco corre la revisión que las cierra.
+- *Corregido en la sección 10.7:* con `SUSPENSION_IMPAGO=desactivada` las terminaciones pendientes no se cerraban solas.
 - Si el proveedor deja de funcionar o cambia, no se pueden registrar cobros hasta repetir la prueba, mientras la revisión sigue suspendiendo por impago.
 - Convertir una suspensión en manual deja a la empresa suspendida aunque pague: alguien debe reactivarla.
 
 **Pruebas.** E2E `test/cobros-suspension-impago.e2e-spec.ts` y `test/suscripciones-plataforma.e2e-spec.ts`, que aplica y revierte la migración, más las de privilegios, separación, aislamiento e inventario de rutas; unitarias de los servicios; web `empresas.test.tsx` y `AvisoSuscripcion.test.tsx`. Los planes de las pruebas son ficticios y los correos quedan en un buzón en memoria. Sin revisión visual.
 
 **Resultados (2026-12-18 y 2026-12-19, PostgreSQL desechable con datos ficticios).** E2E: 149 suites y 3429 pruebas; en la corrida completa pasaron 3425 y cuatro, de `codigos-recuperacion-cuentas` y `soporte-reclamos`, agotaron su tiempo con otras tareas en paralelo. Repetidas, `codigos-recuperacion-cuentas` pasó y `soporte-reclamos` volvió a agotar los 5 segundos en una prueba, lo que hizo fallar a la siguiente. Esa prueba tarda lo mismo en la versión anterior (2,8 s y 2,7 s, medidas seguidas) y ahora declara 30 segundos, como las demás pruebas largas de la suite, que terminó con sus 146 en verde. La corrida completa no se repitió después. Unitarias de la API: 172 y 2627. Web: 151 archivos y 2210 pruebas. Compilación, lint, tipos y formato sin errores. `prisma migrate diff` solo muestra la diferencia previa y ajena del nombre de una llave foránea de `invitaciones_dueno`.
+
+### 10.7 Cierre de terminaciones, aparte de la suspensión por impago
+
+**Estado.** Implementada y probada en una base desechable. Corrige D267 y D276 sin cambiar sus reglas ni agregar decisiones. La migración `20270214120000_cierre_terminaciones_programadas` **no se ha aplicado** en la base de desarrollo ni en ninguna base real.
+
+**Problema.** La revisión de impago era la única que cerraba las terminaciones al acabar el periodo pagado. Con `SUSPENSION_IMPAGO=desactivada` esa revisión no corría y las suscripciones seguían abiertas.
+
+| Proceso | Qué hace | Interruptor |
+|---|---|---|
+| `CierreTerminacionesService` | Cierra las suscripciones con una terminación vigente cuyo periodo pagado acabó, también de empresas suspendidas. No suspende, no reactiva y no avisa | Ninguno |
+| `SuspensionImpagoService` | Programa los avisos de vencimiento y de gracia, y suspende a las empresas vencidas | `SUSPENSION_IMPAGO` |
+
+Los dos corren un minuto después de arrancar y luego cada hora, solo con la conexión de plataforma configurada. Cada uno bloquea la empresa y vuelve a comprobar, así que no importa cuál llegue primero ni cuántas instancias haya.
+
+**Base de datos.** Función nueva `cerrar_terminaciones_programadas()`, solo para el rol de plataforma. `suspender_empresas_por_impago()` vuelve a buscar solo suscripciones vencidas. `suspender_si_vencida` no cambia: si la empresa vencida tiene una terminación que ya corresponde, la cierra en vez de suspenderla. Así, terminar nunca acaba en suspensión aunque el otro proceso falle.
+
+**Lo que no cambia.**
+- La fecha de cierre se sigue calculando con los pagos vigentes, y nadie la escribe.
+- Una terminación se anula mientras no se haya cumplido. Si ya se cumplió, anular responde 409 y la suscripción queda cerrada.
+- Un pago nuevo mueve el cierre al final del periodo que cubre.
+- Anular un cobro sigue suspendiendo de inmediato si la suscripción queda vencida, también con la revisión apagada (D273).
+- Los avisos de vencimiento y de gracia siguen con `SUSPENSION_IMPAGO`, porque anuncian la suspensión.
+
+**Despliegue.** La migración y `db:roles` van antes que esta versión de la API. Sin ellas, el cierre falla y deja un aviso en el registro cada hora, sin cambiar nada. La versión anterior de la API, con la migración aplicada, solo cierra las terminaciones de las empresas que ya pasaron la gracia.
+
+**Pruebas.** Unitarias de los dos servicios y e2e en `test/cobros-suspension-impago.e2e-spec.ts` con la variable activa y desactivada: cierre, suspensión, anulación, pago nuevo, empresa suspendida a mano y procesos simultáneos. `test/suscripciones-plataforma.e2e-spec.ts` revierte y vuelve a aplicar la migración.
+
+**Resultados (2026-12-19, PostgreSQL desechable con datos ficticios).** E2E completa en una sola corrida: 149 suites y 3437 pruebas en verde, con la base desechable sin sincronización a disco (`fsync=off`). Una corrida completa anterior, con `fsync` activo, dejó 3435 en verde y dos cortadas a los 5 segundos, en `soporte-reclamos` y `separacion-plataforma`. La causa es la escritura a disco del equipo, no este cambio: las mismas 69 pruebas suman entre 134 y 168 s en esta versión, entre 142 y 148 s en la anterior y 15 s sin `fsync`. No se cambiaron esas pruebas ni sus límites, así que pueden volver a cortarse en un disco lento. Unitarias de la API: 173 suites y 2633 pruebas. Compilación, lint, tipos y formato sin errores. `prisma migrate diff` solo muestra la diferencia previa y ajena del nombre de una llave foránea de `invitaciones_dueno`. La web no cambió y sus pruebas no se repitieron.
 
 ## 11. Migración de la bodega actual
 

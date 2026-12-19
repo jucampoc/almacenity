@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
@@ -50,7 +51,13 @@ import {
   MENSAJE_SUSCRIPCION_CAMBIADA,
 } from './../src/plataforma/suscripciones/suscripciones-plataforma.service';
 import { SuscripcionesPlataformaRepository } from './../src/plataforma/suscripciones/suscripciones-plataforma.repository';
-import { SuspensionImpagoService } from './../src/plataforma/suscripciones/suspension-impago.service';
+import { CierreTerminacionesService } from './../src/plataforma/suscripciones/cierre-terminaciones.service';
+import { ESPERA_PRIMERA_REVISION_MS } from './../src/plataforma/suscripciones/revision-periodica';
+import {
+  SUSPENSION_IMPAGO_DESACTIVADA,
+  SuspensionImpagoService,
+  VARIABLE_SUSPENSION_IMPAGO,
+} from './../src/plataforma/suscripciones/suspension-impago.service';
 import { AvisosSuscripcionRepository } from './../src/seguridad/avisos-suscripcion/avisos-suscripcion.repository';
 import { AvisosSuscripcionService } from './../src/seguridad/avisos-suscripcion/avisos-suscripcion.service';
 import { medirFotos } from './../prisma/medicion-fotos';
@@ -237,6 +244,60 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
 
   function revisar(): Promise<number> {
     return app.get(SuspensionImpagoService).revisar();
+  }
+
+  function cerrarTerminaciones(): Promise<number> {
+    return app.get(CierreTerminacionesService).revisar();
+  }
+
+  async function arrancarYEsperarPrimeraRevision(interruptor: string): Promise<void> {
+    const real = app.get(ConfigService);
+    const configuracion = {
+      get: function (variable: string) {
+        return variable === VARIABLE_SUSPENSION_IMPAGO ? interruptor : real.get<string>(variable);
+      },
+    } as unknown as ConfigService;
+    const repositorio = app.get(SuscripcionesPlataformaRepository);
+    const servicios = [
+      new CierreTerminacionesService(repositorio, configuracion),
+      new SuspensionImpagoService(repositorio, configuracion),
+    ];
+    const programadas: (() => void)[] = [];
+    const temporizador = jest.spyOn(global, 'setTimeout');
+    try {
+      for (const servicio of servicios) {
+        servicio.onApplicationBootstrap();
+      }
+      for (const [tarea, espera] of temporizador.mock.calls) {
+        if (espera === ESPERA_PRIMERA_REVISION_MS) {
+          programadas.push(tarea);
+        }
+      }
+    } finally {
+      temporizador.mockRestore();
+    }
+    for (const tarea of programadas) {
+      tarea();
+    }
+    for (const servicio of servicios) {
+      await servicio.onModuleDestroy();
+    }
+  }
+
+  async function terminacionCumplida(): Promise<{ id: number; suscripcionId: number }> {
+    const id = await contratar(await dia(-5, -1));
+    await cobrar(id);
+    const { id: suscripcionId } = await abierta(id);
+    await pedirTerminacionSinCerrar(suscripcionId);
+    return { id, suscripcionId };
+  }
+
+  async function pedirTerminacionSinCerrar(suscripcionId: number): Promise<void> {
+    await poolPropietario().query(
+      `INSERT INTO terminaciones_suscripcion (suscripcion_id, motivo, solicitada_por)
+       VALUES ($1, 'Se retira', $2)`,
+      [suscripcionId, administrador.id],
+    );
   }
 
   async function historial(id: number): Promise<SuscripcionHistorial[]> {
@@ -802,6 +863,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       expect((await terminar(id, { suscripcionId }).expect(409)).body).toMatchObject({
         message: MENSAJE_EN_TERMINACION,
       });
+      await cerrarTerminaciones();
       await revisar();
       expect(await empresa(id)).toMatchObject({
         estadoOperativo: 'activa',
@@ -835,13 +897,9 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       const cierraEl = suscripcion.periodoPendienteDesde;
       expect(suscripcion.estadoComercial).toBe('en_gracia');
       await usuario(id, 'dueno');
-      await poolPropietario().query(
-        `INSERT INTO terminaciones_suscripcion (suscripcion_id, motivo, solicitada_por)
-         VALUES ($1, 'Se retira', $2)`,
-        [suscripcion.id, administrador.id],
-      );
+      await pedirTerminacionSinCerrar(suscripcion.id);
       await app.get(SuscripcionesPlataformaRepository).programarAvisos();
-      await revisar();
+      await cerrarTerminaciones();
       expect(await empresa(id)).toMatchObject({
         estadoOperativo: 'activa',
         situacionSuscripcion: 'sin_suscripcion',
@@ -856,6 +914,100 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       });
       expect(await eventos(id)).toEqual([]);
       await anularTerminacion(id, { suscripcionId: suscripcion.id }).expect(409);
+    });
+
+    describe.each([
+      ['desactivada', SUSPENSION_IMPAGO_DESACTIVADA],
+      ['activa', ''],
+    ])('con la suspensión por impago %s', function (_nombre, interruptor) {
+      const suspende = interruptor === '';
+
+      it('cierra las terminaciones cumplidas y la suspensión respeta el interruptor', async function () {
+        const terminada = await terminacionCumplida();
+        const vencida = await contratar(await dia(-8));
+        const programada = await contratar(await dia(-5));
+        await cobrar(programada);
+        const { id: suscripcionId, periodoPendienteDesde } = await abierta(programada);
+        await terminar(programada, { suscripcionId }).expect(200);
+
+        await arrancarYEsperarPrimeraRevision(interruptor);
+
+        expect(await empresa(terminada.id)).toMatchObject({
+          estadoOperativo: 'activa',
+          situacionSuscripcion: 'sin_suscripcion',
+        });
+        expect((await historial(terminada.id))[0]).toMatchObject({ tipoCierre: 'terminacion' });
+        expect(await eventos(terminada.id)).toEqual([]);
+        expect(await empresa(vencida)).toMatchObject({
+          estadoOperativo: suspende ? 'suspendida' : 'activa',
+          suspendidaPorImpago: suspende,
+          suscripcion: { estadoComercial: 'vencida' },
+        });
+        expect((await abierta(programada)).terminaEl).toBe(periodoPendienteDesde);
+      });
+
+      it('una terminación anulada o movida por un pago no se cierra', async function () {
+        const anulada = await contratar(await dia(-5));
+        await cobrar(anulada);
+        const { id: suscripcionId } = await abierta(anulada);
+        await terminar(anulada, { suscripcionId }).expect(200);
+        await anularTerminacion(anulada, { suscripcionId }).expect(200);
+        const pagada = await terminacionCumplida();
+        await cobrar(pagada.id);
+
+        await arrancarYEsperarPrimeraRevision(interruptor);
+
+        expect(await abierta(anulada)).toMatchObject({ id: suscripcionId, terminaEl: null });
+        const suscripcion = await abierta(pagada.id);
+        expect(suscripcion.id).toBe(pagada.suscripcionId);
+        expect(suscripcion.terminaEl).toBe(suscripcion.periodoPendienteDesde);
+      });
+
+      it('cierra también la de una empresa suspendida a mano, sin reactivarla', async function () {
+        const { id } = await terminacionCumplida();
+        await cambiarEstado(id, 'suspender', 0).expect(200);
+        await arrancarYEsperarPrimeraRevision(interruptor);
+        expect(await empresa(id)).toMatchObject({
+          estadoOperativo: 'suspendida',
+          suspendidaPorImpago: false,
+          situacionSuscripcion: 'sin_suscripcion',
+        });
+        await cambiarEstado(id, 'reactivar', 1).expect(200);
+        await arrancarYEsperarPrimeraRevision(interruptor);
+        expect((await empresa(id)).estadoOperativo).toBe('activa');
+      });
+    });
+
+    it('la revisión de impago no cierra terminaciones de empresas sin vencer, y a una vencida la cierra sin suspenderla', async function () {
+      const enGracia = await terminacionCumplida();
+      const vencida = await contratar(await dia(-8));
+      await pedirTerminacionSinCerrar((await abierta(vencida)).id);
+      await revisar();
+      expect((await abierta(enGracia.id)).id).toBe(enGracia.suscripcionId);
+      expect(await empresa(vencida)).toMatchObject({
+        estadoOperativo: 'activa',
+        situacionSuscripcion: 'sin_suscripcion',
+      });
+      expect(await cerrarTerminaciones()).toBeGreaterThanOrEqual(1);
+      expect((await empresa(enGracia.id)).situacionSuscripcion).toBe('sin_suscripcion');
+    });
+
+    it('las dos revisiones y una anulación tardía simultáneas solo cierran la suscripción', async function () {
+      const { id, suscripcionId } = await terminacionCumplida();
+      const [, , anulacion] = await Promise.all([
+        cerrarTerminaciones(),
+        revisar(),
+        anularTerminacion(id, { suscripcionId }),
+      ]);
+      expect(anulacion.status).toBe(409);
+      expect(await empresa(id)).toMatchObject({
+        estadoOperativo: 'activa',
+        situacionSuscripcion: 'sin_suscripcion',
+      });
+      expect((await historial(id))[0].terminaciones).toEqual([
+        expect.objectContaining({ anuladaEn: null }),
+      ]);
+      expect(await eventos(id)).toEqual([]);
     });
 
     it('sin nada pagado por delante cierra en el acto, y se puede contratar de nuevo', async function () {

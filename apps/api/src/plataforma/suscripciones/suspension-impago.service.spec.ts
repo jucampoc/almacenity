@@ -1,10 +1,9 @@
 import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { VARIABLE_URL_PLATAFORMA } from '../conexion/conexion-plataforma.service';
+import { ESPERA_PRIMERA_REVISION_MS, INTERVALO_REVISION_MS } from './revision-periodica';
 import type { SuscripcionesPlataformaRepository } from './suscripciones-plataforma.repository';
 import {
-  ESPERA_PRIMERA_REVISION_IMPAGO_MS,
-  INTERVALO_REVISION_IMPAGO_MS,
   MENSAJE_AVISOS_SIN_PROGRAMAR,
   MENSAJE_REVISION_IMPAGO_FALLIDA,
   SUSPENSION_IMPAGO_DESACTIVADA,
@@ -43,12 +42,12 @@ describe('SuspensionImpagoService', function () {
     const revision = jest.fn().mockResolvedValue(0);
     const servicio = preparar(revision);
     servicio.onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(ESPERA_PRIMERA_REVISION_IMPAGO_MS);
+    await jest.advanceTimersByTimeAsync(ESPERA_PRIMERA_REVISION_MS);
     expect(revision).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(INTERVALO_REVISION_IMPAGO_MS);
+    await jest.advanceTimersByTimeAsync(INTERVALO_REVISION_MS);
     expect(revision).toHaveBeenCalledTimes(2);
     await servicio.onModuleDestroy();
-    await jest.advanceTimersByTimeAsync(2 * INTERVALO_REVISION_IMPAGO_MS);
+    await jest.advanceTimersByTimeAsync(2 * INTERVALO_REVISION_MS);
     expect(revision).toHaveBeenCalledTimes(2);
   });
 
@@ -59,7 +58,7 @@ describe('SuspensionImpagoService', function () {
     jest.useFakeTimers();
     const revision = jest.fn();
     preparar(revision, url, valor).onApplicationBootstrap();
-    await jest.advanceTimersByTimeAsync(2 * INTERVALO_REVISION_IMPAGO_MS);
+    await jest.advanceTimersByTimeAsync(2 * INTERVALO_REVISION_MS);
     expect(revision).not.toHaveBeenCalled();
   });
 

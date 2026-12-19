@@ -280,9 +280,9 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 
 ### Planes, cobros y suspensión por impago (D254 a D283)
 
-Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.6. Nada de esto se ha hecho en un entorno real.
+Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto se ha hecho en un entorno real.
 
-1. Aplicar las migraciones `20270210120000_planes_suscripciones`, `20270211120000_cobros_y_suspension_impago`, `20270212120000_ciclos_saldos_y_avisos_suscripcion` y `20270213120000_cierre_cobros_manuales` (antes, D162) y `npm run db:roles`, **antes** de desplegar esta versión de la API.
+1. Aplicar las migraciones `20270210120000_planes_suscripciones`, `20270211120000_cobros_y_suspension_impago`, `20270212120000_ciclos_saldos_y_avisos_suscripcion`, `20270213120000_cierre_cobros_manuales` y `20270214120000_cierre_terminaciones_programadas` (antes, D162) y `npm run db:roles`, **antes** de desplegar esta versión de la API.
 2. Aprobar por escrito nombres, precios, límites e impuestos, y cargarlos con una migración propia. Hasta entonces los planes siguen vacíos y no hay límites ni suspensión automática.
 3. Medir las fotos reales con `npm run fotos:medir -- --base <nombre>` antes de decidir el límite de almacenamiento (D271). Hasta entonces no se exige; exigirlo necesita aprobar el valor (D280) y una migración nueva.
 4. Antes de registrar la primera suscripción, acordar quién registra los cobros y en qué plazo. Un cobro sin registrar suspende a la empresa a los 7 días del vencimiento real, aunque la suscripción se haya registrado tarde (D273).
@@ -294,7 +294,7 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.6. Nada de esto s
    - [ ] Qué evidencia validará los cobros manuales, con cuántos ciclos o cuánto tiempo. **Sin definir.**
    - [ ] Quién revisa la evidencia y aprueba el paso a la pasarela. **Sin designar.**
 
-`SUSPENSION_IMPAGO=desactivada` detiene la revisión automática y los avisos que esta programa. No cambia el estado comercial ni reactiva a nadie, y anular un cobro sigue suspendiendo si la suscripción queda vencida. Tampoco se cierran las terminaciones pendientes. `AVISOS_SUSCRIPCION=desactivados` detiene el envío de avisos.
+`SUSPENSION_IMPAGO=desactivada` detiene la suspensión automática por impago y los avisos de vencimiento y de gracia que la anuncian. No cambia el estado comercial ni reactiva a nadie, y anular un cobro sigue suspendiendo si la suscripción queda vencida. Las terminaciones se cierran igual al final del periodo pagado: son otro proceso, sin interruptor. `AVISOS_SUSCRIPCION=desactivados` detiene el envío de avisos.
 
 ### Migración de las cuentas actuales (D134, D147)
 

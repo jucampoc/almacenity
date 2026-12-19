@@ -29,6 +29,7 @@ const NOMBRE_MIGRACION = '20270210120000_planes_suscripciones';
 const MIGRACION_COBROS = '20270211120000_cobros_y_suspension_impago';
 const MIGRACION_CICLOS = '20270212120000_ciclos_saldos_y_avisos_suscripcion';
 const MIGRACION_CIERRE = '20270213120000_cierre_cobros_manuales';
+const MIGRACION_TERMINACIONES = '20270214120000_cierre_terminaciones_programadas';
 const PRISMA = join(__dirname, '..', 'prisma');
 const REGISTRAR = 'plataforma.empresas.suscripcion';
 const VER = 'plataforma.empresas.ver';
@@ -492,6 +493,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
         [REGISTRAR],
       );
       await cliente.query('ALTER TABLE suscripciones ENABLE TRIGGER USER');
+      await cliente.query(leerReversion(MIGRACION_TERMINACIONES));
       await cliente.query(leerReversion(MIGRACION_CIERRE));
       await cliente.query(leerReversion(MIGRACION_CICLOS));
       const fotos = await cliente.query(
@@ -508,6 +510,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       await cliente.query(leerMigracion(MIGRACION_COBROS));
       await cliente.query(leerMigracion(MIGRACION_CICLOS));
       await cliente.query(leerMigracion(MIGRACION_CIERRE));
+      await cliente.query(leerMigracion(MIGRACION_TERMINACIONES));
       const concedidos = await cliente.query(
         `SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
          WHERE c.relname IN ('planes', 'planes_id_seq', 'suscripciones', 'suscripciones_id_seq',

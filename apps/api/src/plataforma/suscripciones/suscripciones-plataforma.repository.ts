@@ -330,6 +330,14 @@ export class SuscripcionesPlataformaRepository {
     });
   }
 
+  async cerrarTerminaciones(): Promise<number> {
+    const filas = await this.conexion.ejecutar(function (cliente) {
+      return cliente.$queryRaw<{ cerradas: number }[]>`
+        SELECT public.cerrar_terminaciones_programadas() AS "cerradas"`;
+    });
+    return filas[0]?.cerradas ?? 0;
+  }
+
   async suspenderPorImpago(): Promise<number> {
     const filas = await this.conexion.ejecutar(function (cliente) {
       return cliente.$queryRaw<{ suspendidas: number }[]>`

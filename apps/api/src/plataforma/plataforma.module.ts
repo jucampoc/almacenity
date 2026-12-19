@@ -18,6 +18,7 @@ import { EmpresasPlataformaService } from './empresas/empresas-plataforma.servic
 import { SuscripcionesPlataformaController } from './suscripciones/suscripciones-plataforma.controller';
 import { SuscripcionesPlataformaRepository } from './suscripciones/suscripciones-plataforma.repository';
 import { SuscripcionesPlataformaService } from './suscripciones/suscripciones-plataforma.service';
+import { CierreTerminacionesService } from './suscripciones/cierre-terminaciones.service';
 import { SuspensionImpagoService } from './suscripciones/suspension-impago.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
 import { LimitesPlataformaModule } from './limites/limites-plataforma.module';
@@ -85,6 +86,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     SuscripcionesPlataformaRepository,
     SuscripcionesPlataformaService,
     SuspensionImpagoService,
+    CierreTerminacionesService,
     CorreoCobrosRepository,
     CorreoCobrosService,
     MfaPlataformaRepository,
