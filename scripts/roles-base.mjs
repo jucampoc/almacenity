@@ -30,8 +30,10 @@ export const TABLAS_SIN_ACCESO_APP = [
   'direcciones_correo_empresa',
   'planes',
   'suscripciones',
+  'cobros_suscripcion',
 ];
 export const FUNCIONES_APP = [
+  'limite_usuarios_alcanzado()',
   'contar_desarrolladores_activos()',
   'empresas_con_avisos_pendientes()',
   'plazo_correo_vigente(text)',
@@ -43,6 +45,7 @@ export const TABLAS_LECTURA_PLATAFORMA = [
   'operadores_plataforma',
   'planes',
   'suscripciones',
+  'cobros_suscripcion',
 ];
 export const FUNCIONES_PLATAFORMA = [
   'consumir_verificacion_correo_operador(text)',
@@ -71,7 +74,14 @@ export const FUNCIONES_PLATAFORMA = [
   'borrar_limite_plataforma(text)',
   'purgar_limites_plataforma(integer)',
   'asignar_codigo_empresa(text, integer, text)',
-  'registrar_suscripcion_empresa(text, integer, integer)',
+  'inicio_periodo_suscripcion(date, integer)',
+  'situacion_suscripcion(integer)',
+  'suspendida_por_impago(integer)',
+  'suspender_empresas_por_impago()',
+  'registrar_suscripcion_empresa(text, integer, integer, date, numeric)',
+  'reemplazar_suscripcion_empresa(text, integer, integer, integer, date, numeric, text)',
+  'registrar_cobro_suscripcion(text, integer, integer, date, numeric, date, text, text)',
+  'anular_cobro_suscripcion(text, integer, integer, text)',
   'reautenticar_totp_operador(text, bigint)',
   'crear_desafio_reautenticacion_operador(text, text)',
   'reautenticar_passkey_operador(text, text, text, bigint)',

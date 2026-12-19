@@ -28,6 +28,7 @@ function crearFoto(id: number, cambios: Partial<ProductoFoto> = {}): ProductoFot
     varianteId: null,
     url: `/api/archivos/empresas/1/productos/1/${UUID}.webp`,
     urlMiniatura: `/api/archivos/empresas/1/productos/1/${UUID}-miniatura.webp`,
+    bytes: null,
     principal: false,
     creadoEn: new Date(),
     actualizadoEn: new Date(),

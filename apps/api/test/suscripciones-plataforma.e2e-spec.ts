@@ -12,9 +12,9 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import {
-  MENSAJE_EMPRESA_CON_OTRO_PLAN,
+  MENSAJE_EMPRESA_CON_SUSCRIPCION,
   MENSAJE_EMPRESA_NO_FACTURABLE,
-} from './../src/plataforma/empresas/empresas-plataforma.service';
+} from './../src/plataforma/suscripciones/suscripciones-plataforma.service';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
 import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
@@ -25,6 +25,7 @@ const CHEQUEO = '23514';
 const PRIVILEGIO_INSUFICIENTE = '42501';
 const MARCA = `Suscripción ${randomBytes(4).toString('hex')}`;
 const NOMBRE_MIGRACION = '20270210120000_planes_suscripciones';
+const MIGRACION_POSTERIOR = '20270211120000_cobros_y_suspension_impago';
 const PRISMA = join(__dirname, '..', 'prisma');
 const REGISTRAR = 'plataforma.empresas.suscripcion';
 const VER = 'plataforma.empresas.ver';
@@ -115,6 +116,14 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       .send(cuerpo as object);
   }
 
+  function contrato(indice = 0) {
+    return {
+      planId: planes[indice],
+      contratadaEl: '2026-01-31',
+      precioEsperado: indice === 0 ? 1000.5 : 2000,
+    };
+  }
+
   async function nuevaEmpresa(): Promise<number> {
     const { rows } = await poolPropietario().query<{ id: number }>(
       `INSERT INTO empresas (nombre, identificador, actualizado_en)
@@ -191,31 +200,30 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       suscripcion: null,
     });
     const otraAntes = await empresa(otra);
-    const creada = await registrar(una, { planId: planes[0] }).expect(200);
+    const creada = await registrar(una, contrato()).expect(200);
     expect(creada.body).toEqual({ id: una, planId: planes[0], registrada: true });
     expect(await empresa(una)).toMatchObject({
       situacionSuscripcion: 'con_suscripcion',
       suscripcion: {
         planId: planes[0],
         plan: `${MARCA} ficticio A`,
+        precioPactadoCop: 1000.5,
+        contratadaEl: '2026-01-31',
         registradaEn: expect.any(String) as string,
       },
     });
-    expect((await registrar(una, { planId: planes[0] }).expect(200)).body).toMatchObject({
+    expect((await registrar(una, contrato()).expect(200)).body).toMatchObject({
       registrada: false,
     });
-    const conflicto = await registrar(una, { planId: planes[1] }).expect(409);
-    expect(conflicto.body).toMatchObject({ message: MENSAJE_EMPRESA_CON_OTRO_PLAN });
+    const conflicto = await registrar(una, contrato(1)).expect(409);
+    expect(conflicto.body).toMatchObject({ message: MENSAJE_EMPRESA_CON_SUSCRIPCION });
     expect(await filasDe(una)).toEqual([{ plan: planes[0], operador: administrador.id }]);
     expect(await empresa(otra)).toEqual(otraAntes);
   });
 
   it('dos registros simultáneos con planes distintos dejan una sola suscripción', async function () {
     const id = await nuevaEmpresa();
-    const respuestas = await Promise.all([
-      registrar(id, { planId: planes[0] }),
-      registrar(id, { planId: planes[1] }),
-    ]);
+    const respuestas = await Promise.all([registrar(id, contrato()), registrar(id, contrato(1))]);
     expect(
       respuestas
         .map(function (respuesta) {
@@ -243,7 +251,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       estadoOperativo: 'suspendida',
       situacionSuscripcion: 'sin_suscripcion',
     });
-    await registrar(id, { planId: planes[0] }).expect(200);
+    await registrar(id, contrato()).expect(200);
     expect(await empresa(id)).toMatchObject({
       estadoOperativo: 'suspendida',
       versionEstado: 1,
@@ -253,7 +261,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
 
   it('filtra por suscripción, combinada con el nombre y el estado operativo', async function () {
     const [con, sin] = [await nuevaEmpresa(), await nuevaEmpresa()];
-    await registrar(con, { planId: planes[0] }).expect(200);
+    await registrar(con, contrato()).expect(200);
     const marca = encodeURIComponent(MARCA);
     async function ids(filtro: string): Promise<number[]> {
       const respuesta = await consultar(`empresas?${filtro}`).expect(200);
@@ -272,17 +280,20 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
     const activas = await ids(`nombre=${marca}&suscripcion=con_suscripcion&estado=activa`);
     expect(activas).toContain(con);
     expect(activas).not.toContain(creadas[3]);
-    await consultar('empresas?suscripcion=vencida').expect(400);
+    expect(await ids(`nombre=${marca}&suscripcion=vencida`)).toContain(con);
+    expect(await ids(`nombre=${marca}&suscripcion=al_dia`)).not.toContain(con);
+    await consultar('empresas?suscripcion=cancelada').expect(400);
     await consultar('empresas?suscripcion=').expect(400);
   });
 
   it('la empresa interna no lleva suscripción, tampoco con el rol propietario (D8)', async function () {
-    const respuesta = await registrar(1, { planId: planes[0] }).expect(409);
+    const respuesta = await registrar(1, contrato()).expect(409);
     expect(respuesta.body).toMatchObject({ message: MENSAJE_EMPRESA_NO_FACTURABLE });
     expect(
       await codigoDeError(
         poolPropietario().query(
-          'INSERT INTO suscripciones (empresa_id, plan_id, registrada_por) VALUES (1, $1, $2)',
+          `INSERT INTO suscripciones (empresa_id, plan_id, registrada_por, contratada_el, precio_pactado_cop)
+           VALUES (1, $1, $2, '2026-01-01', 1)`,
           [planes[0], administrador.id],
         ),
       ),
@@ -295,18 +306,24 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
 
   it('rechaza empresas y planes inexistentes y cuerpos inválidos', async function () {
     const id = await nuevaEmpresa();
-    await registrar(2147483647, { planId: planes[0] }).expect(404);
-    await registrar(99999999999, { planId: planes[0] }).expect(404);
-    await registrar(id, { planId: 2147483647 }).expect(400);
+    await registrar(2147483647, contrato()).expect(404);
+    await registrar(99999999999, contrato()).expect(404);
+    await registrar(id, { ...contrato(), planId: 2147483647 }).expect(400);
     for (const cuerpo of [
       {},
-      { planId: null },
-      { planId: 0 },
-      { planId: 1.5 },
-      { planId: '1' },
-      { planId: 99999999999 },
-      { planId: planes[0], precio: 1 },
-      { planId: planes[0], registradaEn: '2026-01-01' },
+      { planId: planes[0] },
+      { ...contrato(), planId: null },
+      { ...contrato(), planId: 0 },
+      { ...contrato(), planId: 1.5 },
+      { ...contrato(), planId: '1' },
+      { ...contrato(), planId: 99999999999 },
+      { ...contrato(), contratadaEl: '2026-02-30' },
+      { ...contrato(), contratadaEl: '2026-01-31T00:00:00Z' },
+      { ...contrato(), contratadaEl: '2999-01-01' },
+      { ...contrato(), precioEsperado: 1000.501 },
+      { ...contrato(), precioEsperado: '1000.5' },
+      { ...contrato(), precio: 1 },
+      { ...contrato(), registradaEn: '2026-01-01' },
     ]) {
       await registrar(id, cuerpo).expect(400);
     }
@@ -322,14 +339,14 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
       'plataforma.empresas.suspender',
     ]);
     await consultar('planes', otros.sesion).expect(200);
-    await registrar(id, { planId: planes[0] }, otros.sesion).expect(403);
+    await registrar(id, contrato(), otros.sesion).expect(403);
     const soporte = await operador(['plataforma.reclamos.ver']);
     await consultar('planes', soporte.sesion).expect(403);
-    await registrar(id, { planId: planes[0] }, soporte.sesion).expect(403);
+    await registrar(id, contrato(), soporte.sesion).expect(403);
     const sinMfa = await operador([VER, REGISTRAR], false);
-    const pendiente = await registrar(id, { planId: planes[0] }, sinMfa.sesion).expect(403);
+    const pendiente = await registrar(id, contrato(), sinMfa.sesion).expect(403);
     expect(pendiente.body).toMatchObject({ codigo: 'MFA_PENDIENTE' });
-    await registrar(id, { planId: planes[0] }, 'inventada').expect(401);
+    await registrar(id, contrato(), 'inventada').expect(401);
     expect(await filasDe(id)).toEqual([]);
   });
 
@@ -351,13 +368,13 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
     }
   });
 
-  it('una suscripción no cambia ni se borra, y un plan contratado tampoco se borra', async function () {
+  it('los datos de una suscripción no cambian ni se borran, y un plan contratado tampoco se borra', async function () {
     const id = await nuevaEmpresa();
-    await registrar(id, { planId: planes[0] }).expect(200);
+    await registrar(id, contrato()).expect(200);
     for (const sentencia of [
       `UPDATE suscripciones SET plan_id = ${planes[1]} WHERE empresa_id = ${id}`,
       `DELETE FROM suscripciones WHERE empresa_id = ${id}`,
-      'TRUNCATE suscripciones',
+      'TRUNCATE suscripciones CASCADE',
     ]) {
       expect(await codigoDeError(poolPropietario().query(sentencia))).toBe(CHEQUEO);
     }
@@ -388,7 +405,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
   it.each([
     ['DATABASE_URL', 'SELECT 1 FROM planes'],
     ['DATABASE_URL', 'SELECT 1 FROM suscripciones'],
-    ['DATABASE_URL', "SELECT registrar_suscripcion_empresa('x', 1, 1)"],
+    ['DATABASE_URL', "SELECT registrar_suscripcion_empresa('x', 1, 1, '2026-01-01', 1)"],
     ['DATABASE_URL_PLATAFORMA', 'DELETE FROM suscripciones'],
     [
       'DATABASE_URL_PLATAFORMA',
@@ -411,7 +428,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
     await cliente.connect();
     try {
       const { rows } = await cliente.query(
-        "SELECT registrar_suscripcion_empresa('inexistente', 1, 1) AS resultado",
+        "SELECT registrar_suscripcion_empresa('inexistente', 1, 1, '2026-01-01', 1) AS resultado",
       );
       expect(rows).toEqual([{ resultado: null }]);
     } finally {
@@ -420,7 +437,7 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
     const { rows } = await poolPropietario().query(
       `SELECT p.prosecdef AS definer, p.proconfig AS config,
               EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0) AS publica
-       FROM pg_proc p WHERE p.oid = 'registrar_suscripcion_empresa(text,integer,integer)'::regprocedure`,
+       FROM pg_proc p WHERE p.oid = 'registrar_suscripcion_empresa(text,integer,integer,date,numeric)'::regprocedure`,
     );
     expect(rows).toEqual([
       { definer: true, config: ['search_path=pg_catalog, pg_temp'], publica: false },
@@ -428,17 +445,28 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
   });
 
   it('la reversión se detiene con datos y, sin ellos, permite volver a aplicar la migración', async function () {
-    const reversion = readFileSync(join(PRISMA, 'reversiones', `${NOMBRE_MIGRACION}.sql`), 'utf8');
-    const migracion = readFileSync(
-      join(PRISMA, 'migrations', NOMBRE_MIGRACION, 'migration.sql'),
-      'utf8',
-    );
+    function leerReversion(nombre: string): string {
+      return readFileSync(join(PRISMA, 'reversiones', `${nombre}.sql`), 'utf8');
+    }
+    function leerMigracion(nombre: string): string {
+      return readFileSync(join(PRISMA, 'migrations', nombre, 'migration.sql'), 'utf8');
+    }
+    const reversion = leerReversion(NOMBRE_MIGRACION);
+    await registrar(await nuevaEmpresa(), contrato()).expect(200);
     const cliente = await poolPropietario().connect();
     try {
       await cliente.query('BEGIN');
       expect(await codigoDeError(cliente.query(reversion))).toBe(CHEQUEO);
       await cliente.query('ROLLBACK');
       await cliente.query('BEGIN');
+      expect(await codigoDeError(cliente.query(leerReversion(MIGRACION_POSTERIOR)))).toBe(CHEQUEO);
+      await cliente.query('ROLLBACK');
+      await cliente.query('BEGIN');
+      await cliente.query('ALTER TABLE eventos_estado_empresa DISABLE TRIGGER USER');
+      await cliente.query("DELETE FROM eventos_estado_empresa WHERE origen <> 'operador'");
+      await cliente.query('ALTER TABLE eventos_estado_empresa ENABLE TRIGGER USER');
+      await cliente.query('ALTER TABLE cobros_suscripcion DISABLE TRIGGER USER');
+      await cliente.query('DELETE FROM cobros_suscripcion');
       await cliente.query('ALTER TABLE suscripciones DISABLE TRIGGER USER');
       await cliente.query('DELETE FROM suscripciones');
       await cliente.query('DELETE FROM planes');
@@ -446,15 +474,19 @@ describe('Planes y suscripciones de la plataforma (e2e)', function () {
         `UPDATE operadores_plataforma SET permisos = array_remove(permisos, $1)`,
         [REGISTRAR],
       );
+      await cliente.query('ALTER TABLE suscripciones ENABLE TRIGGER USER');
+      await cliente.query(leerReversion(MIGRACION_POSTERIOR));
       await cliente.query(reversion);
       const sinTablas = await cliente.query<{ tabla: string | null }>(
         "SELECT to_regclass('suscripciones')::text AS tabla",
       );
       expect(sinTablas.rows).toEqual([{ tabla: null }]);
-      await cliente.query(migracion);
+      await cliente.query(leerMigracion(NOMBRE_MIGRACION));
+      await cliente.query(leerMigracion(MIGRACION_POSTERIOR));
       const concedidos = await cliente.query(
         `SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
-         WHERE c.relname IN ('planes', 'planes_id_seq', 'suscripciones', 'suscripciones_id_seq')
+         WHERE c.relname IN ('planes', 'planes_id_seq', 'suscripciones', 'suscripciones_id_seq',
+                             'cobros_suscripcion', 'cobros_suscripcion_id_seq')
            AND a.grantee <> c.relowner`,
       );
       expect(concedidos.rows).toEqual([]);

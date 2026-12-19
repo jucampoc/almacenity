@@ -2,10 +2,10 @@ import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import {
   ESTADOS_OPERATIVOS_EMPRESA,
   LONGITUD_NOMBRE_EMPRESA,
-  SITUACIONES_SUSCRIPCION,
+  FILTROS_SUSCRIPCION,
   type EstadoOperativoEmpresa,
   type FiltroEmpresasPlataforma,
-  type SituacionSuscripcion,
+  type FiltroSuscripcion,
 } from '@almacenity/tipos';
 
 export class ListarEmpresasDto implements FiltroEmpresasPlataforma {
@@ -20,7 +20,7 @@ export class ListarEmpresasDto implements FiltroEmpresasPlataforma {
   @IsOptional()
   estado?: EstadoOperativoEmpresa;
 
-  @IsIn(SITUACIONES_SUSCRIPCION, { message: 'La situación de suscripción no es válida' })
+  @IsIn(FILTROS_SUSCRIPCION, { message: 'La situación de suscripción no es válida' })
   @IsOptional()
-  suscripcion?: SituacionSuscripcion;
+  suscripcion?: FiltroSuscripcion;
 }

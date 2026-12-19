@@ -249,6 +249,7 @@ describe('EmpresasPlataformaService (estado operativo)', function () {
     for (const [resultado, tipo] of [
       ['version', ConflictException],
       ['transicion', ConflictException],
+      ['impago', ConflictException],
       ['clave_en_uso', ConflictException],
       ['interna', ConflictException],
       ['invalido', BadRequestException],
@@ -393,36 +394,5 @@ describe('EmpresasPlataformaService (listado y ficha)', function () {
     const empresas = servicio({ listar: caida, buscar: caida });
     await expect(empresas.listar({})).rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(empresas.obtener(1)).rejects.toBeInstanceOf(ServiceUnavailableException);
-  });
-});
-
-describe('EmpresasPlataformaService (suscripción)', function () {
-  it('traduce el registro y su repetición', async function () {
-    const registrarSuscripcion = jest
-      .fn()
-      .mockResolvedValueOnce('registrada')
-      .mockResolvedValueOnce('sin_cambios');
-    const empresas = servicio({ registrarSuscripcion });
-    await expect(empresas.registrarSuscripcion(SESION, 3, 2)).resolves.toEqual({
-      id: 3,
-      planId: 2,
-      registrada: true,
-    });
-    await expect(empresas.registrarSuscripcion(SESION, 3, 2)).resolves.toMatchObject({
-      registrada: false,
-    });
-  });
-
-  it.each([
-    ['con_otro_plan', ConflictException],
-    ['interna', ConflictException],
-    ['plan_inexistente', BadRequestException],
-    ['inexistente', NotFoundException],
-    [null, ForbiddenException],
-  ])('con %s responde el error que corresponde', async function (resultado, error) {
-    const registrarSuscripcion = jest.fn().mockResolvedValue(resultado);
-    await expect(
-      servicio({ registrarSuscripcion }).registrarSuscripcion(SESION, 3, 2),
-    ).rejects.toBeInstanceOf(error);
   });
 });

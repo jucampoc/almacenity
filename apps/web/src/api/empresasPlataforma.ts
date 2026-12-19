@@ -2,16 +2,24 @@ import type {
   EmpresaCreadaPlataforma,
   EmpresaPlataforma,
   EstadoOperativoEmpresa,
+  FiltroSuscripcion,
   PlanPlataforma,
   RespuestaSolicitudEnviada,
+  ResultadoAnulacionCobro,
+  ResultadoCobroSuscripcion,
+  ResultadoReemplazoSuscripcion,
   ResultadoCodigoEmpresa,
   ResultadoEstadoEmpresa,
   ResultadoSubdominioEmpresa,
   ResultadoSuscripcionEmpresa,
-  SituacionSuscripcion,
+  SolicitudAnularCobro,
   SolicitudCrearEmpresa,
   SolicitudEstadoEmpresa,
   SolicitudInvitacionAdministrador,
+  SolicitudReemplazarSuscripcion,
+  SolicitudRegistrarCobro,
+  SolicitudRegistrarSuscripcion,
+  SuscripcionHistorial,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -23,12 +31,15 @@ export const clavesEmpresas = {
   lista: function (
     nombre: string,
     estado: EstadoOperativoEmpresa | '',
-    suscripcion: SituacionSuscripcion | '',
+    suscripcion: FiltroSuscripcion | '',
   ) {
     return ['plataforma', 'empresas', { nombre, estado, suscripcion }] as const;
   },
   empresa: function (id: number) {
     return ['plataforma', 'empresas', id] as const;
+  },
+  suscripciones: function (id: number) {
+    return ['plataforma', 'empresas', id, 'suscripciones'] as const;
   },
 };
 
@@ -39,7 +50,7 @@ function enviar<T>(metodo: 'POST' | 'PATCH', ruta: string, cuerpo: unknown): Pro
 export function listarEmpresas(
   nombre: string,
   estado: EstadoOperativoEmpresa | '',
-  suscripcion: SituacionSuscripcion | '',
+  suscripcion: FiltroSuscripcion | '',
 ): Promise<EmpresaPlataforma[]> {
   const parametros = new URLSearchParams();
   if (nombre) {
@@ -63,11 +74,37 @@ export function listarPlanes(): Promise<PlanPlataforma[]> {
   return solicitar('/plataforma/planes', { sinSesion: true });
 }
 
+export function listarSuscripciones(id: number): Promise<SuscripcionHistorial[]> {
+  return solicitar(`${RUTA}/${id}/suscripciones`, { sinSesion: true });
+}
+
 export function registrarSuscripcion(
   id: number,
-  planId: number,
+  solicitud: SolicitudRegistrarSuscripcion,
 ): Promise<ResultadoSuscripcionEmpresa> {
-  return enviar('POST', `/${id}/suscripcion`, { planId });
+  return enviar('POST', `/${id}/suscripcion`, solicitud);
+}
+
+export function reemplazarSuscripcion(
+  id: number,
+  solicitud: SolicitudReemplazarSuscripcion,
+): Promise<ResultadoReemplazoSuscripcion> {
+  return enviar('POST', `/${id}/suscripcion/reemplazo`, solicitud);
+}
+
+export function registrarCobro(
+  id: number,
+  solicitud: SolicitudRegistrarCobro,
+): Promise<ResultadoCobroSuscripcion> {
+  return enviar('POST', `/${id}/cobros`, solicitud);
+}
+
+export function anularCobro(
+  id: number,
+  cobroId: number,
+  solicitud: SolicitudAnularCobro,
+): Promise<ResultadoAnulacionCobro> {
+  return enviar('POST', `/${id}/cobros/${cobroId}/anulacion`, solicitud);
 }
 
 export function crearEmpresa(solicitud: SolicitudCrearEmpresa): Promise<EmpresaCreadaPlataforma> {

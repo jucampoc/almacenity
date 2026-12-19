@@ -139,7 +139,7 @@ export class FotosDevolucionService {
           throw new NotFoundException(MENSAJE_DEVOLUCION_INEXISTENTE);
         }
         validarEstado(devolucion.estado, await repositorio.contarFotos(tx, id));
-        await repositorio.crearFoto(tx, id, url);
+        await repositorio.crearFoto(tx, id, url, procesada.imagen.length);
         return aDetalleDevolucion(
           (await repositorio.buscar(id, tx)) as FilaDetalleDevolucion,
           fotosPrivadas,

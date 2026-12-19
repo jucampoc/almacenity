@@ -9,12 +9,16 @@ import { MensajeError } from '../../componentes/MensajeError';
 import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
+import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
+import { formatearDia } from '../reportes/formato';
 import { CargandoSoporte } from './CargandoSoporte';
+import { CobroEmpresa } from './CobroEmpresa';
 import { CodigoEmpresa } from './CodigoEmpresa';
 import { Dato } from './Dato';
 import { EstadoEmpresa } from './EstadoEmpresa';
 import { EtiquetasEmpresa } from './EtiquetasEmpresa';
+import { HistorialSuscripciones } from './HistorialSuscripciones';
 import { InvitacionAdministrador } from './InvitacionAdministrador';
 import { SinPermisoEmpresas } from './SinPermisoEmpresas';
 import { SubdominioEmpresa } from './SubdominioEmpresa';
@@ -36,6 +40,7 @@ import { useOperador } from './useOperador';
 function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
   const { permisos } = useOperador();
   const puedeCrear = permisos.includes(PERMISO_EMPRESAS_CREAR);
+  const gestionaSuscripcion = permisos.includes(PERMISO_EMPRESAS_SUSCRIPCION);
   const sinCodigo = empresa.codigoEmpresa === null;
   return (
     <>
@@ -58,8 +63,18 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           {empresa.suscripcion && (
             <>
               <Dato etiqueta="Plan">{empresa.suscripcion.plan}</Dato>
-              <Dato etiqueta="Suscripción registrada">
-                {formatearFechaHora(empresa.suscripcion.registradaEn)}
+              <Dato etiqueta="Precio pactado">
+                {formatearPesos(empresa.suscripcion.precioPactadoCop)} al mes
+              </Dato>
+              <Dato etiqueta="Contratada">{formatearDia(empresa.suscripcion.contratadaEl)}</Dato>
+              <Dato etiqueta="Estado comercial">
+                {TEXTO_SUSCRIPCION[empresa.suscripcion.estadoComercial]}
+              </Dato>
+              <Dato etiqueta="Próximo pago, a más tardar">
+                {formatearDia(empresa.suscripcion.periodoPendienteDesde)}
+              </Dato>
+              <Dato etiqueta="Fin de la gracia">
+                {formatearDia(empresa.suscripcion.graciaHasta)}
               </Dato>
             </>
           )}
@@ -76,15 +91,21 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
         {puedeCrear && !sinCodigo && !empresa.interna && (
           <InvitacionAdministrador empresaId={empresa.id} />
         )}
-        {permisos.includes(PERMISO_EMPRESAS_SUSCRIPCION) &&
-          empresa.situacionSuscripcion === 'sin_suscripcion' && (
-            <SuscripcionEmpresa empresa={empresa} />
-          )}
+        {gestionaSuscripcion && empresa.suscripcion && (
+          <CobroEmpresa empresaId={empresa.id} suscripcion={empresa.suscripcion} />
+        )}
+        {gestionaSuscripcion && !empresa.interna && (
+          <SuscripcionEmpresa
+            key={`suscripcion:${empresa.suscripcion?.id ?? 0}`}
+            empresa={empresa}
+          />
+        )}
         {permisos.includes(PERMISO_EMPRESAS_SUBDOMINIO) && <SubdominioEmpresa empresa={empresa} />}
         {permisos.includes(PERMISO_EMPRESAS_SUSPENDER) && !empresa.interna && (
           <EstadoEmpresa empresa={empresa} />
         )}
       </div>
+      {gestionaSuscripcion && !empresa.interna && <HistorialSuscripciones empresaId={empresa.id} />}
     </>
   );
 }

@@ -56,6 +56,12 @@ export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           ? 'Al reactivarla, el personal y los clientes vuelven a entrar y la tienda vuelve a recibir pedidos.'
           : 'Al suspenderla, solo su Administrador puede entrar, sin hacer cambios. El catálogo sigue visible, pero no recibe pedidos. No se borra ningún dato.'}
       </p>
+      {empresa.suspendidaPorImpago && (
+        <p className="text-cuerpo text-texto">
+          Se suspendió automáticamente por impago. Se reactiva sola cuando los cobros registrados la
+          sacan de vencida; mientras siga vencida, no se puede reactivar a mano.
+        </p>
+      )}
       {cambio.isSuccess && motivo === '' && (
         <AvisoExito
           mensaje={

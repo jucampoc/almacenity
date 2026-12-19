@@ -82,6 +82,7 @@ export class FotosProductoService {
         varianteId: varianteId ?? null,
         url,
         urlMiniatura,
+        bytes: procesada.imagen.length + procesada.miniatura.length,
         principal: producto._count.fotos === 0,
       });
       return aFoto(foto);

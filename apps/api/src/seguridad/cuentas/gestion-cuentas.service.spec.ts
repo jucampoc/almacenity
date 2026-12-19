@@ -91,6 +91,7 @@ describe('GestionCuentasService', function () {
     rolInvitable: jest.fn(),
     rolEmpleadoPredeterminado: jest.fn(),
     correoOcupado: jest.fn(),
+    limiteDeUsuariosAlcanzado: jest.fn(),
     telefonoOcupado: jest.fn(),
     codigoDeEmpresa: jest.fn(),
     crearPendiente: jest.fn(),
@@ -143,6 +144,7 @@ describe('GestionCuentasService', function () {
       administrativo: false,
     });
     repositorio.correoOcupado.mockResolvedValue(false);
+    repositorio.limiteDeUsuariosAlcanzado.mockResolvedValue(false);
     repositorio.telefonoOcupado.mockResolvedValue(false);
     repositorio.codigoDeEmpresa.mockResolvedValue('bodega');
     repositorio.crearPendiente.mockResolvedValue({ id: 9 });
@@ -349,6 +351,16 @@ describe('GestionCuentasService', function () {
         ).rejects.toThrow(new ConflictException(MENSAJE_EMPRESA_SIN_CODIGO));
       });
       expect(envio.enviar).not.toHaveBeenCalled();
+    });
+
+    it('con el límite de usuarios del plan responde 409 sin mirar el correo ni crear nada', async function () {
+      repositorio.limiteDeUsuariosAlcanzado.mockResolvedValue(true);
+      await expect(pedir()).rejects.toMatchObject({
+        response: { statusCode: 409, codigo: 'LIMITE_DEL_PLAN', recurso: 'usuarios' },
+      });
+      expect(repositorio.correoOcupado).not.toHaveBeenCalled();
+      expect(repositorio.pendientePorCorreo).not.toHaveBeenCalled();
+      expect(repositorio.crearPendiente).not.toHaveBeenCalled();
     });
 
     function pedir(telefono?: string) {

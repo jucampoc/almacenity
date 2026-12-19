@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type {
   EmpresaPlataforma as DatosEmpresaPlataforma,
   EstadoOperativoEmpresa,
+  FiltroSuscripcion,
   PlanPlataforma,
-  SituacionSuscripcion,
   SuscripcionEmpresa,
 } from '@almacenity/tipos';
 import { Prisma } from '../../generated/prisma/client';
@@ -15,22 +15,13 @@ export type EmpresaPlataforma = Omit<DatosEmpresaPlataforma, 'creadoEn' | 'suscr
 };
 
 type FilaEmpresa = Omit<EmpresaPlataforma, 'suscripcion'> & {
-  planId: number | null;
-  plan: string | null;
-  registradaEn: Date | null;
+  suscripcionId: number | null;
+  datosSuscripcion: Omit<SuscripcionEmpresa, 'registradaEn'>;
+  registradaEn: Date;
 };
 
 const SITUACION = Prisma.sql`CASE WHEN e."interna" THEN 'no_facturable'
   WHEN s."id" IS NULL THEN 'sin_suscripcion' ELSE 'con_suscripcion' END`;
-
-export type ResultadoRegistrarSuscripcion =
-  | 'registrada'
-  | 'sin_cambios'
-  | 'con_otro_plan'
-  | 'interna'
-  | 'plan_inexistente'
-  | 'inexistente'
-  | null;
 
 export type EstadoOperativo = EstadoOperativoEmpresa;
 
@@ -41,6 +32,7 @@ export type ResultadoCambioEstado =
   | 'version'
   | 'transicion'
   | 'interna'
+  | 'impago'
   | 'invalido'
   | 'inexistente';
 
@@ -94,12 +86,12 @@ export class EmpresasPlataformaRepository {
   listar(
     nombre: string,
     estado: EstadoOperativo | null,
-    suscripcion: SituacionSuscripcion | null,
+    suscripcion: FiltroSuscripcion | null,
   ): Promise<EmpresaPlataforma[]> {
     return this.consultar(Prisma.sql`
       WHERE strpos(lower(e."nombre"), lower(${nombre}::text)) > 0
         AND (${estado}::text IS NULL OR e."estado_operativo" = ${estado}::text)
-        AND (${suscripcion}::text IS NULL OR ${SITUACION} = ${suscripcion}::text)`);
+        AND (${suscripcion}::text IS NULL OR ${suscripcion}::text IN (${SITUACION}, x."estado"))`);
   }
 
   listarPlanes(): Promise<PlanPlataforma[]> {
@@ -112,19 +104,6 @@ export class EmpresasPlataformaRepository {
         FROM public."planes"
         ORDER BY "id"`;
     });
-  }
-
-  async registrarSuscripcion(
-    hashSesion: string,
-    empresaId: number,
-    planId: number,
-  ): Promise<ResultadoRegistrarSuscripcion> {
-    const filas = await this.conexion.ejecutar(function (cliente) {
-      return cliente.$queryRaw<{ resultado: ResultadoRegistrarSuscripcion }[]>`
-        SELECT public.registrar_suscripcion_empresa(${hashSesion}, ${empresaId}::integer,
-          ${planId}::integer) AS "resultado"`;
-    });
-    return filas[0]?.resultado ?? null;
   }
 
   async cambiarSubdominio(
@@ -207,20 +186,24 @@ export class EmpresasPlataformaRepository {
         SELECT e."id", e."nombre", e."identificador", e."subdominio",
                e."codigo_empresa" AS "codigoEmpresa", e."interna", e."activa",
                e."estado_operativo" AS "estadoOperativo", e."version_estado" AS "versionEstado",
-               ${SITUACION} AS "situacionSuscripcion", s."plan_id" AS "planId", p."nombre" AS "plan",
-               s."registrada_en" AS "registradaEn", e."creado_en" AS "creadoEn"
+               public.suspendida_por_impago(e."id") AS "suspendidaPorImpago",
+               ${SITUACION} AS "situacionSuscripcion", s."id" AS "suscripcionId",
+               s."registrada_en" AS "registradaEn", e."creado_en" AS "creadoEn",
+               json_build_object('id', s."id", 'planId', s."plan_id", 'plan', p."nombre",
+                 'precioPactadoCop', s."precio_pactado_cop", 'contratadaEl', s."contratada_el",
+                 'estadoComercial', x."estado", 'periodoPendienteDesde', x."desde",
+                 'periodoPendienteHasta', x."hasta", 'graciaHasta', x."gracia_hasta"
+               ) AS "datosSuscripcion"
         FROM public."empresas" e
-        LEFT JOIN public."suscripciones" s ON s."empresa_id" = e."id"
+        LEFT JOIN public."suscripciones" s ON s."empresa_id" = e."id" AND s."cerrada_en" IS NULL
         LEFT JOIN public."planes" p ON p."id" = s."plan_id"
+        LEFT JOIN LATERAL public.situacion_suscripcion(s."id") x ON true
         ${condicion}
         ORDER BY e."id"`;
-      return filas.map(function ({ planId, plan, registradaEn, ...empresa }) {
+      return filas.map(function ({ suscripcionId, datosSuscripcion, registradaEn, ...empresa }) {
         return {
           ...empresa,
-          suscripcion:
-            planId === null || plan === null || registradaEn === null
-              ? null
-              : { planId, plan, registradaEn },
+          suscripcion: suscripcionId === null ? null : { ...datosSuscripcion, registradaEn },
         };
       });
     });

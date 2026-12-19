@@ -308,7 +308,7 @@ model Empresa {
   cambiosSubdominio       CambioSubdominioEmpresa[]
   invitacionesDueno       InvitacionDueno[]
   eventosEstado           EventoEstadoEmpresa[]
-  suscripcion             Suscripcion?
+  suscripciones           Suscripcion[]
   historialPermisos       UsuarioPermisoHistorial[]
   suscripcionesPush       SuscripcionPush[]
   roles                   RolEmpresa[]
@@ -372,7 +372,10 @@ model OperadorPlataforma {
   cambiosSubdominio      CambioSubdominioEmpresa[]
   invitacionesDueno      InvitacionDueno[]
   eventosEstado          EventoEstadoEmpresa[]
-  suscripciones          Suscripcion[]
+  suscripciones          Suscripcion[]                 @relation("SuscripcionRegistradaPor")
+  suscripcionesCerradas  Suscripcion[]                 @relation("SuscripcionCerradaPor")
+  cobrosRegistrados      CobroSuscripcion[]            @relation("CobroRegistradoPor")
+  cobrosAnulados         CobroSuscripcion[]            @relation("CobroAnuladoPor")
   codigosEmpresa         CodigoEmpresa[]
   revisionesReclamo      RevisionReclamoOperador[]
   aprobacionesReclamo    AprobacionReclamoOperador[]
@@ -1844,6 +1847,7 @@ model ProductoFoto {
   varianteId    Int?     @map("variante_id")
   url           String
   urlMiniatura  String   @map("url_miniatura")
+  bytes         Int?
   principal     Boolean  @default(false)
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -2249,6 +2253,7 @@ model DevolucionFoto {
   empresaId     Int      @map("empresa_id")
   devolucionId  Int      @map("devolucion_id")
   url           String
+  bytes         Int?
   creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
@@ -2284,7 +2289,11 @@ model InvitacionDueno {
 model EventoEstadoEmpresa {
   id                Int      @id @default(autoincrement())
   empresaId         Int      @map("empresa_id")
-  operadorId        Int      @map("operador_id")
+  operadorId        Int?     @map("operador_id")
+  origen            String   @default("operador")
+  causa             String?
+  suscripcionId     Int?     @map("suscripcion_id")
+  cobroId           Int?     @map("cobro_id")
   accion            String
   motivo            String
   estadoAnterior    String   @map("estado_anterior")
@@ -2293,11 +2302,15 @@ model EventoEstadoEmpresa {
   claveIdempotencia String   @unique @map("clave_idempotencia")
   creadoEn          DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  empresa     Empresa             @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador    OperadorPlataforma? @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  suscripcion Suscripcion?        @relation(fields: [suscripcionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cobro       CobroSuscripcion?   @relation(fields: [cobroId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([empresaId, version])
   @@index([operadorId])
+  @@index([suscripcionId])
+  @@index([cobroId])
   @@map("eventos_estado_empresa")
 }
 
@@ -2317,19 +2330,56 @@ model Plan {
 }
 
 model Suscripcion {
-  id            Int      @id @default(autoincrement())
-  empresaId     Int      @unique @map("empresa_id")
-  planId        Int      @map("plan_id")
-  registradaPor Int      @map("registrada_por")
-  registradaEn  DateTime @default(now()) @map("registrada_en") @db.Timestamptz(3)
+  id               Int       @id @default(autoincrement())
+  empresaId        Int       @map("empresa_id")
+  planId           Int       @map("plan_id")
+  contratadaEl     DateTime  @map("contratada_el") @db.Date
+  precioPactadoCop Decimal   @map("precio_pactado_cop") @db.Decimal(12, 2)
+  registradaPor    Int       @map("registrada_por")
+  registradaEn     DateTime  @default(now()) @map("registrada_en") @db.Timestamptz(3)
+  cerradaEn        DateTime? @map("cerrada_en") @db.Timestamptz(3)
+  cerradaPor       Int?      @map("cerrada_por")
+  motivoCierre     String?   @map("motivo_cierre")
 
-  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  plan     Plan               @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  operador OperadorPlataforma @relation(fields: [registradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  empresa       Empresa               @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plan          Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador      OperadorPlataforma    @relation("SuscripcionRegistradaPor", fields: [registradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cierre        OperadorPlataforma?   @relation("SuscripcionCerradaPor", fields: [cerradaPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cobros        CobroSuscripcion[]
+  eventosEstado EventoEstadoEmpresa[]
 
+  @@index([empresaId])
   @@index([planId])
   @@index([registradaPor])
+  @@index([cerradaPor])
   @@map("suscripciones")
+}
+
+model CobroSuscripcion {
+  id                Int       @id @default(autoincrement())
+  suscripcionId     Int       @map("suscripcion_id")
+  periodo           Int
+  periodoDesde      DateTime  @map("periodo_desde") @db.Date
+  periodoHasta      DateTime  @map("periodo_hasta") @db.Date
+  montoCop          Decimal   @map("monto_cop") @db.Decimal(12, 2)
+  fechaPago         DateTime  @map("fecha_pago") @db.Date
+  referencia        String
+  claveIdempotencia String    @unique @map("clave_idempotencia")
+  registradoPor     Int       @map("registrado_por")
+  registradoEn      DateTime  @default(now()) @map("registrado_en") @db.Timestamptz(3)
+  anuladoEn         DateTime? @map("anulado_en") @db.Timestamptz(3)
+  anuladoPor        Int?      @map("anulado_por")
+  motivoAnulacion   String?   @map("motivo_anulacion")
+
+  suscripcion   Suscripcion           @relation(fields: [suscripcionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador      OperadorPlataforma    @relation("CobroRegistradoPor", fields: [registradoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  anulacion     OperadorPlataforma?   @relation("CobroAnuladoPor", fields: [anuladoPor], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  eventosEstado EventoEstadoEmpresa[]
+
+  @@index([suscripcionId])
+  @@index([registradoPor])
+  @@index([anuladoPor])
+  @@map("cobros_suscripcion")
 }
 
 model LimitePlataforma {

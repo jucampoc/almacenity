@@ -5,10 +5,10 @@ import { Link } from 'react-router';
 import {
   ESTADOS_OPERATIVOS_EMPRESA,
   LONGITUD_NOMBRE_EMPRESA,
-  SITUACIONES_SUSCRIPCION,
+  FILTROS_SUSCRIPCION,
   type EmpresaPlataforma,
   type EstadoOperativoEmpresa,
-  type SituacionSuscripcion,
+  type FiltroSuscripcion,
 } from '@almacenity/tipos';
 import { clavesEmpresas, listarEmpresas } from '../../api/empresasPlataforma';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
@@ -48,9 +48,9 @@ function estadoValido(texto: string | null): EstadoOperativoEmpresa | '' {
   );
 }
 
-function suscripcionValida(texto: string | null): SituacionSuscripcion | '' {
+function suscripcionValida(texto: string | null): FiltroSuscripcion | '' {
   return (
-    SITUACIONES_SUSCRIPCION.find(function (situacion) {
+    FILTROS_SUSCRIPCION.find(function (situacion) {
       return situacion === texto;
     }) ?? ''
   );
@@ -222,7 +222,7 @@ function ListaEmpresas() {
             className={CLASES_CONTROL}
           >
             <option value="">Todas</option>
-            {SITUACIONES_SUSCRIPCION.map(function (opcion) {
+            {FILTROS_SUSCRIPCION.map(function (opcion) {
               return (
                 <option key={opcion} value={opcion}>
                   {TEXTO_SUSCRIPCION[opcion]}

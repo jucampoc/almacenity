@@ -90,13 +90,20 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       'cambios_subdominio_empresa_inmutables',
       ids,
     );
-    await borrarConTriggerApagado(cliente, 'suscripciones', 'suscripciones_reglas', ids);
     await borrarConTriggerApagado(
       cliente,
       'eventos_estado_empresa',
       'eventos_estado_empresa_inmutables',
       ids,
     );
+    await cliente.query('ALTER TABLE cobros_suscripcion DISABLE TRIGGER cobros_suscripcion_reglas');
+    await cliente.query(
+      `DELETE FROM cobros_suscripcion WHERE suscripcion_id IN
+         (SELECT id FROM suscripciones WHERE empresa_id = ANY($1::int[]))`,
+      [ids],
+    );
+    await cliente.query('ALTER TABLE cobros_suscripcion ENABLE TRIGGER cobros_suscripcion_reglas');
+    await borrarConTriggerApagado(cliente, 'suscripciones', 'suscripciones_reglas', ids);
     await borrarConTriggerApagado(
       cliente,
       'invitaciones_dueno',

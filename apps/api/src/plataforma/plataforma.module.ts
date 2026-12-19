@@ -15,6 +15,10 @@ import { EmpresasPlataformaController } from './empresas/empresas-plataforma.con
 import { PlanesPlataformaController } from './empresas/planes-plataforma.controller';
 import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
 import { EmpresasPlataformaService } from './empresas/empresas-plataforma.service';
+import { SuscripcionesPlataformaController } from './suscripciones/suscripciones-plataforma.controller';
+import { SuscripcionesPlataformaRepository } from './suscripciones/suscripciones-plataforma.repository';
+import { SuscripcionesPlataformaService } from './suscripciones/suscripciones-plataforma.service';
+import { SuspensionImpagoService } from './suscripciones/suspension-impago.service';
 import { ConexionPlataformaModule } from './conexion/conexion-plataforma.module';
 import { LimitesPlataformaModule } from './limites/limites-plataforma.module';
 import { MfaPlataformaController } from './mfa/mfa-plataforma.controller';
@@ -60,6 +64,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     PasskeysPlataformaController,
     EmpresasPlataformaController,
     PlanesPlataformaController,
+    SuscripcionesPlataformaController,
     ReclamosPlataformaController,
     CorreccionesVinculoController,
     AvisosPlataformaController,
@@ -73,6 +78,9 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     ConsumoVerificacionCorreoService,
     EmpresasPlataformaRepository,
     EmpresasPlataformaService,
+    SuscripcionesPlataformaRepository,
+    SuscripcionesPlataformaService,
+    SuspensionImpagoService,
     MfaPlataformaRepository,
     MfaPlataformaService,
     PasskeysPlataformaService,

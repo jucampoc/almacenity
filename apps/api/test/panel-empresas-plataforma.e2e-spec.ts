@@ -33,6 +33,7 @@ const CAMPOS = [
   'situacionSuscripcion',
   'subdominio',
   'suscripcion',
+  'suspendidaPorImpago',
   'versionEstado',
 ];
 

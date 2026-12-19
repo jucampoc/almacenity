@@ -142,6 +142,7 @@ describe('Permisos de plataforma (e2e)', function () {
           'situacionSuscripcion',
           'subdominio',
           'suscripcion',
+          'suspendidaPorImpago',
           'versionEstado',
         ].sort(),
       );

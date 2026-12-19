@@ -87,6 +87,22 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
     exclusion:
       'Ruta de plataforma (fase 18): lista los planes de Almacenity, comunes a todas las empresas; no lee datos de negocio.',
   },
+  'GET /api/plataforma/empresas/:id/suscripciones': {
+    exclusion:
+      'Ruta de plataforma (fase 18): historial de suscripciones y cobros de una empresa; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/suscripcion/reemplazo': {
+    exclusion:
+      'Ruta de plataforma (fase 18): cierra la suscripción de una empresa y registra otra con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/cobros': {
+    exclusion:
+      'Ruta de plataforma (fase 18): registra un cobro manual con una función acotada; no lee datos de negocio.',
+  },
+  'POST /api/plataforma/empresas/:id/cobros/:cobroId/anulacion': {
+    exclusion:
+      'Ruta de plataforma (fase 18): anula un cobro manual con una función acotada; no lee datos de negocio.',
+  },
   'POST /api/plataforma/empresas/:id/suscripcion': {
     exclusion:
       'Ruta de plataforma (fase 18): registra el plan que contrató una empresa con una función acotada; no lee datos de negocio.',

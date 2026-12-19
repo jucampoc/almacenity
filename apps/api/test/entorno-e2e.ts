@@ -77,6 +77,7 @@ process.env.PLATAFORMA_ORIGEN = ORIGEN_PLATAFORMA_E2E;
 process.env.CENTRAL_ORIGEN = ORIGEN_CENTRAL_E2E;
 process.env.PURGA_SESIONES_PLATAFORMA = 'desactivada';
 process.env.PURGA_LIMITES_PLATAFORMA = 'desactivada';
+process.env.SUSPENSION_IMPAGO = 'desactivada';
 process.env.AVISOS_VINCULO = 'desactivados';
 process.env.AVISOS_VINCULO_ESPERAS_SEGUNDOS = '60,300,900,3600,21600';
 process.env.AVISOS_VINCULO_POR_MINUTO = '1000';

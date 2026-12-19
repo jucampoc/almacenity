@@ -1,8 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { EmpresaPlataforma, EstadoSesionOperador } from '@almacenity/tipos';
+import type {
+  EmpresaPlataforma,
+  EstadoSesionOperador,
+  PlanPlataforma,
+  SuscripcionHistorial,
+} from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import * as api from '../../api/empresasPlataforma';
 import * as soporte from '../../api/soporte';
@@ -38,7 +43,19 @@ const NORTE: EmpresaPlataforma = {
   estadoOperativo: 'activa',
   versionEstado: 2,
   situacionSuscripcion: 'con_suscripcion',
-  suscripcion: { planId: 3, plan: 'Plan ficticio', registradaEn: '2026-12-05T15:00:00.000Z' },
+  suscripcion: {
+    id: 8,
+    planId: 3,
+    plan: 'Plan ficticio',
+    precioPactadoCop: 900,
+    contratadaEl: '2026-11-05',
+    registradaEn: '2026-11-05T15:00:00.000Z',
+    estadoComercial: 'en_gracia',
+    periodoPendienteDesde: '2026-12-05',
+    periodoPendienteHasta: '2027-01-04',
+    graciaHasta: '2026-12-12',
+  },
+  suspendidaPorImpago: false,
   creadoEn: '2026-12-01T15:00:00.000Z',
 };
 const SUR: EmpresaPlataforma = {
@@ -53,6 +70,71 @@ const SUR: EmpresaPlataforma = {
   situacionSuscripcion: 'sin_suscripcion',
   suscripcion: null,
 };
+
+const PLAN: PlanPlataforma = {
+  id: 3,
+  nombre: 'Plan ficticio',
+  precioMensualCop: 1000,
+  limiteUsuarios: 1,
+  limiteProductosActivos: 1,
+  limiteAlmacenamientoBytes: 1,
+};
+
+const HISTORIAL: SuscripcionHistorial[] = [
+  {
+    id: 8,
+    planId: 3,
+    plan: 'Plan ficticio',
+    precioPactadoCop: 900,
+    contratadaEl: '2026-11-05',
+    registradaPor: 'Operadora',
+    registradaEn: '2026-11-05T15:00:00.000Z',
+    cerradaPor: null,
+    cerradaEn: null,
+    motivoCierre: null,
+    cobros: [
+      {
+        id: 21,
+        periodoDesde: '2026-11-05',
+        periodoHasta: '2026-12-04',
+        montoCop: 900,
+        fechaPago: '2026-11-05',
+        referencia: 'TR-1',
+        registradoPor: 'Operadora',
+        registradoEn: '2026-11-05T16:00:00.000Z',
+        anuladoPor: null,
+        anuladoEn: null,
+        motivoAnulacion: null,
+      },
+      {
+        id: 20,
+        periodoDesde: '2026-11-05',
+        periodoHasta: '2026-12-04',
+        montoCop: 900,
+        fechaPago: '2026-11-05',
+        referencia: 'TR-0',
+        registradoPor: 'Operadora',
+        registradoEn: '2026-11-05T15:30:00.000Z',
+        anuladoPor: 'Operadora',
+        anuladoEn: '2026-11-05T15:40:00.000Z',
+        motivoAnulacion: 'Referencia equivocada',
+      },
+    ],
+  },
+  {
+    id: 7,
+    planId: 2,
+    plan: 'Plan anterior',
+    precioPactadoCop: 500,
+    contratadaEl: '2026-10-05',
+    registradaPor: 'Operadora',
+    registradaEn: '2026-10-05T15:00:00.000Z',
+    cerradaPor: 'Operadora',
+    cerradaEn: '2026-11-05T15:00:00.000Z',
+    motivoCierre: 'Cambió de plan',
+    cobros: [],
+  },
+];
 
 function sesionCon(permisos: string[]): EstadoSesionOperador {
   return {
@@ -80,6 +162,7 @@ describe('Panel de empresas de la plataforma', function () {
   beforeEach(function () {
     vi.resetAllMocks();
     vi.mocked(api.listarPlanes).mockResolvedValue([]);
+    vi.mocked(api.listarSuscripciones).mockResolvedValue([]);
     vi.mocked(api.listarEmpresas).mockResolvedValue([NORTE, SUR]);
     vi.mocked(api.obtenerEmpresa).mockImplementation(function (id) {
       return Promise.resolve(id === SUR.id ? SUR : NORTE);
@@ -348,9 +431,16 @@ describe('Panel de empresas de la plataforma', function () {
     const boton = await screen.findByRole('button', { name: 'Registrar suscripción' });
     expect(boton).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Plan'), '3');
+    fireEvent.change(screen.getByLabelText('Fecha de contratación'), {
+      target: { value: '2026-12-01' },
+    });
     await userEvent.click(boton);
     expect(await screen.findByText('Con suscripción')).toBeVisible();
-    expect(api.registrarSuscripcion).toHaveBeenCalledWith(6, 3);
+    expect(api.registrarSuscripcion).toHaveBeenCalledWith(6, {
+      planId: 3,
+      contratadaEl: '2026-12-01',
+      precioEsperado: 1000,
+    });
     expect(screen.queryByRole('button', { name: 'Registrar suscripción' })).not.toBeInTheDocument();
   });
 
@@ -360,15 +450,13 @@ describe('Panel de empresas de la plataforma', function () {
     expect(screen.queryByRole('button', { name: 'Registrar suscripción' })).not.toBeInTheDocument();
   });
 
-  it('no ofrece la suscripción sin su permiso, a quien ya la tiene ni a la interna', async function () {
+  it('no ofrece suscripciones ni cobros sin su permiso ni a la interna', async function () {
     renderizar(
-      '/plataforma/empresas/6',
+      '/plataforma/empresas/5',
       TODOS.filter(function (permiso) {
         return permiso !== PERMISO_EMPRESAS_SUSCRIPCION;
       }),
     );
-    await screen.findByRole('heading', { name: 'Almacén Sur', level: 1 });
-    renderizar('/plataforma/empresas/5');
     await screen.findByRole('heading', { name: 'Bodega Norte', level: 1 });
     vi.mocked(api.obtenerEmpresa).mockResolvedValue({
       ...NORTE,
@@ -380,9 +468,124 @@ describe('Panel de empresas de la plataforma', function () {
     renderizar('/plataforma/empresas/1');
     await screen.findByText('No facturable');
     expect(
-      screen.queryByRole('heading', { name: 'Registrar la suscripción' }),
+      screen.queryByRole('heading', { name: /la suscripción$|cobro/ }),
     ).not.toBeInTheDocument();
     expect(api.listarPlanes).not.toHaveBeenCalled();
+    expect(api.listarSuscripciones).not.toHaveBeenCalled();
+  });
+
+  it('muestra el precio pactado, el estado comercial, el próximo pago y la gracia', async function () {
+    renderizar('/plataforma/empresas/5', [PERMISO_EMPRESAS_VER]);
+    const datos = await screen.findByRole('region', { name: 'Datos de la empresa' });
+    expect(datos).toHaveTextContent(/Precio pactado.*900 al mes/);
+    expect(datos).toHaveTextContent(/Estado comercialEn gracia/);
+    expect(datos).toHaveTextContent(/a más tardar5\/12\/2026/);
+    expect(datos).toHaveTextContent(/Fin de la gracia12\/12\/2026/);
+    expect(screen.getByText('Suscripción: en gracia')).toBeVisible();
+  });
+
+  it('reemplaza la suscripción con motivo y sin perder la anterior', async function () {
+    vi.mocked(api.listarPlanes).mockResolvedValue([PLAN]);
+    vi.mocked(api.reemplazarSuscripcion).mockResolvedValue({ id: 9, planId: 3 });
+    renderizar('/plataforma/empresas/5');
+    const boton = await screen.findByRole('button', { name: 'Reemplazar suscripción' });
+    await userEvent.selectOptions(screen.getByLabelText('Plan'), '3');
+    fireEvent.change(screen.getByLabelText('Fecha de contratación'), {
+      target: { value: '2026-12-06' },
+    });
+    expect(boton).toBeDisabled();
+    await userEvent.type(screen.getByLabelText('Motivo del cambio'), ' Cambió de plan ');
+    await userEvent.click(boton);
+    await waitFor(function () {
+      expect(api.reemplazarSuscripcion).toHaveBeenCalledWith(5, {
+        suscripcionId: 8,
+        planId: 3,
+        contratadaEl: '2026-12-06',
+        precioEsperado: 1000,
+        motivo: 'Cambió de plan',
+      });
+    });
+    expect(api.registrarSuscripcion).not.toHaveBeenCalled();
+  });
+
+  it('registra el cobro del periodo pendiente por el precio pactado y reactiva', async function () {
+    vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+      ...NORTE,
+      estadoOperativo: 'suspendida',
+      suspendidaPorImpago: true,
+    });
+    vi.mocked(api.registrarCobro).mockImplementation(function () {
+      vi.mocked(api.obtenerEmpresa).mockResolvedValue({
+        ...NORTE,
+        suscripcion: {
+          ...NORTE.suscripcion!,
+          estadoComercial: 'al_dia',
+          periodoPendienteDesde: '2027-01-05',
+          periodoPendienteHasta: '2027-02-04',
+          graciaHasta: '2027-01-12',
+        },
+      });
+      return Promise.resolve({ id: 30, repetido: false, empresaReactivada: true });
+    });
+    renderizar('/plataforma/empresas/5');
+    expect(await screen.findByText(/Se suspendió automáticamente por impago/)).toBeVisible();
+    const boton = screen.getByRole('button', { name: 'Registrar cobro' });
+    expect(boton).toBeDisabled();
+    expect(screen.queryByLabelText('Monto')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Fecha del pago'), { target: { value: '2026-12-07' } });
+    await userEvent.type(screen.getByLabelText('Referencia'), ' TR-2 ');
+    await userEvent.click(boton);
+    expect(
+      await screen.findByText('El cobro quedó registrado y la empresa se reactivó.'),
+    ).toBeVisible();
+    expect(api.registrarCobro).toHaveBeenCalledWith(5, {
+      suscripcionId: 8,
+      periodoDesde: '2026-12-05',
+      montoCop: 900,
+      fechaPago: '2026-12-07',
+      referencia: 'TR-2',
+      claveIdempotencia: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
+    });
+    await waitFor(function () {
+      expect(screen.getByLabelText('Referencia')).toHaveValue('');
+    });
+    expect(screen.queryByText(/Se suspendió automáticamente/)).not.toBeInTheDocument();
+  });
+
+  it('reintentar un cobro tras un fallo de red conserva su clave', async function () {
+    vi.mocked(api.registrarCobro).mockRejectedValue(new TypeError('sin red'));
+    renderizar('/plataforma/empresas/5');
+    await userEvent.type(await screen.findByLabelText('Referencia'), 'TR-2');
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar cobro' }));
+    await screen.findByRole('alert');
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar cobro' }));
+    await waitFor(function () {
+      expect(api.registrarCobro).toHaveBeenCalledTimes(2);
+    });
+    const [primera, segunda] = vi.mocked(api.registrarCobro).mock.calls;
+    expect(segunda).toEqual(primera);
+  });
+
+  it('muestra el historial y anula un cobro vigente con motivo', async function () {
+    vi.mocked(api.listarSuscripciones).mockResolvedValue(HISTORIAL);
+    vi.mocked(api.anularCobro).mockResolvedValue({ id: 21, anulado: true });
+    renderizar('/plataforma/empresas/5');
+    const historial = await screen.findByRole('region', { name: 'Suscripciones y cobros' });
+    expect(await within(historial).findByText('Cambió de plan')).toBeVisible();
+    expect(within(historial).getByText('Referencia equivocada')).toBeVisible();
+    const anular = within(historial).getAllByRole('button', { name: /^Anular el cobro/ });
+    expect(anular).toHaveLength(1);
+    await userEvent.click(anular[0]);
+    const confirmar = within(historial).getByRole('button', { name: 'Confirmar anulación' });
+    expect(confirmar).toBeDisabled();
+    await userEvent.type(
+      within(historial).getByLabelText('Motivo de la anulación'),
+      ' Monto equivocado ',
+    );
+    await userEvent.click(confirmar);
+    await waitFor(function () {
+      expect(api.anularCobro).toHaveBeenCalledWith(5, 21, { motivo: 'Monto equivocado' });
+    });
   });
 
   it('crea una empresa y abre su gestión', async function () {

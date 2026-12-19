@@ -1,33 +1,65 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { EmpresaPlataforma, PlanPlataforma } from '@almacenity/tipos';
-import { clavesEmpresas, listarPlanes, registrarSuscripcion } from '../../api/empresasPlataforma';
+import {
+  LONGITUD_MOTIVO_SUSCRIPCION,
+  type EmpresaPlataforma,
+  type PlanPlataforma,
+} from '@almacenity/tipos';
+import {
+  clavesEmpresas,
+  listarPlanes,
+  reemplazarSuscripcion,
+  registrarSuscripcion,
+} from '../../api/empresasPlataforma';
 import { MensajeError } from '../../componentes/MensajeError';
+import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_BOTON_PRINCIPAL,
+  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
+import { hoyEnZona } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { CargandoSoporte } from './CargandoSoporte';
 import { CLASES_TARJETA } from './textos';
 
 function FormularioSuscripcion({
-  empresaId,
+  empresa,
   planes,
 }: {
-  empresaId: number;
+  empresa: EmpresaPlataforma;
   planes: PlanPlataforma[];
 }) {
   const clienteConsultas = useQueryClient();
+  const actual = empresa.suscripcion;
   const [planId, asignarPlanId] = useState('');
-  const registro = useMutation({
-    mutationFn: function () {
-      return registrarSuscripcion(empresaId, Number(planId));
+  const [contratadaEl, asignarContratadaEl] = useState(hoyEnZona);
+  const [motivo, asignarMotivo] = useState('');
+  const elegido = planes.find(function (plan) {
+    return String(plan.id) === planId;
+  });
+  const registro = useMutation<unknown, Error, PlanPlataforma>({
+    mutationFn: function (plan) {
+      const contrato = {
+        planId: plan.id,
+        contratadaEl,
+        precioEsperado: plan.precioMensualCop,
+      };
+      return actual
+        ? reemplazarSuscripcion(empresa.id, {
+            ...contrato,
+            suscripcionId: actual.id,
+            motivo: motivo.trim(),
+          })
+        : registrarSuscripcion(empresa.id, contrato);
     },
     onSettled: function () {
-      return clienteConsultas.invalidateQueries({ queryKey: clavesEmpresas.todas });
+      return Promise.all([
+        clienteConsultas.invalidateQueries({ queryKey: clavesEmpresas.todas }),
+        clienteConsultas.invalidateQueries({ queryKey: clavesEmpresas.planes }),
+      ]);
     },
   });
 
@@ -36,12 +68,15 @@ function FormularioSuscripcion({
       className="flex flex-col gap-4"
       onSubmit={function (evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
-        registro.mutate();
+        if (elegido) {
+          registro.mutate(elegido);
+        }
       }}
     >
       <p className="text-cuerpo text-texto">
-        Registra el plan que contrató la empresa. No cobra nada ni cambia su estado operativo. Por
-        ahora no se puede cambiar ni anular después.
+        {actual
+          ? 'Cierra la suscripción actual y registra otra, también para corregir un error. La anterior y sus cobros quedan en el historial, pero los cobros no pasan a la nueva.'
+          : 'Registra el plan que contrató la empresa. El precio de hoy queda pactado aunque después cambie el del plan. No cobra nada.'}
       </p>
       <div className="flex flex-col gap-1">
         <label htmlFor="plan-empresa" className={CLASES_ETIQUETA}>
@@ -66,13 +101,46 @@ function FormularioSuscripcion({
           })}
         </select>
       </div>
+      <CampoTexto
+        id="contratada-el"
+        type="date"
+        etiqueta="Fecha de contratación"
+        ayuda="Los periodos son mensuales desde este día y se pagan por adelantado."
+        required
+        max={hoyEnZona()}
+        value={contratadaEl}
+        onChange={function (evento) {
+          asignarContratadaEl(evento.target.value);
+        }}
+      />
+      {actual && (
+        <CampoTexto
+          id="motivo-reemplazo"
+          etiqueta="Motivo del cambio"
+          required
+          maxLength={LONGITUD_MOTIVO_SUSCRIPCION}
+          value={motivo}
+          onChange={function (evento) {
+            asignarMotivo(evento.target.value);
+          }}
+        />
+      )}
       <ErroresApi error={registro.error} />
       <button
         type="submit"
-        disabled={planId === '' || registro.isPending}
-        className={CLASES_BOTON_PRINCIPAL}
+        disabled={
+          !elegido ||
+          contratadaEl === '' ||
+          (actual !== null && motivo.trim() === '') ||
+          registro.isPending
+        }
+        className={actual ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL}
       >
-        {registro.isPending ? 'Registrando…' : 'Registrar suscripción'}
+        {registro.isPending
+          ? 'Guardando…'
+          : actual
+            ? 'Reemplazar suscripción'
+            : 'Registrar suscripción'}
       </button>
     </form>
   );
@@ -96,17 +164,17 @@ export function SuscripcionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) 
   } else if (planes.data.length === 0) {
     contenido = (
       <p className="text-cuerpo text-texto">
-        Todavía no hay planes definidos, así que no se puede registrar la suscripción.
+        Todavía no hay planes definidos, así que no se puede registrar ninguna suscripción.
       </p>
     );
   } else {
-    contenido = <FormularioSuscripcion empresaId={empresa.id} planes={planes.data} />;
+    contenido = <FormularioSuscripcion empresa={empresa} planes={planes.data} />;
   }
 
   return (
     <section aria-labelledby="titulo-suscripcion" className={CLASES_TARJETA}>
       <h2 id="titulo-suscripcion" className="text-subtitulo font-semibold text-texto">
-        Registrar la suscripción
+        {empresa.suscripcion ? 'Reemplazar la suscripción' : 'Registrar la suscripción'}
       </h2>
       {contenido}
     </section>

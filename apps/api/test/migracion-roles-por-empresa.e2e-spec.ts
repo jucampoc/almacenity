@@ -22,6 +22,8 @@ const PREFIJO_TELEFONO = '3990053';
 
 const ESTADO_ANTERIOR = [
   'DROP TRIGGER "usuarios_activacion" ON "usuarios"',
+  'DROP TRIGGER "usuarios_limite_plan_alta" ON "usuarios"',
+  'DROP TRIGGER "usuarios_limite_plan_cambio" ON "usuarios"',
   'DROP TRIGGER "empresas_crear_roles" ON "empresas"',
   'DROP TRIGGER IF EXISTS "usuarios_clase_desde_rol" ON "usuarios"',
   'DROP TRIGGER "usuarios_proteger_desarrollador" ON "usuarios"',

@@ -4,15 +4,16 @@ import type {
   ColaCorreo,
   DetalleCasoReclamo,
   EstadoCasoReclamo,
+  EstadoComercial,
   EstadoCorreccionVinculo,
   EstadoOperativoEmpresa,
   EstadoSolicitudSeparacion,
+  FiltroSuscripcion,
   ImpedimentoCorreccion,
   ImpedimentoVinculo,
   MotivoCasoReclamo,
   MotivoRevisionAviso,
   OperacionCorreccionVinculo,
-  SituacionSuscripcion,
   ResultadoCierreAviso,
   UltimoIntentoAviso,
 } from '@almacenity/tipos';
@@ -58,10 +59,19 @@ export const VARIANTE_ESTADO_EMPRESA: Record<EstadoOperativoEmpresa, VarianteEti
   suspendida: 'advertencia',
 };
 
-export const TEXTO_SUSCRIPCION: Record<SituacionSuscripcion, string> = {
+export const TEXTO_SUSCRIPCION: Record<FiltroSuscripcion, string> = {
   con_suscripcion: 'Con suscripción',
   sin_suscripcion: 'Sin suscripción',
   no_facturable: 'No facturable',
+  al_dia: 'Al día',
+  en_gracia: 'En gracia',
+  vencida: 'Vencida',
+};
+
+export const VARIANTE_ESTADO_COMERCIAL: Record<EstadoComercial, VarianteEtiqueta> = {
+  al_dia: 'exito',
+  en_gracia: 'advertencia',
+  vencida: 'peligro',
 };
 
 export function admiteRevinculacion(caso: DetalleCasoReclamo): boolean {

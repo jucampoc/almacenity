@@ -278,6 +278,18 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 - [ ] Probar con cuentas de ensayo reales: vincular, entrar, cancelar, quitar el vínculo y entrar con una cuenta administrativa. **Sin hacer;** las pruebas usan un Google simulado.
 - [ ] Revisar las pautas de marca de Google para el botón, que hoy solo lleva texto, y si la revisión jurídica de los textos debe mencionar a Google (D150). **Sin hacer.**
 
+### Planes, cobros y suspensión por impago (D254 a D262)
+
+Detalle en `arquitectura-multiempresa.md`, secciones 10.3 y 10.4. Nada de esto se ha hecho en un entorno real.
+
+1. Aplicar las migraciones `20270210120000_planes_suscripciones` y `20270211120000_cobros_y_suspension_impago` (antes, D162) y `npm run db:roles`, **antes** de desplegar esta versión de la API.
+2. Aprobar por escrito nombres, precios, límites e impuestos, y cargarlos con una migración propia. Hasta entonces los planes siguen vacíos y no hay límites ni suspensión automática.
+3. Antes de aprobar un límite de almacenamiento, medir las fotos anteriores: no tienen tamaño guardado y cuentan como cero.
+4. Antes de registrar la primera suscripción, acordar quién registra los cobros, en qué plazo y cómo se avisa a la empresa. Sin avisos, un cobro sin registrar la suspende a los 7 días del vencimiento.
+5. Conceder `plataforma.empresas.suscripcion` a quien corresponda; ninguna migración lo concede.
+
+`SUSPENSION_IMPAGO=desactivada` detiene la revisión automática. No cambia el estado comercial ni reactiva a nadie.
+
 ### Migración de las cuentas actuales (D134, D147)
 
 Órdenes, situaciones y reversión en la sección 8.27 de `autenticacion-centralizada.md`.

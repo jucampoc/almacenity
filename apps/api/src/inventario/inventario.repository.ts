@@ -93,6 +93,7 @@ export interface DatosFotoNueva {
   varianteId: number | null;
   url: string;
   urlMiniatura: string;
+  bytes: number;
   principal: boolean;
 }
 

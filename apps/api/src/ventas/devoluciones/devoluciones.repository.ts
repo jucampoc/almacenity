@@ -296,8 +296,15 @@ export class DevolucionesRepository {
     await tx.devolucionFoto.delete({ where: { id: fotoId, empresaId: empresaExigida() } });
   }
 
-  async crearFoto(tx: Transaccion, devolucionId: number, url: string): Promise<void> {
-    await tx.devolucionFoto.create({ data: { empresaId: empresaExigida(), devolucionId, url } });
+  async crearFoto(
+    tx: Transaccion,
+    devolucionId: number,
+    url: string,
+    bytes: number,
+  ): Promise<void> {
+    await tx.devolucionFoto.create({
+      data: { empresaId: empresaExigida(), devolucionId, url, bytes },
+    });
   }
 
   async buscarNumeroPedido(tx: Transaccion, id: number): Promise<number | null> {

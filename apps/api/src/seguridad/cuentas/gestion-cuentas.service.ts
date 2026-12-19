@@ -22,6 +22,7 @@ import {
   violaDireccionDeEmpresa,
   violaRestriccionUnica,
 } from '../../comun/prisma/restriccion-unica';
+import { limitePlan } from '../../comun/prisma/limite-plan';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { MENSAJE_SOLO_ADMINISTRACION } from '../administracion';
 import { MENSAJES_USUARIO } from '../dto/mensajes-usuario';
@@ -407,6 +408,9 @@ export class GestionCuentasService {
     actor: UsuarioAutenticado,
     empresaId: number,
   ): Promise<SolicitudPreparada> {
+    if (await this.repositorio.limiteDeUsuariosAlcanzado(tx)) {
+      throw limitePlan('usuarios');
+    }
     const telefono = datos.telefono?.trim() || null;
     const rol = await this.rolDeInvitacion(tx, alcance, datos.rolId);
     if (telefono && (await this.repositorio.telefonoOcupado(tx, telefono))) {

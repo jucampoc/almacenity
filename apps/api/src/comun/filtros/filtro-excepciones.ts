@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { STATUS_CODES } from 'node:http';
+import { limitePlanDeError } from '../prisma/limite-plan';
 import { ServicioEnPausaException } from './servicio-en-pausa.exception';
 
 export const MENSAJE_ERROR_INESPERADO = 'Ocurrió un error inesperado. Intenta de nuevo.';
@@ -130,6 +131,10 @@ function estadoDeError(excepcion: unknown): number | null {
 export function resolverExcepcion(excepcion: unknown): ExcepcionResuelta {
   if (excepcion instanceof HttpException) {
     return resolverHttp(excepcion);
+  }
+  const limite = limitePlanDeError(excepcion);
+  if (limite) {
+    return resolverHttp(limite);
   }
   const estado = estadoDeError(excepcion);
   if (estado !== null) {

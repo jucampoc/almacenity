@@ -304,6 +304,12 @@ export class CuentasRepository {
     return filas[0] ?? null;
   }
 
+  async limiteDeUsuariosAlcanzado(tx: Transaccion): Promise<boolean> {
+    const filas = await tx.$queryRaw<{ alcanzado: boolean }[]>`
+      SELECT public.limite_usuarios_alcanzado() AS "alcanzado"`;
+    return filas[0]?.alcanzado ?? false;
+  }
+
   correoOcupado(tx: Transaccion, correo: string, exceptoId: number | null): Promise<boolean> {
     return noSirveComoAcceso(tx, empresaExigida(), correo, exceptoId);
   }
