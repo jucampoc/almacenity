@@ -1,19 +1,21 @@
-# Matriz de evidencia para recuperaciones centrales: propuesta
+# Matriz de evidencia para recuperaciones centrales: propuesta (historial)
 
-> **Resuelta el 2026-12-19 por D284 a D288.** La matriz aprobada y su estado están en la sección 8.30 de `autenticacion-centralizada.md`:
+> **Resuelta el 2026-12-19 por D284 a D291.** La matriz aprobada y su estado están en las secciones 8.30 y 8.31 de `autenticacion-centralizada.md`. Está implementada en el código, pero **sin probar ni desplegar** y con sus migraciones sin aplicar:
 >
 > - **Empleado:** P1, con la aprobación de dos personas distintas del soporte.
 > - **Administradores de tienda, de la empresa y únicos:** P3, P5 o P7 y, además, un código de recuperación guardado, con las mismas dos aprobaciones.
 > - **P2, P4, P6 y P8:** solo corroboran.
 > - **Administrador único:** D289 y D290 exigen que su correo sea de un dominio distinto de los verificados de la empresa (sección 8.31). Sin ninguno verificado, su recuperación está bloqueada.
-> - **Sin un contacto verificado previamente:** no hay vía alternativa. La cuenta conserva temporalmente el acceso por teléfono.
-> - **Clientes y clase `desarrollador`:** fuera de alcance.
+> - **Sin un contacto verificado previamente:** no hay vía excepcional (D287), tampoco con un documento, una llamada o la aprobación del soporte. La cuenta conserva temporalmente el acceso por teléfono.
+> - **Clientes y clase `desarrollador`:** fuera de alcance (D288).
 >
 > Lo que sigue es la propuesta original y se conserva como historial. Sus estados «pendiente» y «sin implementar» ya no rigen.
 
-**Estado: propuesta pendiente de aprobación en su conjunto.** Este documento no es una decisión. D242 acepta el código a un contacto de recuperación (P1, P3, P5 y P7) y D243 exige además un código de recuperación guardado en las cuentas administrativas (P3, P5 y P7). De eso solo están implementados la corrección de los códigos guardados, su límite de fallos consecutivos (D244) y el registro y cambio del contacto, que es un correo secundario (D245), único dentro de la empresa (D246). Un conflicto entre direcciones lo resuelve cada titular; quien no pueda autenticarse queda bloqueado (D247). La recuperación no está implementada. Nada de lo que hay aquí se puede usar todavía para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D247, en `autenticacion-centralizada.md`.
+---
 
-Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni factores se puede aprobar. La cuenta afectada no obtiene acceso central ni pierde el acceso heredado por teléfono.
+**Estado cuando se escribió: propuesta pendiente de aprobación en su conjunto.** Este documento no es una decisión. D242 acepta el código a un contacto de recuperación (P1, P3, P5 y P7) y D243 exige además un código de recuperación guardado en las cuentas administrativas (P3, P5 y P7). De eso solo están implementados la corrección de los códigos guardados, su límite de fallos consecutivos (D244) y el registro y cambio del contacto, que es un correo secundario (D245), único dentro de la empresa (D246). Un conflicto entre direcciones lo resuelve cada titular; quien no pueda autenticarse queda bloqueado (D247). La recuperación no está implementada. Nada de lo que hay aquí se puede usar todavía para aprobar una recuperación. Es material para que el dueño del producto apruebe, cambie o rechace cada fila. Las reglas aprobadas son D237 a D247, en `autenticacion-centralizada.md`.
+
+*(Antes de D284.)* Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni factores se puede aprobar. La cuenta afectada no obtiene acceso central ni pierde el acceso heredado por teléfono.
 
 ## Qué debe cumplir una evidencia (D240)
 
@@ -23,7 +25,9 @@ Mientras no haya una matriz aprobada, ninguna recuperación sin sesión ni facto
 
 La evidencia no decide por sí misma: siempre revisan y aprueban dos personas autorizadas y distintas del soporte.
 
-## Evidencia sugerida por perfil
+## Evidencia sugerida por perfil (historial)
+
+La columna «Estado» es la de la propuesta original. D284 aprobó P1, P3, P5 y P7, y D285 dejó P2, P4, P6 y P8 solo como corroboración.
 
 «Administrador único» es el Administrador de la empresa cuando no hay otro activo en ella.
 
@@ -38,7 +42,7 @@ La evidencia no decide por sí misma: siempre revisan y aprueban dos personas au
 | Administrador único | P7 | Código enviado a un contacto de recuperación registrado y verificado antes, que no dependa de la empresa | Necesario, pero no basta (D243); registro implementado (D245), recuperación sin implementar | Lo mismo que P1 | Lo mismo que P1 | Si se debe exigir ese contacto a toda empresa con un solo Administrador |
 | Administrador único | P8 | Registro público de la empresa, consultado en su origen, que nombre a su representante legal desde antes de la solicitud | Propuesta pendiente | Quién representa legalmente a la empresa | Que esa persona sea la titular de la cuenta, ni que sea quien solicita | No toda empresa tiene ese registro. Requiere revisión jurídica |
 
-La matriz no está aprobada en conjunto. P2, P4, P6 y P8 siguen como propuesta pendiente y, aunque se aprueben, solo corroboran.
+*(Antes de D284 y D285.)* La matriz no está aprobada en conjunto. P2, P4, P6 y P8 siguen como propuesta pendiente y, aunque se aprueben, solo corroboran.
 
 ## Papel de cada evidencia (D241 a D246)
 
@@ -63,14 +67,16 @@ Esta regla ya está aprobada (D239, D240) y vale para todos los perfiles. Ni por
 
 El documento de identidad no es una fila de la matriz. Es un recurso excepcional, se revisa presencialmente y no se conserva copia. Acredita quién es la persona, pero no que la cuenta sea suya: las cuentas actuales no se abrieron comprobando un documento.
 
-## Qué falta decidir
+## Qué faltaba decidir
 
-1. Si P2, P4, P6 y P8 se aprueban como corroboración, se cambian o se descartan.
-2. Cómo se comprueba que la dirección de recuperación del Administrador único es independiente de la empresa. D245 y D246 ya resolvieron los demás detalles que D242 dejó abiertos.
-3. Qué pasa con las cuentas de clientes y de la clase `desarrollador`, que D240 y D242 no incluyen entre los perfiles. Sin criterios aprobados, sus casos tampoco se pueden aprobar.
-4. Si se exige registrar un contacto de recuperación, por ejemplo a las empresas con un solo Administrador. No resuelve los casos de quien ya perdió el acceso sin registrarlo.
-5. La vía excepcional para las cuentas sin factores ni contactos previos, con su evaluación de riesgos y su revisión jurídica (D241). Aquí no se propone ninguna.
-6. Qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 o no tiene contacto de recuperación. D243 exige las dos pruebas, así que su recuperación no se aprueba.
+| Pregunta de la propuesta | Cómo quedó |
+|---|---|
+| 1. Si P2, P4, P6 y P8 se aprueban, se cambian o se descartan | Solo corroboran (D285) |
+| 2. Cómo se comprueba que la dirección del Administrador único es independiente de la empresa | Dominio distinto de los verificados de la empresa (D289, D290) |
+| 3. Qué pasa con las cuentas de clientes y de la clase `desarrollador` | Fuera de la recuperación central (D288). No hay otro criterio aprobado para ellas |
+| 4. Si se exige registrar un contacto de recuperación | **Sin decidir.** Hoy es voluntario |
+| 5. La vía excepcional para las cuentas sin factores ni contactos previos (D241) | No hay ninguna (D287) |
+| 6. Qué pasa con una cuenta administrativa sin código guardado utilizable o sin contacto | No se recupera y conserva temporalmente el acceso por teléfono (D284, D287) |
 
 Los códigos guardados ya se evaluaron y corrigieron, y D244 fijó e implementó su tope de fallos consecutivos. La evaluación del sistema frente a AAL2 está pendiente. El detalle está en la sección 8.27 de `autenticacion-centralizada.md`.
 
