@@ -116,8 +116,8 @@ export function AccesoCuentaEmpresa() {
             etiqueta="Usuario de empresa"
             name="identificador"
             autoComplete="username"
-            placeholder="sofia@supertoys"
-            ayuda="Escribe tu usuario como usuario@empresa, por ejemplo sofia@supertoys."
+            placeholder="usuario@empresa"
+            ayuda="Escribe tu usuario con el formato usuario@empresa."
             required
             maxLength={254}
             value={identificador}

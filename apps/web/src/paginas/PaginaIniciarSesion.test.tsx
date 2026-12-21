@@ -41,7 +41,7 @@ describe('PaginaIniciarSesion', function () {
 
     expect(await screen.findByLabelText('Usuario de empresa')).toHaveAttribute(
       'placeholder',
-      'sofia@supertoys',
+      'usuario@empresa',
     );
     expect(screen.queryByLabelText('Código de empresa')).not.toBeInTheDocument();
   });
