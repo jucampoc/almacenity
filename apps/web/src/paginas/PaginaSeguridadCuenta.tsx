@@ -40,7 +40,7 @@ import {
 import { useSesion } from '../sesion/useSesion';
 import { formatearFechaHora } from '../utilidades/fechas';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
-import { AVISO_SIN_FACTORES } from './PaginaVerificacionMfa';
+import { AVISO_SIN_FACTORES } from './acceso/PasoVerificacionMfa';
 
 type Accion =
   | { tipo: 'agregar-passkey' }

@@ -13,7 +13,7 @@ import { borrarIntentoGoogle, leerIntentoGoogle } from '../../sesion/intentoGoog
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-import { AYUDA_MAXIMO_SESIONES } from '../PaginaEntrar';
+import { AYUDA_MAXIMO_SESIONES } from '../acceso/AccesoCuentaEmpresa';
 
 export function PaginaGoogle() {
   useTituloDocumento('Google');
