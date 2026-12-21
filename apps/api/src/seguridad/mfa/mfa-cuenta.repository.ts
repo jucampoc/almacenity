@@ -72,6 +72,7 @@ export interface DatosCuentaMfa {
   codigoEmpresa: string | null;
   empresaOperativa: boolean;
   admiteSoloLectura: boolean;
+  impedidaPorSuspension: boolean;
 }
 
 export type ConIngreso = Cuenta & {
@@ -290,7 +291,9 @@ export class MfaCuentaRepository {
         SELECT u.nombre, u.correo, u.telefono, e.codigo_empresa AS "codigoEmpresa",
           (e.activa AND e.estado_operativo = 'activa') AS "empresaOperativa",
           (e.activa AND e.estado_operativo = 'suspendida' AND u.clase = 'dueno'
-            AND u.activada_en IS NOT NULL) AS "admiteSoloLectura"
+            AND u.activada_en IS NOT NULL) AS "admiteSoloLectura",
+          (e.activa AND e.estado_operativo = 'suspendida'
+            AND u.clase <> 'dueno') AS "impedidaPorSuspension"
         FROM usuarios u
         JOIN empresas e ON e.id = u.empresa_id
         WHERE u.empresa_id = ${cuenta.empresaId} AND u.id = ${cuenta.usuarioId} AND ${CUENTA_U_HABILITADA}`;

@@ -1070,7 +1070,7 @@ No bloquean diseñar ni empezar la implementación; las que se indican bloquean 
 - **Clave de los rechazos por teléfono** (D173): custodia y calendario de rotación de `RECHAZOS_TELEFONO_CLAVE`.
 - **Copia de auditoría** (D88, D90, D93): no se crea; su retención queda sin objeto mientras D112 siga vigente.
 - **Expansión a otros países** (D144): pendiente.
-- **Discrepancia abierta con una empresa suspendida** (D18, D293): en la entrada central, los roles distintos del Administrador de la empresa reciben 401 aunque la contraseña sea correcta, y D18 prevé `403 EMPRESA_SUSPENDIDA`. Está sin resolver (sección 8.33).
+- **Respuesta con una empresa suspendida** (D18, D293): la entrada central ya responde `403 EMPRESA_SUSPENDIDA` a los roles distintos del Administrador con la contraseña correcta, como prevé D18. Implementado, sin probar (sección 8.33).
 
 ### 7.4 Historial de pendientes resueltos
 
@@ -1808,8 +1808,8 @@ No se comprobó:
 1. Solo existe en el host de `CENTRAL_ORIGEN` (sin configurar o en otro host, 404) y exige su `Origin` (403), como las demás escrituras del origen central.
 2. Normaliza el código (recorta y pasa a minúsculas) y el correo (`normalizarCorreoCuenta`, la regla de la entrega 3).
 3. Exige los límites de `inicio_sesion` antes de consultar nada: por cuenta (código de empresa y correo, cinco fallos en 15 minutos con demoras progresivas, D80 y D149) y por IP, sin un total por empresa (D224). Se cuentan exista o no la empresa o la cuenta. Sin `LIMITES_CUENTAS_INICIO_SESION_POR_IP` responde 503 y el inicio de sesión queda deshabilitado en ese entorno.
-4. El código solo elige la empresa: debe tener formato válido, existir, estar activa y no suspendida. La cuenta se busca solo dentro de esa empresa por el correo normalizado y debe estar activa y con el correo verificado. No se usa el teléfono, el subdominio ni Google. Excepción: el Administrador de una empresa suspendida entra en solo lectura (D293, sección 8.33).
-5. Verifica la contraseña siempre, también si no hay cuenta (hash simulado), para no distinguir por tiempo. Cualquier fallo (código, empresa inexistente, inactiva o suspendida, cuenta inexistente, de otra empresa o inactiva, correo sin verificar o contraseña incorrecta) registra el fallo y responde el mismo 401: «No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.». No envía invitaciones ni enlaces.
+4. El código solo elige la empresa: debe tener formato válido, existir, estar activa y no suspendida. La cuenta se busca solo dentro de esa empresa por el correo normalizado y debe estar activa y con el correo verificado. No se usa el teléfono, el subdominio ni Google. Con la empresa suspendida, el Administrador entra en solo lectura (D293) y las demás cuentas reciben `403 EMPRESA_SUSPENDIDA` después del paso 5 (D18, sección 8.33).
+5. Verifica la contraseña siempre, también si no hay cuenta (hash simulado), para no distinguir por tiempo. Cualquier fallo (código, empresa inexistente o inactiva, cuenta inexistente, de otra empresa o inactiva, correo sin verificar o contraseña incorrecta) registra el fallo y responde el mismo 401: «No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.». No envía invitaciones ni enlaces. Solo con la contraseña correcta, una cuenta que no sea del Administrador de una empresa suspendida recibe `403 EMPRESA_SUSPENDIDA`, sin sesión, sin registrar un fallo y sin borrar el contador (sección 8.33).
 6. Con éxito borra solo el contador de la cuenta, cierra la sesión que ese navegador tuviera en la misma empresa (la cookie de ese código, D163: una sesión por empresa en cada navegador) y crea la sesión de la entrega 4. La creación vuelve a comprobar, bajo el bloqueo de la cuenta, que el hash verificado y el correo verificado siguen vigentes; si no, el mismo 401. La sexta sesión responde 409 con el código `maximo_sesiones` y el mensaje que explica cómo cerrar una.
 7. Fija `__Host-almacenity_sesion_<código>` (`Path=/`, `HttpOnly`, `SameSite=Lax`, `Secure`, `Max-Age` hasta el vencimiento, sin `Domain`) y responde `{ codigoEmpresa, venceEn }`, sin el identificador.
 
@@ -1893,7 +1893,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
   - verificación: `POST totp/verificar`, `POST passkeys/opciones`, `POST passkeys/verificar` y `POST recuperacion`.
 
   Ninguna da datos del panel. Pedir una ruta de la fase equivocada responde 409.
-- **Ámbito del ingreso.** Un ingreso central solo vale en el host de `CENTRAL_ORIGEN`, con su `Origin` en las escrituras y con la empresa activa, no suspendida y con código. Un ingreso heredado solo vale en el subdominio de su empresa, con la misma regla de host del inicio de sesión heredado. Un ingreso de una empresa no sirve en otra. Desde D293, también vale para el Administrador de una empresa suspendida (sección 8.33).
+- **Ámbito del ingreso.** Un ingreso central solo vale en el host de `CENTRAL_ORIGEN`, con su `Origin` en las escrituras y con la empresa activa, no suspendida y con código. Un ingreso heredado solo vale en el subdominio de su empresa, con la misma regla de host del inicio de sesión heredado. Un ingreso de una empresa no sirve en otra. Desde D293, también vale para el Administrador de una empresa suspendida; para las demás cuentas de esa empresa, el ingreso responde `403 EMPRESA_SUSPENDIDA` (D18, sección 8.33).
 - **Al completar.** El ingreso se marca usado en la misma transacción en la que se confirma el factor o se verifica.
   - Central: se cierra la sesión anterior del navegador en esa empresa, se crea una sesión con `mfa_verificado_en` y se fija la cookie `__Host-almacenity_sesion_<código>` (D163).
   - Heredado: se firma un JWT con `mfa: true` y la versión de credencial (`vc`).
@@ -4505,12 +4505,13 @@ La entrada central con código de empresa, correo y contraseña admite a la clas
 
 | Momento | Regla |
 |---|---|
-| Correo y contraseña | Los mismos límites y el mismo 401 genérico que con la empresa activa |
+| Correo y contraseña | Los mismos límites y el mismo 401 genérico que con la empresa activa cuando algún dato es incorrecto |
 | MFA | Obligatorio. Solo después se crea la sesión. Si no tiene ningún factor, lo configura en ese paso |
 | Textos vigentes | Deben quedar aceptados antes de crear la sesión (D235) |
 | Con la sesión | Solo `GET`, `HEAD` y cerrar esa misma sesión (`POST /api/seguridad/sesiones/cerrar-actual`, D295). Cualquier otra petición responde `403 EMPRESA_SUSPENDIDA` en el guard, antes de llegar a la ruta |
 | Cuenta invitada sin activar | No puede entrar ni activarse |
-| Administradores de tienda, empleados, clientes y `desarrollador` | El mismo 401, aunque la contraseña sea correcta |
+| Administradores de tienda, empleados, clientes y `desarrollador` | Con algún dato incorrecto, el mismo 401 genérico, que cuenta como fallo. Con la contraseña correcta, `403 EMPRESA_SUSPENDIDA` (D18), sin sesión ni ingreso de MFA. Ese rechazo no cuenta como fallo ni borra los fallos anteriores de la cuenta. También las cuentas invitadas que ya tienen contraseña y correo verificado |
+| Ingreso de MFA ya abierto cuando se suspende la empresa | El del Administrador sigue. El de las demás cuentas responde `403 EMPRESA_SUSPENDIDA` en cualquier paso, sin contar un fallo |
 
 El guard comprueba la empresa en cada petición. Una sesión abierta antes de la suspensión pasa a solo lectura si es del Administrador y deja de servir para los demás.
 
@@ -4521,7 +4522,15 @@ Para entrar, el sistema sí guarda lo imprescindible: la sesión, las aceptacion
 - **Otras sesiones.** Solo puede cerrar la sesión que está usando (D295). Para cerrar las de otros navegadores tiene que hacerlo desde cada uno o esperar a que venzan.
 - **Google.** No sirve mientras la empresa esté suspendida. Hay que usar la contraseña.
 - **Contraseña olvidada.** El restablecimiento y la recuperación central siguen sin funcionar con la empresa suspendida. Quien la olvidó espera a la reactivación.
-- **Discrepancia abierta con D18.** Con la contraseña correcta, los Administradores de tienda, los empleados y los clientes reciben en la entrada central el 401 genérico. D18 prevé `403 EMPRESA_SUSPENDIDA` para empleados y clientes, y así responde el inicio por teléfono. D293 y D295 no fijan ese código. Está sin resolver: falta decidir si se cambia la respuesta o se precisa D18.
+- **Respuesta a las demás cuentas (D18, corregida el 2026-12-20).** Antes recibían el 401 genérico, que contaba como fallo. Ahora la entrada central responde como el inicio por teléfono. El orden es este:
+  1. Los límites de `inicio_sesion` se exigen antes de consultar nada. Una cuenta bloqueada recibe 429, también con la empresa suspendida.
+  2. Se comprueban el código, la cuenta, el correo verificado y la contraseña. Un fallo responde el 401 genérico, igual con la empresa activa o suspendida, y cuenta como fallo.
+  3. Solo con todo correcto se mira la suspensión. Para una clase distinta de `dueno`, responde 403 y no registra nada en los límites. La regla está en `suspensionImpideEntrada` (`comun/suspension/`).
+  4. Si la empresa se suspende después del paso 3, la consulta de la cuenta vigente vuelve a comprobarlo antes del MFA. Si es aún más tarde, el guard rechaza la sesión en la primera petición.
+
+  El 403 revela que la contraseña era correcta y que la empresa está suspendida, pero solo a quien ya la conoce, como prevé D18. El límite general por IP e identificador (`@LimiteOperacion`) cuenta todas las peticiones, también esta, porque mide peticiones, no fallos.
+- **Administrador invitado sin activar.** Con la contraseña correcta recibe el 401 genérico y cuenta como fallo, como antes. D18 y D293 no prevén que active su cuenta con la empresa suspendida. Este caso no cambió.
+- **Google.** Con la empresa suspendida, toda entrada con Google sigue respondiendo el 401 genérico, también para las demás cuentas. D18 habla de credenciales, y esta corrección no tocó Google.
 - **Migración.** `cuentas:migrar` sigue rechazando a una empresa suspendida.
 
 #### Cierre del teléfono en el primer acceso central (D294)
@@ -4582,7 +4591,13 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
    - `POST /api/ventas/pedidos/por-cliente`;
    - `PUT /api/seguridad/perfil/contrasena`;
    - `POST /api/seguridad/sesiones/cerrar-otras`.
-7. Intenta entrar por `/entrar` con las otras tres cuentas: 401 genérico. Intenta entrar por teléfono con el Administrador: «Credenciales inválidas».
+7. Intenta entrar por `/entrar` con las otras tres cuentas:
+   - con una contraseña incorrecta, el 401 genérico, el mismo que con la empresa activa;
+   - con la contraseña correcta, `403 EMPRESA_SUSPENDIDA` y el mensaje de la empresa suspendida, sin cookie de sesión y sin pasar a la verificación en dos pasos;
+   - repite seis veces el intento correcto de la misma cuenta, dentro de 15 minutos, y comprueba que la cuenta no queda bloqueada por fallos: si aparece un 429, debe venir del límite general de peticiones (`LIMITE_OPERACION_INICIO_SESION_…`), no del de cinco fallos. Después, reactiva la empresa y comprueba que entra al primer intento;
+   - con el Administrador de tienda, empieza a entrar con la empresa activa y detente en la verificación en dos pasos. Suspende la empresa y completa el factor: `403 EMPRESA_SUSPENDIDA`.
+
+   Intenta entrar por teléfono con el Administrador: «Credenciales inválidas».
 8. Copia la cookie de la sesión del Administrador y usa «Cerrar sesión». `cerrar-actual` debe responder 204, y una petición con la cookie copiada, 401.
 9. Reactiva la empresa y comprueba que todas las cuentas entran por el acceso central.
 

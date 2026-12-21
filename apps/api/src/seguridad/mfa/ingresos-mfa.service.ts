@@ -13,6 +13,7 @@ import type {
   RespuestaAccesoMfa,
 } from '@almacenity/tipos';
 import { AceptacionesAccesoService } from '../cuentas/aceptaciones-acceso.service';
+import { excepcionEmpresaSuspendida } from '../../comun/suspension/empresa-suspendida';
 import { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
 import { MENSAJE_ORIGEN_NO_PERMITIDO } from '../sesiones/mensajes-sesiones';
 import type { Transaccion } from '../seguridad.repository';
@@ -141,7 +142,7 @@ export class IngresosMfaService {
         !origen ||
         !this.contexto.esHostCentral(peticion.hostname) ||
         !datos.codigoEmpresa ||
-        !(datos.empresaOperativa || datos.admiteSoloLectura)
+        !(datos.empresaOperativa || datos.admiteSoloLectura || datos.impedidaPorSuspension)
       ) {
         throw ingresoInvalido();
       }
@@ -150,6 +151,9 @@ export class IngresosMfaService {
         !this.contexto.esOrigenCentral(peticion.origen)
       ) {
         throw new ForbiddenException(MENSAJE_ORIGEN_NO_PERMITIDO);
+      }
+      if (datos.impedidaPorSuspension) {
+        throw excepcionEmpresaSuspendida();
       }
       return {
         ingreso,

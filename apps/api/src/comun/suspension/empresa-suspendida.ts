@@ -35,6 +35,13 @@ export function empresaAdmiteEntrada(
   );
 }
 
+export function suspensionImpideEntrada(
+  empresa: { activa: boolean; estadoOperativo: string },
+  clase: ClaseUsuario,
+): boolean {
+  return empresa.activa && esEmpresaSuspendida(empresa) && !puedeEntrarConEmpresaSuspendida(clase);
+}
+
 export function permitidoConEmpresaSuspendida(clase: ClaseUsuario, metodo: string): boolean {
   return (
     puedeEntrarConEmpresaSuspendida(clase) && METODOS_DE_LECTURA.includes(metodo.toUpperCase())

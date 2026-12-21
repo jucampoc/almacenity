@@ -10,6 +10,9 @@ import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepcio
 import {
   empresaAdmiteEntrada,
   esEmpresaSuspendida,
+  excepcionEmpresaSuspendida,
+  puedeEntrarConEmpresaSuspendida,
+  suspensionImpideEntrada,
 } from '../../comun/suspension/empresa-suspendida';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
 import {
@@ -105,18 +108,23 @@ export class EntradaCentralService {
       solicitud.contrasena,
       cuenta?.contrasenaHash ?? null,
     );
+    const impedidaPorSuspension =
+      empresa !== null && cuenta !== null && suspensionImpideEntrada(empresa, cuenta.clase);
     if (
       !codigoValido ||
       !empresa ||
       !cuenta ||
-      !empresaAdmiteEntrada(empresa, cuenta.clase) ||
-      (cuenta.pendiente && esEmpresaSuspendida(empresa)) ||
+      !(impedidaPorSuspension || empresaAdmiteEntrada(empresa, cuenta.clase)) ||
+      (cuenta.pendiente && esEmpresaSuspendida(empresa) && !impedidaPorSuspension) ||
       !(cuenta.activo || cuenta.pendiente) ||
       !cuenta.verificado ||
       !verificacion.valida
     ) {
       await this.limites.registrarFallo(intento);
       throw entradaInvalida();
+    }
+    if (impedidaPorSuspension) {
+      throw excepcionEmpresaSuspendida();
     }
     await this.limites.registrarExito(intento);
     const contrasena = {
@@ -136,6 +144,9 @@ export class EntradaCentralService {
       const vigente = await this.seguridad.obtenerUsuarioVigente(cuenta.id, empresa.id);
       if (!vigente) {
         throw entradaInvalida();
+      }
+      if (vigente.empresaSuspendida && !puedeEntrarConEmpresaSuspendida(vigente.clase)) {
+        throw excepcionEmpresaSuspendida();
       }
       conMfa = requiereMfa(vigente.clase, vigente.permisos);
     }

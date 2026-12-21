@@ -403,7 +403,7 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [x] Decidir cómo entra el Administrador con la empresa suspendida (D18). **Resuelto por D293:** en solo lectura, por el acceso central.
 - [x] Decidir si también se cierra el teléfono de las cuentas sin enlace de migración. **Resuelto por D294:** sí, con su primer acceso central completo.
 - [ ] Comprobar D293 a D295 con el procedimiento de la sección 8.33 de `autenticacion-centralizada.md`. **Implementadas, sin probar.**
-- [ ] Resolver la discrepancia con D18: con la empresa suspendida, la entrada central responde 401 a empleados y clientes aunque la contraseña sea correcta, y D18 prevé `403 EMPRESA_SUSPENDIDA`. **Sin decidir** si se cambia la respuesta o se precisa D18.
+- [ ] Comprobar la respuesta de D18 en la entrada central: con la empresa suspendida y la contraseña correcta, los roles distintos del Administrador reciben `403 EMPRESA_SUSPENDIDA`, sin contar un fallo (paso 7 de la comprobación manual de la sección 8.33 de `autenticacion-centralizada.md`). **Implementado, sin probar.** Dos pruebas existentes esperan todavía el 401 anterior y deben actualizarse: el caso «empresa suspendida» de `entrada-central.service.spec.ts` y el de `entrada-central.e2e-spec.ts`.
 - [ ] Decidir si se exige registrar un correo de recuperación, por ejemplo al Administrador único. **Sin decidir.** Hoy es voluntario, y sin él no hay recuperación (D287).
 - [ ] Ensayo completo en un entorno aislado con datos ficticios, con su reversión.
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
@@ -445,7 +445,7 @@ Resultado de la auditoría del 2026-12-19, en el orden recomendado. El detalle y
 | 14 | Empresas, evidencia y responsable del piloto (D283) | Piloto y pasarela |
 | 15 | Valor y fecha del límite de almacenamiento (D280) | Ese límite |
 | 16 | Clientes y clase `desarrollador` sin factores, fuera de la recuperación central (D288) | Esos casos |
-| 17 | Respuesta 401 o 403 con la empresa suspendida (D18, sección 7) | Cerrar la discrepancia |
+| 17 | *Resuelta el 2026-12-20 sin decisión nueva:* la entrada central aplica D18. Falta probarla (sección 7) | Nada |
 | 18 | Otras, sin efecto inmediato: exigir un correo de recuperación, aviso a titulares en conflicto, historial de Google, nueva comprobación de dominios, reintento de los avisos de seguridad, vista de invitaciones fallidas, purga de invitaciones anuladas, qué hacer con quien ya aceptó al cambiar un texto, cobro de los días de gracia y anticipación de los avisos de cobro | Nada inmediato |
 
 ### D. Producción
