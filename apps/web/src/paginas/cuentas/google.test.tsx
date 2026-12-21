@@ -38,7 +38,7 @@ const ENTRADA = {
   intento: INTENTO,
   codigoEmpresa: 'bodega',
   origen: '/pedidos',
-  regreso: '/entrar',
+  regreso: '/iniciar-sesion',
 };
 const VINCULO = { proposito: 'vinculo', intento: INTENTO, regreso: '/perfil' };
 const SIN_VINCULO: EstadoVinculoGoogle = { disponible: true, vinculadaEn: null, factores: null };
@@ -84,7 +84,7 @@ describe('Google en las cuentas', function () {
   beforeEach(function () {
     vi.resetAllMocks();
     sessionStorage.clear();
-    vi.stubGlobal('location', { assign: asignar, pathname: '/entrar', search: '' });
+    vi.stubGlobal('location', { assign: asignar, pathname: '/iniciar-sesion', search: '' });
     vi.mocked(google.consultarDisponibilidadGoogle).mockResolvedValue({ disponible: true });
   });
 
@@ -151,7 +151,7 @@ describe('Google en las cuentas', function () {
       expect(vi.mocked(google.iniciarVinculoGoogle).mock.calls[0][0]).toEqual({
         contrasena: 'clave-actual',
       });
-      expect(leerIntentoGoogle()).toEqual({ ...VINCULO, regreso: '/entrar' });
+      expect(leerIntentoGoogle()).toEqual({ ...VINCULO, regreso: '/iniciar-sesion' });
       expect(JSON.stringify({ ...sessionStorage })).not.toContain('clave-actual');
     });
 
@@ -262,7 +262,7 @@ describe('Google en las cuentas', function () {
 
     it.each([
       ['completo', 'Destino /pedidos null'],
-      ['mfa', 'Destino /verificacion-en-dos-pasos {"origen":"/pedidos"}'],
+      ['mfa', 'Destino /iniciar-sesion {"origen":"/pedidos"}'],
     ] as const)(
       'completa la entrada una sola vez y, con resultado %s, sigue a su destino',
       async function (resultado, destino) {
@@ -287,7 +287,10 @@ describe('Google en las cuentas', function () {
       );
       renderizar(<PaginaGoogle />);
       expect(await screen.findByText('No se pudo entrar con Google.')).toBeVisible();
-      expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute('href', '/entrar');
+      expect(screen.getByRole('link', { name: 'Volver' })).toHaveAttribute(
+        'href',
+        '/iniciar-sesion',
+      );
       expect(sessionStorage).toHaveLength(0);
     });
 

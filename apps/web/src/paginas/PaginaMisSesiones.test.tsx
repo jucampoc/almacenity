@@ -46,7 +46,7 @@ function renderizar(sesion: ValorSesion) {
     [
       { path: '/mis-sesiones', Component: PaginaMisSesiones },
       {
-        path: '/entrar',
+        path: '/iniciar-sesion',
         Component: function () {
           return <p>Entrar</p>;
         },
@@ -99,7 +99,7 @@ describe('PaginaMisSesiones', function () {
     expect(await screen.findByText(/Tienes 1 sesión abierta/)).toBeInTheDocument();
   });
 
-  it('al cerrar la sesión actual sale y vuelve a /entrar', async function () {
+  it('al cerrar la sesión actual sale y vuelve al acceso único', async function () {
     listarSimulado.mockResolvedValue(SESIONES);
     cerrarSimulado.mockResolvedValue(undefined);
     const cerrarSesion = vi.fn();

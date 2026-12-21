@@ -46,7 +46,7 @@ Muestra qué cuentas creó y el código de empresa para entrar. La orden termina
 
 Inicia `npm run dev:api` y `npm run dev:web`, y abre:
 
-- **Entrada:** `http://app.localhost:5173/entrar`
+- **Entrada única:** `http://localhost:5173/iniciar-sesion`
 - **Catálogo y compra:** `http://principal.localhost:5173/catalogo`, donde `principal` es el subdominio de la empresa. Con `DOMINIO_PUBLICO="localhost"`, el catálogo deja de responder en `http://localhost:5173`.
 
 Escribe el código de empresa, el correo y la contraseña. La app pide aceptar los términos y el aviso; los enlaces abren páginas marcadas como datos de desarrollo, que solo sirve `npm run dev:web` y no llegan al build.

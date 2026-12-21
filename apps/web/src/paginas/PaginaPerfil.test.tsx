@@ -246,7 +246,7 @@ describe('PaginaPerfil', function () {
       expect(screen.queryByLabelText('Contraseña actual')).toBeNull();
     });
 
-    it('al cambiarla cierra la sesión, lleva a /entrar con el aviso y no guarda la contraseña', async function () {
+    it('al cambiarla cierra la sesión, lleva al acceso único con el aviso y no guarda la contraseña', async function () {
       const usuario = userEvent.setup();
       cambiar.mockResolvedValue(undefined);
       vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
@@ -267,7 +267,7 @@ describe('PaginaPerfil', function () {
         );
 
         expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
-        expect(enrutador.state.location.pathname).toBe('/entrar');
+        expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
         expect(haySesionGuardada()).toBe(false);
         expect(cambiar).toHaveBeenCalledWith({
           contrasenaActual: CONTRASENA_ACTUAL,

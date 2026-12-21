@@ -71,7 +71,6 @@ import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_INICIAR_SESION, RUTA_SEGURIDAD_CUENTA } from '../sesion/almacenamiento';
 import { RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
-import { RedireccionInicioSesion } from './RedireccionInicioSesion';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -103,8 +102,6 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 
 export const rutas: RouteObject[] = [
   { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
-  { path: '/entrar', Component: RedireccionInicioSesion },
-  { path: '/verificacion-en-dos-pasos', Component: RedireccionInicioSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },
   { path: '/registro', Component: PaginaRegistro },

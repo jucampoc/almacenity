@@ -97,7 +97,7 @@ describe('PaginaCambiarContrasena (D253)', function () {
   });
 
   it.each(['dueno', 'empleado'] as RolDePrueba[])(
-    'al cambiarla, la cuenta %s pierde la sesión y llega a /entrar con la confirmación',
+    'al cambiarla, la cuenta %s pierde la sesión y llega al acceso único con la confirmación',
     async function (rol) {
       cambiar.mockResolvedValue(undefined);
       vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(cuenta(rol)));
@@ -108,7 +108,7 @@ describe('PaginaCambiarContrasena (D253)', function () {
       await enviar();
 
       expect(await screen.findByText(AVISO_CONTRASENA_CAMBIADA)).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/entrar');
+      expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
       expect(haySesionGuardada()).toBe(false);
       expect(cambiar).toHaveBeenCalledExactlyOnceWith({
         contrasenaActual: ACTUAL,

@@ -76,6 +76,24 @@ function renderizar(usuario: UsuarioDePrueba | PerfilUsuario, ruta: string) {
 }
 
 describe('Navegación por permisos', function () {
+  it('registra una sola ruta de inicio de sesión', function () {
+    expect(
+      rutas.filter(function (ruta) {
+        return ruta.path === '/iniciar-sesion';
+      }),
+    ).toHaveLength(1);
+    expect(
+      rutas.some(function (ruta) {
+        return ruta.path === '/entrar';
+      }),
+    ).toBe(false);
+    expect(
+      rutas.some(function (ruta) {
+        return ruta.path === '/verificacion-en-dos-pasos';
+      }),
+    ).toBe(false);
+  });
+
   it('un empacador que entra a /reportes termina en /sin-permiso', async function () {
     const enrutador = renderizar(
       { id: 3, nombre: 'Empacador', rolPredeterminado: 'empacador' },

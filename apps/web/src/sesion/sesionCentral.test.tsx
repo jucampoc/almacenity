@@ -136,7 +136,7 @@ describe('sesión central por pestaña', function () {
     expect(localStorage.getItem('almacenity.token')).toBe('token-de-otra-pestana');
   });
 
-  it('al salir cierra la sesión actual en el servidor, borra el código y vuelve a /entrar', async function () {
+  it('al salir cierra la sesión actual en el servidor, borra el código y vuelve al acceso único', async function () {
     guardarEmpresaPestana('bodega');
     guardarToken('token-de-otra-pestana');
     obtenerPerfilSimulado.mockResolvedValue(perfil);
@@ -149,7 +149,7 @@ describe('sesión central por pestaña', function () {
     expect(cerrarActualSimulado).toHaveBeenCalledTimes(1);
     expect(leerEmpresaPestana()).toBeNull();
     expect(localStorage.getItem('almacenity.token')).toBe('token-de-otra-pestana');
-    expect(rutaDeEntrada()).toBe('/entrar');
+    expect(rutaDeEntrada()).toBe('/iniciar-sesion');
   });
 
   it('si la sesión de la cookie ya no es válida al cargar, olvida el código sin llamar al cierre', async function () {
@@ -162,7 +162,7 @@ describe('sesión central por pestaña', function () {
     });
     expect(leerEmpresaPestana()).toBeNull();
     expect(cerrarActualSimulado).not.toHaveBeenCalled();
-    expect(rutaDeEntrada()).toBe('/entrar');
+    expect(rutaDeEntrada()).toBe('/iniciar-sesion');
   });
 
   it('muestra el error genérico de la API y no guarda código si la entrada falla', async function () {

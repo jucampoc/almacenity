@@ -1035,6 +1035,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D295 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Cierre de la propia sesión con la empresa suspendida: el Administrador de una empresa suspendida puede cerrar en el servidor su propia sesión central actual. Es la única escritura permitida con esa sesión: no puede cerrar sus otras sesiones ni hacer ningún otro cambio. Los demás roles siguen sin acceso. Precisa D18 y D293 |
 | D296 | *Aprobada el 2026-12-21.* Retiro global del inicio de sesión heredado por teléfono y de la migración de cuentas. `/iniciar-sesion` es la única ruta de acceso; el host elige entre cuenta de empresa y operador de plataforma, con cookies, passkeys y factores aislados. `PLATAFORMA_ORIGEN` se conserva. `/plataforma` sin sesión lleva a `/iniciar-sesion` en el mismo host. Se retiran formularios, rutas, API, JWT y configuración que solo servían al acceso telefónico, además del migrador y sus artefactos; se preservan el teléfono como dato de contacto, el flujo Google de empresa con vínculo explícito y el acceso Google de operadores fuera de esta unificación. Tiempo real y push deben usar sesión central antes de retirar el JWT heredado. D237 y D239 ya no permiten que una cuenta conserve el acceso telefónico mientras espera recuperación ni que una llamada al teléfono autentique; D287 sigue sin vía excepcional de recuperación; D292 queda reemplazada por el retiro global. La entrega 9 queda retirada porque no hay usuarios ni datos reales que migrar. Se agregan migraciones nuevas de contracción; las existentes son inmutables. |
 | D297 | *Aprobada el 2026-12-21; implementada, sin ejecutar pruebas ni desplegar.* Acceso de cuentas de empresa por correo y código de empresa, o por usuario compuesto `nombreUsuario@identificadorEmpresa` (por ejemplo, `sofia@supertoys`). El servidor resuelve el identificador estable de empresa y busca el nombre de usuario dentro de ella; las respuestas de credenciales son genéricas. El nombre de usuario se normaliza en minúsculas, admite 3–40 caracteres (`a-z`, números, `.`, `_`, `-`) y es único por empresa. El Administrador de la empresa puede crear empleados activos con nombre de usuario y contraseña inicial, sin exigir correo; el empleado puede cambiar la contraseña. El correo opcional se usa para avisos y recuperación al verificarlo. Google sigue disponible para cualquier clase de cuenta de empresa mediante vínculo explícito desde una cuenta autenticada; nunca se vincula por coincidencia de correo. Los operadores de plataforma conservan un flujo y factores separados. Precisa D97, D98, D99, D100, D103, D109 y D252; para la retirada heredada, complementa D296. |
+| D298 | *Aprobada el 2026-12-21; rutas y ejemplos actualizados, configuración local pendiente de actualizar.* En desarrollo, el único origen central de acceso es `http://localhost:5173` y la única ruta es `/iniciar-sesion`. Se eliminan los alias `/entrar` y `/verificacion-en-dos-pasos`; MFA permanece dentro de esa pantalla. Los enlaces y retornos usan la ruta canónica. El host de plataforma conserva el mismo pathname con el flujo de operador y factores aislados. Precisa D296. |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -1825,9 +1826,9 @@ No se comprobó:
 
 **Web:**
 
-- `/entrar` (`PaginaEntrar`): código de empresa, correo y contraseña; muestra el mensaje genérico de la API y, ante la sexta sesión, cómo cerrar una desde «Mis sesiones». `/iniciar-sesion` enlaza a `/entrar`.
-- La pestaña guarda solo el código en `sessionStorage` (`almacenity.empresa`) y `api/cliente.ts` envía `X-Almacenity-Empresa`; la cookie la envía el navegador. En una pestaña con código no se lee ni se envía el token heredado de `localStorage`, que se conserva para las pestañas heredadas. Al salir se llama a `cerrar-actual` y se borra el código; una sesión que ya no es válida al cargar solo borra el código. Las rutas protegidas y el botón de salir vuelven a `/entrar` en las pestañas centrales.
-- `/mis-sesiones` (`PaginaMisSesiones`): sesiones abiertas de la cuenta en esa empresa, con «Esta sesión», cerrar una, cerrar las demás y, al cerrar la actual, vuelta a `/entrar`. Aparece en el menú lateral, en «Más» y en la navegación del cliente solo con sesión central.
+- `/iniciar-sesion` (`PaginaIniciarSesion`): única ruta de autenticación. El host decide si muestra el acceso de empresa o el de plataforma; en el host central permite identificador de cuenta, empresa y contraseña, y muestra el error genérico de API.
+- La pestaña guarda solo el código en `sessionStorage` (`almacenity.empresa`) y `api/cliente.ts` envía `X-Almacenity-Empresa`; la cookie la envía el navegador. En una pestaña con código no se lee ni se envía el token heredado de `localStorage`, que se conserva para las pestañas heredadas. Al salir se llama a `cerrar-actual` y se borra el código; una sesión que ya no es válida al cargar solo borra el código. Las rutas protegidas y el botón de salir vuelven a `/iniciar-sesion` en las pestañas centrales.
+- `/mis-sesiones` (`PaginaMisSesiones`): sesiones abiertas de la cuenta en esa empresa, con «Esta sesión», cerrar una, cerrar las demás y, al cerrar la actual, vuelta a `/iniciar-sesion`. Aparece en el menú lateral, en «Más» y en la navegación del cliente solo con sesión central.
 
 **Variables operativas requeridas** (sin valores por omisión; mientras falten, el inicio de sesión central no se habilita): `CENTRAL_ORIGEN` (en producción `https`), `LIMITES_CUENTAS_INICIO_SESION_POR_IP` (el umbral lo decide la operación, D142) y `LIMITES_PLATAFORMA_ALMACEN=postgresql` con `DATABASE_URL_PLATAFORMA` para compartir los contadores entre instancias. Además, las migraciones de las entregas 1 a 4 aplicadas (D162) y correos verificados: esta entrega no verifica correos heredados ni migra cuentas, así que hoy ninguna cuenta existente puede entrar por la entrada central hasta que verifique su correo por los flujos de la entrega 7 o la migración.
 
@@ -1901,7 +1902,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
   - Heredado: se firma un JWT con `mfa: true` y la versión de credencial (`vc`).
 
   La respuesta lleva `Cache-Control: no-store`.
-- **En la web.** `/verificacion-en-dos-pasos` (`PaginaVerificacionMfa`) ofrece primero la passkey y, como alternativa, la aplicación de autenticación o un código de recuperación. Muestra los códigos una sola vez al terminar el enrolamiento. El ingreso pendiente vive solo en la memoria de la pestaña: no se guarda en `localStorage` ni en `sessionStorage`, y el token de acceso o el código de empresa de la pestaña solo se guardan al completar.
+- **En la web.** El paso MFA dentro de `/iniciar-sesion` ofrece primero la passkey y, como alternativa, la aplicación de autenticación o un código de recuperación. Muestra los códigos una sola vez al terminar el enrolamiento. El ingreso pendiente vive solo en la memoria de la pestaña: no se guarda en `localStorage` ni en `sessionStorage`, y el token de acceso o el código de empresa de la pestaña solo se guardan al completar.
 
 **Comprobación en cada solicitud** (el JWT heredado no salta el MFA):
 
@@ -2042,7 +2043,7 @@ No se comprobó:
 
 **Web.**
 
-- Públicas, en el origen central: `/activar-cuenta`, `/olvide-mi-contrasena` (enlace desde `/entrar`), `/restablecer-contrasena` y `/confirmar-correo`.
+- Públicas, en el origen central: `/activar-cuenta`, `/olvide-mi-contrasena` (enlace desde `/iniciar-sesion`), `/restablecer-contrasena` y `/confirmar-correo`.
 - Administración: «Invitar usuario» (`/usuarios/nuevo`, roles de clase `dueno` y `empleado`) e «Invitar empleado» (`/empleados/nuevo`, rol «Empleado» fijo); en la ficha de la cuenta, reenviar o anular la invitación pendiente y enviar el enlace de restablecimiento (`AccionesCuenta`). Los listados marcan «Invitación pendiente». Ya no hay campos de contraseña ni de correo ajeno.
 - Correo propio: tarjeta «Correo de acceso» en `/perfil` (clientes) y página `/correo-de-acceso` en el menú del personal, con reautenticación MFA cuando corresponde.
 
@@ -3288,7 +3289,7 @@ Al agotarse la capacidad de restablecimientos de una empresa, la respuesta sigue
 
 - `POST /api/seguridad/restablecimiento/completar` ahora responde 200 con `{ codigoEmpresa, mfa }`. Antes respondía 204.
 - Si la cuenta no exige MFA, `mfa` es nulo y el bloqueo se quita al guardar la contraseña.
-- Si lo exige, `mfa` trae el ingreso pendiente de la sección 8.6. La web sigue en `/verificacion-en-dos-pasos`, y el bloqueo se quita al completar el factor, que también abre la sesión. Si la persona abandona, la contraseña ya cambió, pero el bloqueo dura hasta el fin de su ventana.
+- Si lo exige, `mfa` trae el ingreso pendiente de la sección 8.6. La web sigue dentro de `/iniciar-sesion`, y el bloqueo se quita al completar el factor, que también abre la sesión. Si la persona abandona, la contraseña ya cambió, pero el bloqueo dura hasta el fin de su ventana.
 - Solo se borra el contador `inicio_sesion` de esa empresa y correo. Si el almacén de límites falla en ese momento, el cambio de contraseña no se informa como error y el bloqueo vence solo.
 
 #### Relación con D80, D149 y D215
@@ -4103,7 +4104,7 @@ Cada cuenta admite una identidad de Google y cada identidad, una cuenta por empr
 
 #### Entrar
 
-1. En `/entrar` la persona escribe el código de empresa y elige «Entrar con Google». En `/comprar` el código sale del traspaso y la compra se conserva.
+1. En `/iniciar-sesion` la persona escribe el código de empresa y elige «Entrar con Google». En `/comprar` el código sale del traspaso y la compra se conserva.
 2. La API busca solo un vínculo de esa empresa con ese `sub`. No usa el correo de Google para nada.
 3. Una cuenta que exige MFA recibe solo el ingreso pendiente de la sección 8.6, sin sesión ni cookie de sesión. Las demás reciben la sesión central de siempre, con su cookie por empresa (D163), el máximo de cinco (D82, D139) y las aceptaciones vigentes (D235).
 
@@ -4172,7 +4173,7 @@ Para cambiar de cuenta de Google se quita el vínculo y se vincula la otra.
 - **Misma contraseña:** si la nueva es igual a la actual, responde 400 y conserva el vínculo y las sesiones. Antes se aceptaba.
 - **Aviso:** sale siempre que cambia la contraseña, con o sin vínculo, y nunca lleva datos de Google. Si falla, el cambio se conserva y sale `tarea_cuentas_fallida`.
 - **Quién puede usarla:** cualquier cuenta con sesión central válida. Si la cuenta exige MFA, esa sesión solo existe después de completarlo. El JWT del acceso por teléfono se rechaza: 404 en el dominio de la empresa y 401 en el origen central (`@SesionCuenta()`). Sin `CENTRAL_ORIGEN` la ruta no está disponible.
-- **Pantalla:** el personal, incluidos los administradores, entra por «Contraseña» en el menú (`/cambiar-contrasena`). Los clientes usan el mismo formulario en «Perfil». Pide la contraseña actual, la nueva y su confirmación, y advierte antes de enviar que se desvinculará Google y se cerrarán todas las sesiones. Al terminar lleva a `/entrar` con la confirmación; ante un error conserva la sesión y lo escrito.
+- **Pantalla:** el personal, incluidos los administradores, entra por «Contraseña» en el menú (`/cambiar-contrasena`). Los clientes usan el mismo formulario en «Perfil». Pide la contraseña actual, la nueva y su confirmación, y advierte antes de enviar que se desvinculará Google y se cerrarán todas las sesiones. Al terminar lleva a `/iniciar-sesion` con la confirmación; ante un error conserva la sesión y lo escrito.
 - **Con la sesión del acceso por teléfono:** la pantalla explica que hay que entrar con el código de empresa, el correo y la contraseña. **Límite:** quien no tiene un correo verificado no puede entrar así ni usar «Olvidé mi contraseña», de modo que no puede cambiar su contraseña hasta verificarlo. Puede agregarlo y verificarlo desde su sesión, en «Correo de acceso» o «Perfil».
 
 Esto no evalúa AAL2 ni permite afirmar que Almacenity lo cumple (D243).
@@ -4492,7 +4493,7 @@ ROLLBACK;
    - la sesión anterior responde 401 en la siguiente petición;
    - `POST /api/seguridad/iniciar-sesion` en el subdominio de la empresa, con ese teléfono y la contraseña **nueva**, responde 401 «Credenciales inválidas»;
    - el estado y el cuerpo son iguales con una contraseña equivocada y con un teléfono que no existe;
-   - `/entrar`, con el código de empresa, el correo y la contraseña nueva, permite entrar y pide MFA si la cuenta lo exige.
+   - `/iniciar-sesion`, con el identificador de cuenta, la empresa y la contraseña nueva, permite entrar y pide MFA dentro del flujo si la cuenta lo exige.
 3. **Cuenta recuperada.** Repite el punto 2 después de completar una recuperación central.
 4. **Cuenta bloqueada.** Una cuenta que figure como `abierto` entra por teléfono como antes.
 5. **MFA a medias.** Inicia por teléfono con una cuenta administrativa y detente antes del factor. Completa su migración en otro navegador y confirma el factor en el primero: no debe entrar.
@@ -4570,7 +4571,7 @@ Al crear la sesión se vuelve a comprobar si la cuenta exige MFA. Si lo exige y 
 
 **El teléfono no se toca.** Sigue en la cuenta, en los perfiles y en las entregas. La respuesta del inicio por teléfono es la misma de D292.
 
-**En la web,** `/entrar` avisa a todas las personas de que, después de entrar por primera vez, ya no podrán usar el teléfono.
+**En la web,** `/iniciar-sesion` avisa a todas las personas de que, después de entrar por primera vez, ya no podrán usar el teléfono.
 
 #### Riesgos
 
@@ -4588,7 +4589,7 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 
 **Empresa suspendida:**
 
-1. Con la empresa activa, entra por `/entrar` con un Administrador de la empresa, un Administrador de tienda, un empleado y un cliente. Déjalos con la sesión abierta.
+1. Con la empresa activa, entra por `/iniciar-sesion` con un Administrador de la empresa, un Administrador de tienda, un empleado y un cliente. Déjalos con la sesión abierta.
 2. Suspende la empresa desde `/plataforma/empresas`.
 3. Recarga cada sesión. La del Administrador muestra el aviso de solo lectura. Las demás dejan de funcionar.
 4. Entra de nuevo con el Administrador en otro navegador. Debe pedir el MFA y, si hay una versión nueva de los textos, su aceptación.
@@ -4600,7 +4601,7 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
    - `POST /api/ventas/pedidos/por-cliente`;
    - `PUT /api/seguridad/perfil/contrasena`;
    - `POST /api/seguridad/sesiones/cerrar-otras`.
-7. Intenta entrar por `/entrar` con las otras tres cuentas:
+7. Intenta entrar por `/iniciar-sesion` con las otras tres cuentas:
    - con una contraseña incorrecta, el 401 genérico, el mismo que con la empresa activa;
    - con la contraseña correcta, `403 EMPRESA_SUSPENDIDA` y el mensaje «La empresa está suspendida. Solo el Administrador de la empresa puede consultar la información, sin hacer cambios.», sin cookie de sesión y sin pasar a la verificación en dos pasos;
    - repite seis veces el intento correcto de la misma cuenta, dentro de 15 minutos, y comprueba que la cuenta no queda bloqueada por fallos: si aparece un 429, debe venir del límite general de peticiones (`LIMITE_OPERACION_INICIO_SESION_…`), no del de cinco fallos. Después, reactiva la empresa y comprueba que entra al primer intento;
@@ -4613,7 +4614,7 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 **Primer acceso central:**
 
 1. Prepara una cuenta con teléfono que haya verificado su correo desde su sesión, sin enlace de migración. La consulta muestra `abierto: correo verificado por otra vía`. Entra por teléfono y conserva la sesión.
-2. En otro navegador, empieza por `/entrar` y detente cuando pida los textos. La consulta sigue mostrando `abierto` y el teléfono sigue sirviendo. Con una cuenta administrativa, repítelo deteniéndote en el MFA.
+2. En otro navegador, empieza por `/iniciar-sesion` y detente cuando pida los textos. La consulta sigue mostrando `abierto` y el teléfono sigue sirviendo. Con una cuenta administrativa, repítelo deteniéndote en el MFA dentro de la misma pantalla.
 3. Completa el acceso. La consulta muestra `cerrado: primer acceso central`.
 4. La sesión abierta por teléfono responde 401 en la siguiente petición. Entrar por teléfono responde lo mismo que con un teléfono inexistente.
 5. Con otra cuenta, completa dos accesos centrales a la vez en dos navegadores. Ambos deben funcionar y la fecha no debe cambiar después.
@@ -4633,7 +4634,7 @@ Las suites no se ejecutaron porque la instrucción de trabajo prohíbe ejecutar 
 
 1. Iniciar sesión de empresa y cliente en el host central; comprobar código de empresa, correo, contraseña y retorno al destino original.
 2. Abrir `/iniciar-sesion` y `/plataforma` en el host de plataforma; comprobar el flujo de operador, MFA y passkey. Confirmar que sus cookies y factores no sirven en el host central y viceversa.
-3. Abrir `/entrar` y `/verificacion-en-dos-pasos` en ambos hosts y comprobar que redirigen sin perder ruta, query, hash ni aviso/destino de retorno.
+3. Comprobar que `/entrar` y `/verificacion-en-dos-pasos` ya no están registradas y que el inicio y MFA funcionan solo mediante `/iniciar-sesion`.
 4. Confirmar que `/plataforma` sin sesión redirige al acceso en el mismo host y vuelve a la ruta de plataforma después de autenticar.
 5. Probar contraseña, MFA, aceptación de textos, activación y recuperación para cuentas de empresa. Verificar que Google de empresa requiere configuración y vínculo explícito.
 6. Probar sesiones de empresa (crear, renovar, cerrar actual y cerrar otras), cambios de contraseña y revocación.
@@ -4649,5 +4650,11 @@ El identificador puede ser el correo con el código de empresa o el nombre de us
 Google se mantiene como método opcional para cualquier clase de cuenta de empresa. El titular debe iniciar una vinculación autenticada y completar el consentimiento del proveedor; la coincidencia entre correo de Google y correo de Almacenity no crea vínculos ni permite entrar a una cuenta sin vínculo previo. El flujo de operador de plataforma conserva su contexto y factores separados; D297 no mezcla identidades de empresa y plataforma.
 
 **Cobertura añadida, pendiente de ejecución:** inicio central por correo y nombre de usuario; normalización y rechazo de nombre repetido en la misma empresa; creación de empleado sin correo, autenticación y cambio de contraseña; Google para empleados además de los roles ya cubiertos; aislamiento de las cuentas por empresa y de la vinculación explícita. No se ejecutaron pruebas ni herramientas de validación.
+
+### 8.36 URL canónica de acceso local (D298)
+
+En desarrollo se configura `CENTRAL_ORIGEN=http://localhost:5173`. La URL de acceso de empresa es `http://localhost:5173/iniciar-sesion`. En la web solo se registra `/iniciar-sesion`; `/entrar` y `/verificacion-en-dos-pasos` quedan sin ruta y MFA ocurre como parte del flujo de esa página. Las acciones de salir, cambiar contraseña, Google y retorno a una cuenta usan la ruta canónica. El host de plataforma independiente conserva `/iniciar-sesion` con el flujo de operador.
+
+La configuración local existente debe actualizarse manualmente; este cambio no modifica `.env`. Para verificarlo, reiniciar API y web y abrir la URL canónica. No se ejecutaron pruebas.
 
 **No se ejecutaron** pruebas, linters, compilación, Prettier ni comandos de base de datos. El cliente Prisma se regeneró desde el esquema actualizado con `npm run prisma:generate --workspace=@almacenity/api`; ese comando no se conectó a una base.
