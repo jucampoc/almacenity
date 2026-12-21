@@ -107,10 +107,6 @@ export function PaginaIniciarSesion() {
             </Link>
           </p>
         )}
-        <p className="mt-6 text-center text-cuerpo-pequeno text-texto-suave">
-          Si ya confirmaste tu correo o ya entraste por el acceso nuevo, entra con el código de tu
-          empresa y tu correo.
-        </p>
         {entradaCentral && new URL(entradaCentral).origin !== window.location.origin ? (
           <a href={entradaCentral} className={CLASES_ENLACE}>
             Entrar con código de empresa y correo
