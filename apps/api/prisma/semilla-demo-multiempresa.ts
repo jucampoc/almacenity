@@ -30,7 +30,7 @@ async function principal(): Promise<void> {
         await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(empresa.id)}, true)`;
         return sembrarCuentasDemo(tx, empresa.id, cuentas);
       });
-      console.log(`Empresa ${empresa.nombre} (${empresa.identificador}):`);
+      console.log(`Empresa ${datos.nombre} (${empresa.identificador}):`);
       console.table(
         cuentasSembradas.map(function ({ rol, nombreUsuario, creada }) {
           return {
