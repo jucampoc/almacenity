@@ -235,6 +235,19 @@ describe('aprovisionamiento de operadores', function () {
       expect(
         analizarArgumentos(['permisos', '--correo', 'ana@ejemplo.co', '--permisos', 'ninguno']),
       ).toEqual({ comando: 'permisos', correo: 'ana@ejemplo.co', permisos: [] });
+      expect(
+        analizarArgumentos([
+          'permisos',
+          '--correo',
+          'ana@ejemplo.co',
+          '--permisos',
+          'plataforma.desarrollador',
+        ]),
+      ).toEqual({
+        comando: 'permisos',
+        correo: 'ana@ejemplo.co',
+        permisos: ['plataforma.desarrollador'],
+      });
     });
 
     it.each([
@@ -254,6 +267,16 @@ describe('aprovisionamiento de operadores', function () {
           'plataforma.reclamos.ver,plataforma.empresas.ver',
         ],
         /función separada/,
+      ],
+      [
+        [
+          'permisos',
+          '--correo',
+          'a@b.co',
+          '--permisos',
+          'plataforma.desarrollador,plataforma.empresas.ver',
+        ],
+        /debe asignarse por separado/,
       ],
       [
         ['crear', '--correo', 'a@b.co', '--nombre', 'A', '--permisos', 'ninguno'],

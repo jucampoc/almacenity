@@ -8,6 +8,7 @@ import type {
   OperadorParaInicio,
 } from './autenticacion-plataforma.repository';
 import { AutenticacionPlataformaService } from './autenticacion-plataforma.service';
+import { PERMISOS_PLATAFORMA } from '../permisos/catalogo-permisos-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   MENSAJE_CREDENCIALES_PLATAFORMA,
@@ -24,6 +25,7 @@ interface Opciones {
   creada?: boolean;
   versionValidada?: number | null;
   falla?: 'buscar' | 'crear';
+  permisos?: string[];
 }
 
 describe('AutenticacionPlataformaService', function () {
@@ -119,6 +121,9 @@ describe('AutenticacionPlataformaService', function () {
           ...opciones.operador,
         });
       },
+      permisos: function () {
+        return Promise.resolve(opciones.permisos ?? []);
+      },
     } as unknown as AutenticacionPlataformaRepository;
     const sesiones = {
       crear: function (operadorId: number) {
@@ -163,6 +168,23 @@ describe('AutenticacionPlataformaService', function () {
     });
     expect(correos).toEqual(['ana@plataforma.co']);
     expect(llamadas).toEqual(['crear:5', 'validar:B']);
+  });
+
+  it('el permiso desarrollador concede en la sesión todos los permisos del catálogo', async function () {
+    const { servicio } = preparar({ permisos: ['plataforma.desarrollador'] });
+    const sesion = {
+      identificador: IDENTIFICADOR,
+      operadorId: 5,
+      versionCredencial: 3,
+      mfaCompletado: true,
+      venceEn: VENCE,
+    };
+
+    await expect(servicio.permisos(sesion)).resolves.toEqual(
+      PERMISOS_PLATAFORMA.filter(function (permiso) {
+        return permiso !== 'plataforma.desarrollador';
+      }),
+    );
   });
 
   it('cierra la sesión anterior del mismo navegador al iniciar otra', async function () {

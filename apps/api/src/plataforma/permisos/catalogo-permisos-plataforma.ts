@@ -15,7 +15,10 @@ export const PERMISOS_PLATAFORMA = [
   'plataforma.cola_correo.reanudar',
   'plataforma.rechazos_telefono.ver',
   'plataforma.dominios.gestionar',
+  'plataforma.desarrollador',
 ] as const;
+
+export const PERMISO_DESARROLLADOR_PLATAFORMA = 'plataforma.desarrollador';
 
 export type PermisoPlataforma = (typeof PERMISOS_PLATAFORMA)[number];
 

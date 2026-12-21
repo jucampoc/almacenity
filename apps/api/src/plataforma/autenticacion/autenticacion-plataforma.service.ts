@@ -5,6 +5,10 @@ import type { AccionAuditada } from '../../comun/decoradores/plataforma.decorato
 import { RechazosSoporteService } from '../rechazos-soporte/rechazos-soporte.service';
 import { disponible } from '../disponibilidad';
 import {
+  PERMISO_DESARROLLADOR_PLATAFORMA,
+  PERMISOS_PLATAFORMA,
+} from '../permisos/catalogo-permisos-plataforma';
+import {
   hashDeIdentificadorSesion,
   SesionesPlataformaService,
   type SesionOperadorValida,
@@ -120,6 +124,12 @@ export class AutenticacionPlataformaService {
     const repositorio = this.repositorio;
     return disponible(function () {
       return repositorio.permisos(sesion.operadorId, sesion.versionCredencial);
+    }).then(function (permisos) {
+      return permisos.includes(PERMISO_DESARROLLADOR_PLATAFORMA)
+        ? PERMISOS_PLATAFORMA.filter(function (permiso) {
+            return permiso !== PERMISO_DESARROLLADOR_PLATAFORMA;
+          })
+        : permisos;
     });
   }
 

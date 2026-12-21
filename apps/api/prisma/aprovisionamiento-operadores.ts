@@ -170,6 +170,11 @@ export function analizarPermisos(valor: string): string[] {
       `Permisos no reconocidos. Usa "ninguno" o una lista separada por comas de: ${PERMISOS_PLATAFORMA.join(', ')}.`,
     );
   }
+  if (permisos.includes('plataforma.desarrollador') && permisos.length > 1) {
+    throw new ErrorAprovisionamiento(
+      'El permiso de desarrollador concede acceso total y debe asignarse por separado.',
+    );
+  }
   if (combinaDominios(permisos)) {
     throw new ErrorAprovisionamiento(
       'La verificación de dominios es una función separada: usa un operador sin ningún otro permiso.',
