@@ -106,12 +106,23 @@ describe('aceptaciones del acceso central', function () {
   it('sin textos configurados responde 503 sin consultar la base', async function () {
     const repositorio = { pendientes: jest.fn() };
     const servicio = new AceptacionesAccesoService(
-      { textos: null } as unknown as TextosLegalesService,
+      { textos: null, permitePruebasSinTextos: false } as unknown as TextosLegalesService,
       repositorio as unknown as AceptacionesAccesoRepository,
     );
     await expect(servicio.exigir(CUENTA, ACEPTADAS)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
     );
     expect(repositorio.pendientes).not.toHaveBeenCalled();
+  });
+
+  it('en desarrollo permite acceso de prueba sin textos legales configurados', async function () {
+    const repositorio = { pendientes: jest.fn() };
+    const servicio = new AceptacionesAccesoService(
+      { textos: null, permitePruebasSinTextos: true } as unknown as TextosLegalesService,
+      repositorio as unknown as AceptacionesAccesoRepository,
+    );
+    expect(servicio.exigirTextos()).toEqual([]);
+    await expect(servicio.exigir(CUENTA)).resolves.toBeUndefined();
+    expect(repositorio.pendientes).toHaveBeenCalledWith(CUENTA, []);
   });
 });

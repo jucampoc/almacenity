@@ -101,12 +101,14 @@ export function leerTextoPromociones(
 export class TextosLegalesService {
   readonly textos: TextoLegal[] | null;
   readonly promociones: TextoPromociones | null;
+  readonly permitePruebasSinTextos: boolean;
 
   constructor(configuracion: ConfigService) {
     function leer(variable: string): string | undefined {
       return configuracion.get<string>(variable);
     }
     const produccion = configuracion.get<string>('NODE_ENV') === 'production';
+    this.permitePruebasSinTextos = configuracion.get<string>('NODE_ENV') === 'development';
     this.textos = leerTextosLegales(leer, produccion);
     this.promociones = leerTextoPromociones(leer, produccion);
   }

@@ -18,6 +18,9 @@ export class AceptacionesAccesoService {
   exigirTextos(): TextoLegal[] {
     const textos = this.textosLegales.textos;
     if (!textos) {
+      if (this.textosLegales.permitePruebasSinTextos) {
+        return [];
+      }
       throw new ServiceUnavailableException(MENSAJE_ACCESO_SIN_TEXTOS);
     }
     return textos;

@@ -4,9 +4,9 @@ Las semillas de demostración solo operan en desarrollo y rechazan bases remotas
 
 ## Preparación
 
-1. Configura las variables que aparecen en `apps/api/.env.demo.example` en `apps/api/.env`.
+1. Configura en `apps/api/.env` las contraseñas de demo que aparecen en `apps/api/.env.demo.example`.
 2. Asigna a cada `SEMILLA_DEMO_CONTRASENA_*` una contraseña distinta (8–72 caracteres). La misma cuenta demo conserva su contraseña al repetir una semilla; cambiar una variable no la actualiza.
-3. Mantén `CENTRAL_ORIGEN` y `DOMINIO_PUBLICO` en localhost.
+3. Mantén `CENTRAL_ORIGEN` y `DOMINIO_PUBLICO` en localhost. Las cuatro variables de textos legales son opcionales en `NODE_ENV=development`; si no existen, el inicio de sesión de prueba no pide aceptaciones. Esta omisión solo aplica al desarrollo local.
 
 ## Empresa principal con datos de demostración
 
