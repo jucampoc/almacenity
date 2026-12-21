@@ -93,27 +93,22 @@ export class GestionMfaService {
   private propia(actual: SesionMfaActual): Gestion {
     const { usuario, sesionCuenta, peticion } = actual;
     const cuenta = { empresaId: usuario.empresaId, usuarioId: usuario.sub };
-    if (sesionCuenta) {
-      return {
-        cuenta,
-        peticion,
-        acceso: {
-          metodo: 'central',
-          empresaId: sesionCuenta.empresaId,
-          usuarioId: sesionCuenta.usuarioId,
-          codigoEmpresa: sesionCuenta.codigoEmpresa,
-          seguro: sesionCuenta.seguro,
-          cookies: peticion.cookies,
-          agente: peticion.agente,
-        },
-        webauthn: this.contexto.webauthnCentral(),
-      };
+    if (!sesionCuenta) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
     }
     return {
       cuenta,
       peticion,
-      acceso: { metodo: 'heredado', empresaId: cuenta.empresaId, usuarioId: cuenta.usuarioId },
-      webauthn: this.contexto.webauthnHeredado(peticion.hostname, peticion.origen),
+      acceso: {
+        metodo: 'central',
+        empresaId: sesionCuenta.empresaId,
+        usuarioId: sesionCuenta.usuarioId,
+        codigoEmpresa: sesionCuenta.codigoEmpresa,
+        seguro: sesionCuenta.seguro,
+        cookies: peticion.cookies,
+        agente: peticion.agente,
+      },
+      webauthn: this.contexto.webauthnCentral(),
     };
   }
 

@@ -8,12 +8,7 @@ import {
 import type { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { ThrottlerModuleOptions, ThrottlerStorage } from '@nestjs/throttler';
-import {
-  GuardAltasPorIp,
-  GuardFallosPorIp,
-  InterceptorAltas,
-  InterceptorFallos,
-} from './fallos-por-ip';
+import { GuardAltasPorIp, InterceptorAltas } from './fallos-por-ip';
 import {
   GuardPedidosEmpleado,
   GuardPedidosPorCliente,
@@ -22,28 +17,17 @@ import {
 } from './pedidos-por-cliente';
 
 export const LIMITE_GENERAL = 'general';
-export const LIMITE_POR_IDENTIDAD = 'intentosPorIdentidad';
 export const LIMITE_PUBLICO = 'publico';
 
 export const UN_MINUTO_MS = 60_000;
 
 export const LIMITES_POR_DEFECTO = {
   peticionesPorMinuto: 1000,
-  intentosPorIdentidadPorMinuto: 5,
   publicoPorMinuto: 120,
 };
 
-const CLAVE_LIMITAR_INTENTOS = 'limitarIntentos';
 const CLAVE_LIMITE_PUBLICO = 'limitePublico';
 const reflector = new Reflector();
-
-export function LimitarIntentos() {
-  return applyDecorators(
-    SetMetadata(CLAVE_LIMITAR_INTENTOS, true),
-    UseGuards(GuardFallosPorIp),
-    UseInterceptors(InterceptorFallos),
-  );
-}
 
 export function LimitarAltas() {
   return applyDecorators(UseGuards(GuardAltasPorIp), UseInterceptors(InterceptorAltas));
@@ -71,25 +55,8 @@ function tieneMarca(contexto: ExecutionContext, clave: string): boolean {
   );
 }
 
-function sinLimiteDeIntentos(contexto: ExecutionContext): boolean {
-  return !tieneMarca(contexto, CLAVE_LIMITAR_INTENTOS);
-}
-
 function sinLimitePublico(contexto: ExecutionContext): boolean {
   return !tieneMarca(contexto, CLAVE_LIMITE_PUBLICO);
-}
-
-export function normalizarTelefono(valor: unknown): string {
-  return typeof valor === 'string' ? valor.replace(/\s+/g, '') : '';
-}
-
-interface SolicitudConIp {
-  ip?: string;
-  body?: { telefono?: unknown };
-}
-
-export function trackerPorIpYTelefono(solicitud: SolicitudConIp): string {
-  return `${solicitud.ip ?? ''}|${normalizarTelefono(solicitud.body?.telefono)}`;
 }
 
 function claveGeneral(_contexto: ExecutionContext, tracker: string, nombre: string): string {
@@ -124,17 +91,6 @@ export function crearOpcionesLimites(
           LIMITES_POR_DEFECTO.peticionesPorMinuto,
         ),
         generateKey: claveGeneral,
-      },
-      {
-        name: LIMITE_POR_IDENTIDAD,
-        ttl: UN_MINUTO_MS,
-        limit: leerLimite(
-          configuracion,
-          'LIMITE_INTENTOS_POR_TELEFONO',
-          LIMITES_POR_DEFECTO.intentosPorIdentidadPorMinuto,
-        ),
-        skipIf: sinLimiteDeIntentos,
-        getTracker: trackerPorIpYTelefono,
       },
       {
         name: LIMITE_PUBLICO,

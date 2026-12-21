@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { CorreoModule } from '../comun/correo/correo.module';
 import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { AutenticacionGuard } from '../comun/guards/autenticacion.guard';
@@ -69,8 +67,6 @@ import { CapacidadCorreoService } from './capacidad-correo/capacidad-correo.serv
 import { DeteccionAccesosService } from './deteccion-accesos/deteccion-accesos.service';
 import { DeteccionesAccesoRepository } from './deteccion-accesos/detecciones-acceso.repository';
 import { LimitesCuentasService } from './limites-cuentas/limites-cuentas.service';
-import { MigracionCuentasRepository } from './migracion-cuentas/migracion-cuentas.repository';
-import { MigracionCuentasService } from './migracion-cuentas/migracion-cuentas.service';
 import { AutenticadorSesionCuenta } from './sesiones/autenticador-sesion-cuenta.service';
 import { OrigenCentralService } from './sesiones/origen-central.service';
 import { SesionesCuentaController } from './sesiones/sesiones-cuenta.controller';
@@ -98,17 +94,6 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     CorreoModule,
     EmpresaPublicaModule,
     TareasCuentasModule,
-    JwtModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: function (configuracion: ConfigService) {
-        return {
-          secret: configuracion.getOrThrow<string>('JWT_SECRETO'),
-          signOptions: {
-            expiresIn: configuracion.getOrThrow<JwtSignOptions['expiresIn']>('JWT_EXPIRACION'),
-          },
-        };
-      },
-    }),
   ],
   controllers: [
     SeguridadController,
@@ -185,8 +170,6 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     ContextoMfaService,
     IngresosMfaService,
     GestionMfaService,
-    MigracionCuentasService,
-    MigracionCuentasRepository,
     { provide: APP_GUARD, useClass: GuardLimites },
     LimitesOperacionesService,
     { provide: APP_GUARD, useClass: GuardLimiteOperacion },

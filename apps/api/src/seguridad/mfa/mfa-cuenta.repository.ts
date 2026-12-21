@@ -10,7 +10,7 @@ import type { Transaccion } from '../seguridad.repository';
 import type { ContrasenaVerificada } from '../sesiones/sesiones-cuenta.repository';
 import { MAXIMO_FALLOS_CODIGOS, type CodigoGuardado } from './codigos-guardados';
 
-export type MetodoIngreso = 'central' | 'heredado';
+export type MetodoIngreso = 'central';
 export type TipoDesafio = 'registro' | 'autenticacion';
 
 export interface IngresoVigente {

@@ -8,11 +8,7 @@ import {
 } from '../../plataforma/verificacion-correo/token-verificacion';
 import type { Transaccion } from '../seguridad.repository';
 import { EnlacesCuentaRepository, type EnlaceBloqueado } from './enlaces-cuenta.repository';
-import {
-  normalizarCorreoCuenta,
-  PROPOSITO_MIGRACION,
-  PROPOSITOS_ACTIVACION,
-} from './vigencias-enlaces';
+import { normalizarCorreoCuenta, PROPOSITOS_ACTIVACION } from './vigencias-enlaces';
 
 export interface SolicitudEnlace {
   empresaId: number;
@@ -101,9 +97,6 @@ export class EnlacesCuentaService {
         }
         if (solicitud.proposito === 'restablecimiento_contrasena' && !cuenta.correoVerificadoEn) {
           throw new EnlaceNoEmitido('correo_sin_verificar');
-        }
-        if (solicitud.proposito === PROPOSITO_MIGRACION && cuenta.correoVerificadoEn) {
-          throw new EnlaceNoEmitido('correo_verificado');
         }
         correo = actual;
       }
@@ -196,10 +189,7 @@ async function aplicar(
   if (actual !== enlace.correo) {
     return false;
   }
-  if (enlace.proposito === PROPOSITO_MIGRACION && cuenta.correoVerificadoEn) {
-    return false;
-  }
-  if (activacion || enlace.proposito === PROPOSITO_MIGRACION) {
+  if (activacion) {
     await repositorio.verificarCorreo(tx, solicitud.empresaId, cuenta.id);
     return true;
   }

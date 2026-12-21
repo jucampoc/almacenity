@@ -187,6 +187,34 @@ export class SesionesCuentaRepository {
     });
   }
 
+  async sigueAbierta(
+    empresaId: number,
+    sesionId: number,
+    usuarioId: number,
+    textos: TextoLegal[],
+  ): Promise<{ mfaVerificado: boolean } | null> {
+    return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
+      const filas = await tx.$queryRaw<{ mfaVerificado: boolean }[]>`
+        SELECT s.mfa_verificado_en IS NOT NULL AS "mfaVerificado"
+        FROM sesiones_cuenta s
+        JOIN usuarios u ON u.empresa_id = s.empresa_id AND u.id = s.usuario_id
+        WHERE s.id = ${sesionId}
+          AND s.empresa_id = ${empresaId}
+          AND s.usuario_id = ${usuarioId}
+          AND s.cerrada_en IS NULL
+          AND now() < s.vence_en
+          AND now() < s.ultima_actividad_en + interval '60 minutes'
+          AND u.activo
+          AND u.version_credencial = s.version_credencial`;
+      const sesion = filas[0];
+      if (!sesion) {
+        return null;
+      }
+      const pendientes = await textosPendientes(tx, { empresaId, usuarioId }, textos);
+      return pendientes.length === 0 ? sesion : null;
+    });
+  }
+
   listarAbiertas(empresaId: number, usuarioId: number): Promise<SesionCuentaListada[]> {
     return this.prisma.enEmpresaDeSesion(empresaId, function (tx) {
       return tx.$queryRaw<SesionCuentaListada[]>`
@@ -246,8 +274,7 @@ export class SesionesCuentaRepository {
   async revocarCuenta(empresaId: number, usuarioId: number, tx?: Transaccion): Promise<boolean> {
     async function revocar(cliente: Transaccion): Promise<boolean> {
       const filas = await cliente.$executeRaw`
-        UPDATE usuarios SET version_credencial = version_credencial + 1,
-          version_minima_token = version_credencial + 1
+        UPDATE usuarios SET version_credencial = version_credencial + 1
         WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
       return filas === 1;
     }

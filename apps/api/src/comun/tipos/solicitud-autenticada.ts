@@ -1,14 +1,12 @@
 import type { Request } from 'express';
-import type { CargaToken, ClaseUsuario, Permiso, RolAsignado } from '@almacenity/tipos';
+import type { ClaseUsuario, IdentidadAutenticada, Permiso, RolAsignado } from '@almacenity/tipos';
 
-export interface UsuarioAutenticado extends CargaToken {
+export interface UsuarioAutenticado extends IdentidadAutenticada {
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;
   permisos: Permiso[];
   empresaSuspendida?: boolean;
   versionCredencial?: number;
-  versionMinimaToken?: number;
-  accesoHeredadoCerrado?: boolean;
 }
 
 export interface SesionDeCuenta {

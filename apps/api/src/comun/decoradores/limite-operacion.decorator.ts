@@ -24,8 +24,7 @@ export const OPERACIONES_CON_IDENTIFICADOR = OPERACIONES_SENSIBLES.filter(functi
   return operacion !== 'activacion';
 });
 
-export type TipoIdentificadorLimite =
-  'cuenta' | 'operador' | 'correo_empresa' | 'correo_operador' | 'telefono';
+export type TipoIdentificadorLimite = 'cuenta' | 'operador' | 'correo_empresa' | 'correo_operador';
 
 export const CLAVE_IDENTIFICADOR_LIMITE = 'identificadorLimite';
 

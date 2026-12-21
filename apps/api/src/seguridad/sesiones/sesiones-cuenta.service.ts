@@ -100,6 +100,15 @@ export class SesionesCuentaService {
     );
   }
 
+  sigueAbierta(sesion: SesionDeCuenta): Promise<{ mfaVerificado: boolean } | null> {
+    return this.repositorio.sigueAbierta(
+      sesion.empresaId,
+      sesion.id,
+      sesion.usuarioId,
+      this.aceptaciones.exigirTextos(),
+    );
+  }
+
   async listar(sesion: SesionDeCuenta): Promise<SesionPropia[]> {
     const sesiones = await this.repositorio.listarAbiertas(sesion.empresaId, sesion.usuarioId);
     return sesiones.map(function (abierta) {

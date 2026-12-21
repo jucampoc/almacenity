@@ -20,14 +20,13 @@ import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { EnlacesCuentaService } from '../enlaces/enlaces-cuenta.service';
 import { LimitesEnlacesService, type DatosConsumoEnlace } from '../enlaces/limites-enlaces.service';
 import { MENSAJE_ENLACE_NO_VALIDO } from '../enlaces/mensajes-enlaces';
-import { PROPOSITO_MIGRACION } from '../enlaces/vigencias-enlaces';
 import { IngresosMfaService } from '../mfa/ingresos-mfa.service';
 import { cookieDeSesionCuenta, nombreCookieSesionCuenta } from '../sesiones/reglas-sesiones';
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import { CentralCuentasService, type ContextoCentral } from './central-cuentas.service';
 import {
   CuentasRepository,
-  PROPOSITOS_ACEPTACION_CUENTA,
+  PROPOSITOS_INVITACION_CUENTA,
   type RequisitosCuenta,
 } from './cuentas.repository';
 import {
@@ -150,20 +149,19 @@ export class ActivacionService {
     const enlaces = this.enlaces;
     const aceptada = await repositorio.enEmpresa<Aceptada | null>(empresa.id, async function (tx) {
       const consumido = await enlaces.consumir(
-        { empresaId: empresa.id, proposito: PROPOSITOS_ACEPTACION_CUENTA, token: solicitud.token },
+        { empresaId: empresa.id, proposito: PROPOSITOS_INVITACION_CUENTA, token: solicitud.token },
         tx,
       );
       if (!consumido) {
         return null;
       }
-      const activada = consumido.proposito === PROPOSITO_MIGRACION;
       await repositorio.fijarDatosActivacion(
         tx,
         empresa.id,
         consumido.usuarioId,
         nombre,
         hash,
-        activada,
+        false,
       );
       await repositorio.registrarAceptaciones(tx, empresa.id, consumido.usuarioId, [
         { finalidad: 'terminos', version: versionTerminos },
@@ -174,7 +172,7 @@ export class ActivacionService {
         throw new Error('La cuenta invitada desapareció durante la activación.');
       }
       const mfa = exigeMfa(requisitos);
-      if (!activada && !mfa && !(await repositorio.activar(tx, empresa.id, consumido.usuarioId))) {
+      if (!mfa && !(await repositorio.activar(tx, empresa.id, consumido.usuarioId))) {
         throw new Error('No se pudo activar la cuenta invitada.');
       }
       return { usuarioId: consumido.usuarioId, requiereMfa: mfa };

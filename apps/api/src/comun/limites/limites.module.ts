@@ -11,7 +11,6 @@ import { AlmacenSolicitudesCompartido, generalCompartido } from './almacen-solic
 import { crearOpcionesLimites } from './limites';
 import { RegistroPedidos, RegistroPedidosEmpleado } from './pedidos-por-cliente';
 import { RegistroAltas } from './registro-altas';
-import { RegistroFallos } from './registro-fallos';
 
 @Module({
   imports: [
@@ -32,10 +31,9 @@ import { RegistroFallos } from './registro-fallos';
       },
     }),
   ],
-  providers: [RegistroFallos, RegistroAltas, RegistroPedidos, RegistroPedidosEmpleado],
+  providers: [RegistroAltas, RegistroPedidos, RegistroPedidosEmpleado],
   exports: [
     ThrottlerModule,
-    RegistroFallos,
     RegistroAltas,
     RegistroPedidos,
     RegistroPedidosEmpleado,

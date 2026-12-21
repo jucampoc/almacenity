@@ -67,10 +67,6 @@ export const PROPOSITOS_INVITACION_CUENTA: readonly PropositoEnlaceCuenta[] = [
   'invitacion_primer_administrador',
   'invitacion_empleado',
 ];
-export const PROPOSITOS_ACEPTACION_CUENTA: readonly PropositoEnlaceCuenta[] = [
-  ...PROPOSITOS_INVITACION_CUENTA,
-  'migracion_cuenta',
-];
 
 @Injectable()
 export class CuentasRepository {
@@ -144,12 +140,10 @@ export class CuentasRepository {
         FROM enlaces_cuenta l
         JOIN usuarios u ON u.empresa_id = l.empresa_id AND u.id = l.usuario_id
         WHERE l.empresa_id = ${empresaId} AND l.token_hash = ${tokenHash}
-          AND l.proposito::text = ANY (${PROPOSITOS_ACEPTACION_CUENTA as string[]}::text[])
+          AND l.proposito::text = ANY (${PROPOSITOS_INVITACION_CUENTA as string[]}::text[])
           AND l.usado_en IS NULL AND l.invalidado_en IS NULL AND now() < l.vence_en
           AND lower(btrim(u.correo)) = l.correo
-          AND CASE WHEN l.proposito = 'migracion_cuenta'
-            THEN u.activo AND u.activada_en IS NOT NULL AND u.correo_verificado_en IS NULL
-            ELSE u.activada_en IS NULL END`;
+          AND u.activada_en IS NULL`;
       const fila = filas[0];
       if (!fila) {
         return null;
@@ -234,8 +228,7 @@ export class CuentasRepository {
     contrasenaHash: string,
   ): Promise<void> {
     await tx.$executeRaw`
-      UPDATE usuarios SET contrasena_hash = ${contrasenaHash},
-        version_minima_token = version_credencial + 1, actualizado_en = now()
+      UPDATE usuarios SET contrasena_hash = ${contrasenaHash}, actualizado_en = now()
       WHERE empresa_id = ${empresaId} AND id = ${usuarioId}`;
   }
 

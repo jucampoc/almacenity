@@ -1,6 +1,5 @@
 import type { Request } from 'express';
 import type { TipoIdentificadorLimite } from '../../comun/decoradores/limite-operacion.decorator';
-import { normalizarTelefono } from '../../comun/limites/limites';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { normalizarCorreoOperador } from '../../plataforma/autenticacion/contrasena-operador';
 import type { SesionPlataformaActual } from '../../plataforma/autenticacion/solicitud-plataforma';
@@ -27,10 +26,6 @@ export function identificadorDe(
   }
   if (tipo === 'operador') {
     return sesionPlataforma ? JSON.stringify(['operador', sesionPlataforma.operadorId]) : null;
-  }
-  if (tipo === 'telefono') {
-    const telefono = normalizarTelefono(body?.telefono);
-    return telefono ? JSON.stringify(['telefono', telefono]) : null;
   }
   const correo = texto(body?.correo);
   if (!correo) {

@@ -6,27 +6,16 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { verificarContrasenaCuenta } from './contrasenas/contrasena-cuenta';
 import {
   calcularPermisosDeRol,
-  type CargaTokenConMfa,
   type FiltroUsuarios,
   type PerfilPropio,
-  type RespuestaInicioSesion,
   type SolicitudActualizarPerfil,
   type SolicitudActualizarUsuario,
-  type SolicitudInicioSesion,
   type UsuarioResumen,
 } from '@almacenity/tipos';
-import { requiereMfa } from '@almacenity/tipos';
-import type { ResultadoInicioSesion } from '@almacenity/tipos';
-import { ClaseUsuario, type Usuario } from '../generated/prisma/client';
+import { ClaseUsuario } from '../generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from '../comun/mensajes';
-import {
-  excepcionEmpresaSuspendida,
-  puedeEntrarConEmpresaSuspendida,
-} from '../comun/suspension/empresa-suspendida';
 import {
   conRechazoRegistrado,
   TelefonoClienteNoDisponibleException,
@@ -37,7 +26,6 @@ import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restric
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { MENSAJE_ROL_INEXISTENTE } from './roles/roles.service';
 import { exigirAdministracionDeEmpresa, MENSAJE_ROL_DE_DESARROLLADOR } from './administracion';
-import { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import {
   SeguridadRepository,
   type Transaccion,
@@ -45,44 +33,9 @@ import {
   type UsuarioParaCambio,
 } from './seguridad.repository';
 
-const HASH_SIMULADO = '$2b$10$mEAl1vy8yY9Yzadfaq944.kFrkIovhk/qCgDQTskVB722i/UCG.Ai';
-const MENSAJE_CREDENCIALES_INVALIDAS = 'Credenciales inválidas';
 export const MENSAJE_SOLO_DESARROLLADOR =
   'Solo un desarrollador puede crear o modificar usuarios desarrolladores';
 export const MENSAJE_ULTIMO_DESARROLLADOR = 'Debe quedar al menos un desarrollador activo';
-
-const MAXIMO_ID_TOKEN = 2147483647;
-
-const VERSION_INICIAL = 1;
-
-export interface SesionDelToken {
-  sub: number;
-  empresaId: number;
-  mfa: boolean;
-  vc: number | null;
-}
-
-function esIdValido(valor: unknown): valor is number {
-  return (
-    typeof valor === 'number' && Number.isInteger(valor) && valor > 0 && valor <= MAXIMO_ID_TOKEN
-  );
-}
-
-export function sesionDeLaCarga(carga: unknown): SesionDelToken | null {
-  if (typeof carga !== 'object' || carga === null) {
-    return null;
-  }
-  const { sub, empresaId, mfa, vc } = carga as Record<string, unknown>;
-  if (!esIdValido(sub) || !esIdValido(empresaId)) {
-    return null;
-  }
-  return {
-    sub,
-    empresaId,
-    mfa: mfa === true,
-    vc: typeof vc === 'number' && Number.isInteger(vc) ? vc : null,
-  };
-}
 
 interface RolResuelto {
   clase: ClaseUsuario;
@@ -217,65 +170,12 @@ export function aResumen(usuario: UsuarioConRol): UsuarioResumen {
 export class SeguridadService {
   constructor(
     private readonly repositorio: SeguridadRepository,
-    private readonly jwt: JwtService,
-    private readonly ingresosMfa: IngresosMfaService,
   ) {}
-
-  async iniciarSesion(
-    solicitud: SolicitudInicioSesion,
-    empresaId: number,
-    empresaSuspendida = false,
-  ): Promise<ResultadoInicioSesion> {
-    const usuario = await this.repositorio.buscarUsuarioPorTelefonoEnEmpresaPublica(
-      empresaId,
-      solicitud.telefono,
-    );
-    const { valida: contrasenaValida } = await verificarContrasenaCuenta(
-      solicitud.contrasena,
-      usuario?.contrasenaHash ?? HASH_SIMULADO,
-    );
-    if (!usuario || !usuario.activo || !contrasenaValida) {
-      throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
-    }
-    if (empresaSuspendida && !puedeEntrarConEmpresaSuspendida(usuario.clase)) {
-      throw excepcionEmpresaSuspendida();
-    }
-    const vigente = await this.obtenerUsuarioVigente(usuario.id, empresaId);
-    if (!vigente || vigente.accesoHeredadoCerrado) {
-      throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
-    }
-    if (requiereMfa(vigente.clase, vigente.permisos)) {
-      const ingreso = await this.ingresosMfa.crear({
-        empresaId,
-        usuarioId: usuario.id,
-        metodo: 'heredado',
-      });
-      if (!ingreso) {
-        throw new UnauthorizedException(MENSAJE_CREDENCIALES_INVALIDAS);
-      }
-      return { mfa: ingreso };
-    }
-    return this.emitirSesion(usuario);
-  }
 
   private guardarRechazo(empresaId: number): (rechazo: RechazoTelefono) => Promise<void> {
     const repositorio = this.repositorio;
     return function (rechazo) {
       return repositorio.registrarRechazoTelefono(empresaId, rechazo);
-    };
-  }
-
-  private async emitirSesion(usuario: Usuario): Promise<RespuestaInicioSesion> {
-    const carga: CargaTokenConMfa = {
-      sub: usuario.id,
-      nombre: usuario.nombre,
-      empresaId: usuario.empresaId,
-      vc: usuario.versionCredencial,
-    };
-    const tokenAcceso = await this.jwt.signAsync(carga);
-    return {
-      tokenAcceso,
-      usuario: { id: usuario.id, nombre: usuario.nombre, clase: usuario.clase },
     };
   }
 
@@ -294,37 +194,8 @@ export class SeguridadService {
           permisos: calcularPermisosDeRol(usuario.clase, usuario.permisos),
           empresaSuspendida: usuario.empresaSuspendida,
           versionCredencial: usuario.versionCredencial,
-          versionMinimaToken: usuario.versionMinimaToken,
-          accesoHeredadoCerrado: usuario.accesoHeredadoCerrado,
         }
       : null;
-  }
-
-  async validarSesion(token: string): Promise<UsuarioAutenticado | null> {
-    let carga: unknown;
-    try {
-      carga = await this.jwt.verifyAsync<object>(token);
-    } catch {
-      return null;
-    }
-    const sesion = sesionDeLaCarga(carga);
-    if (sesion === null) {
-      return null;
-    }
-    const vigente = await this.obtenerUsuarioVigente(sesion.sub, sesion.empresaId);
-    if (!vigente || vigente.empresaId !== sesion.empresaId || vigente.accesoHeredadoCerrado) {
-      return null;
-    }
-    if ((sesion.vc ?? VERSION_INICIAL) < (vigente.versionMinimaToken ?? VERSION_INICIAL)) {
-      return null;
-    }
-    if (
-      requiereMfa(vigente.clase, vigente.permisos) &&
-      (!sesion.mfa || sesion.vc !== vigente.versionCredencial)
-    ) {
-      return null;
-    }
-    return vigente;
   }
 
   async obtenerPerfil(id: number, empresaId: number): Promise<PerfilPropio> {

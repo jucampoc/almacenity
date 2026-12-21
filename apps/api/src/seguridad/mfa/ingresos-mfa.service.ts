@@ -174,16 +174,7 @@ export class IngresosMfaService {
         webauthn: this.contexto.webauthnCentral(),
       };
     }
-    if (!(await this.contexto.esHostDeEmpresa(peticion.hostname, ingreso.empresaId))) {
-      throw ingresoInvalido();
-    }
-    return {
-      ingreso,
-      cuenta,
-      datos,
-      acceso: { metodo: 'heredado', empresaId: ingreso.empresaId, usuarioId: ingreso.usuarioId },
-      webauthn: this.contexto.webauthnHeredado(peticion.hostname, peticion.origen),
-    };
+    throw ingresoInvalido();
   }
 
   private exigirEnrolamiento(resuelto: IngresoResuelto): void {
@@ -228,7 +219,7 @@ export class IngresosMfaService {
     }
     await this.limites.registrarExito(intento);
     const { acceso, datos } = resuelto;
-    if (acceso.metodo === 'central' && datos.correo) {
+    if (datos.correo) {
       await this.limites.registrarExito({
         operacion: 'inicio_sesion',
         ip: peticion.ip,

@@ -5,20 +5,12 @@ import {
   HttpCode,
   Param,
   Patch,
-  Post,
   Put,
   Query,
-  UseGuards,
 } from '@nestjs/common';
-import { EmpresaDelHost } from '../comun/empresa-publica/empresa-publica.decorator';
-import { EmpresaPublicaGuard } from '../comun/empresa-publica/empresa-publica.guard';
-import type { EmpresaPublica } from '../comun/empresa-publica/empresa-publica.repository';
-import { Publico } from '../comun/decoradores/publico.decorator';
 import { SesionCuenta } from '../comun/decoradores/sesion-cuenta.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
-import { esEmpresaSuspendida } from '../comun/suspension/empresa-suspendida';
-import { LimitarIntentos } from '../comun/limites/limites';
-import type { PerfilPropio, ResultadoInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type { PerfilPropio, UsuarioResumen } from '@almacenity/tipos';
 import type { UsuarioAutenticado } from '../comun/tipos/solicitud-autenticada';
 import { Permiso } from '../comun/decoradores/permiso.decorator';
 import { VALIDAR_ID } from '../comun/validacion/validar-id';
@@ -26,7 +18,6 @@ import { UsuarioActual } from '../comun/decoradores/usuario-actual.decorator';
 import { ActualizarPerfilDto } from './dto/actualizar-perfil.dto';
 import { ActualizarUsuarioDto } from './dto/actualizar-usuario.dto';
 import { CambiarContrasenaDto } from './dto/cambiar-contrasena.dto';
-import { IniciarSesionDto } from './dto/iniciar-sesion.dto';
 import { ListarUsuariosDto } from './dto/listar-usuarios.dto';
 import { CambioContrasenaService } from './cuentas/cambio-contrasena.service';
 import { SeguridadService } from './seguridad.service';
@@ -41,20 +32,6 @@ export class SeguridadController {
     private readonly servicio: SeguridadService,
     private readonly cambioContrasena: CambioContrasenaService,
   ) {}
-
-  @Publico()
-  @LimitarIntentos()
-  @UseGuards(EmpresaPublicaGuard)
-  @LimiteOperacion('inicio_sesion')
-  @IdentificadorLimite('telefono')
-  @Post('iniciar-sesion')
-  @HttpCode(200)
-  iniciarSesion(
-    @Body() solicitud: IniciarSesionDto,
-    @EmpresaDelHost() empresa: EmpresaPublica,
-  ): Promise<ResultadoInicioSesion> {
-    return this.servicio.iniciarSesion(solicitud, empresa.id, esEmpresaSuspendida(empresa));
-  }
 
   @SoloSesion()
   @Get('perfil')
