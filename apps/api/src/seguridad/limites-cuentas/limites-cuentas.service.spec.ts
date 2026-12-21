@@ -99,6 +99,14 @@ describe('LimitesCuentasService', function () {
     );
   });
 
+  it('usa umbrales amplios para las operaciones de prueba en desarrollo', async function () {
+    const { servicio } = servicioConReloj({ NODE_ENV: 'development' });
+    expect(servicio.umbrales.verificacion_mfa).toEqual({ ip: 100_000, operacion: null });
+    await expect(
+      servicio.exigir({ ...INTENTO, operacion: 'verificacion_mfa' }),
+    ).resolves.toBeUndefined();
+  });
+
   it.each(['0', '-3', '1.5', 'muchos'])('rechaza el umbral %s al iniciar', function (valor) {
     expect(function () {
       return new LimitesCuentasService(

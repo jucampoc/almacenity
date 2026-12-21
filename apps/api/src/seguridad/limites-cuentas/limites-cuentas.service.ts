@@ -54,15 +54,28 @@ export class DemasiadosIntentosCuenta extends HttpException {
 
 type Umbrales = Record<OperacionLimitada, Record<AmbitoConfigurable, number | null>>;
 
-function leerUmbrales(configuracion: ConfigService): Umbrales {
+const LIMITE_PRUEBAS_DESARROLLO = 100_000;
+
+function umbralConfigurado(
+  configuracion: ConfigService,
+  variable: string,
+  desarrollo: boolean,
+): number | null {
+  return (
+    leerUmbral(variable, configuracion.get<string>(variable)) ??
+    (desarrollo ? LIMITE_PRUEBAS_DESARROLLO : null)
+  );
+}
+
+function leerUmbrales(configuracion: ConfigService, desarrollo: boolean): Umbrales {
   const umbrales = {} as Umbrales;
   for (const operacion of OPERACIONES_LIMITADAS) {
     const ip = variableDeLimite(operacion, 'ip');
     const total = variableDeLimite(operacion, 'operacion');
     umbrales[operacion] = {
-      ip: leerUmbral(ip, configuracion.get<string>(ip)),
+      ip: umbralConfigurado(configuracion, ip, desarrollo),
       operacion: OPERACIONES_DE_CAPACIDAD.includes(operacion)
-        ? leerUmbral(total, configuracion.get<string>(total))
+        ? umbralConfigurado(configuracion, total, desarrollo)
         : null,
     };
   }
@@ -87,7 +100,10 @@ export class LimitesCuentasService {
     private readonly capacidad: CapacidadCorreoService,
     private readonly deteccion: DeteccionAccesosService,
   ) {
-    this.umbrales = leerUmbrales(configuracion);
+    this.umbrales = leerUmbrales(
+      configuracion,
+      configuracion.get<string>('NODE_ENV') === 'development',
+    );
   }
 
   private exigirAlmacen(): AlmacenLimitesPlataforma {
