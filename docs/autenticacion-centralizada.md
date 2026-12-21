@@ -4140,7 +4140,7 @@ Un intento vencido se borra al empezar otro en la misma empresa. No hay otra pur
 | `GOOGLE_CLIENTE_SECRETO` | Su secreto. Solo en el servidor |
 | `GOOGLE_RETORNO` | Exactamente `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`, registrado igual en Google |
 
-Son opcionales. Si falta una o no es válida, Google responde 503, la web no muestra el botón y los demás métodos siguen funcionando. Si hay alguna definida, la API avisa en su registro al arrancar, sin mostrar valores.
+Son opcionales. Si falta una o no es válida, Google responde 503, la web no muestra el botón y los demás métodos siguen funcionando. Si hay alguna definida, la API avisa en su registro al arrancar, sin mostrar valores. Para desarrollo local, el retorno es `http://localhost:5173/api/seguridad/google/retorno`; debe registrarse exactamente como URI de redirección autorizada en el cliente OAuth de tipo aplicación web. `GOOGLE_CLIENTE_ID` y `GOOGLE_CLIENTE_SECRETO` se obtienen de ese cliente; el secreto solo se configura en el entorno local de la API y nunca se comparte ni se versiona.
 
 #### Quitar el vínculo (D252)
 
@@ -4665,3 +4665,7 @@ Reinicia la API y abre la URL canónica. No se ejecutaron pruebas.
 El acceso de empresa pide el identificador compuesto `nombreUsuario@identificadorEmpresa` y la contraseña; no pide un código de empresa aparte. El sufijo resuelve la empresa tanto para el inicio con contraseña como para preparar el flujo Google. La persona que usa Google escribe un identificador con el sufijo de su empresa y luego elige «Entrar con Google». El servidor sigue exigiendo el vínculo explícito preexistente de la cuenta; no crea un vínculo por coincidencia de correo. El host de plataforma conserva su formulario de operador y no comparte factores.
 
 **Pendiente de ejecutar:** comprobar inicio con `sofia@supertoys`, inicio Google de administrador usando un identificador compuesto de `supertoys`, vínculo explícito y error genérico para un identificador o contraseña no válido. No se ejecutaron pruebas ni compilación.
+
+### 8.38 Configuración de Google en desarrollo
+
+El flujo OIDC ya está implementado. Para activarlo localmente hay que crear un cliente OAuth web de Google, registrar como URI de redirección autorizada `http://localhost:5173/api/seguridad/google/retorno` y configurar `GOOGLE_CLIENTE_ID`, `GOOGLE_CLIENTE_SECRETO` y `GOOGLE_RETORNO` en el entorno de la API. El secreto no se guarda en el repositorio. La API oculta el botón si falta configuración o si el retorno no coincide exactamente con el origen central. El acceso de Google queda habilitado después de aplicar la migración `20270208120000_google_cuentas` y vincular la cuenta desde una sesión autenticada. No se inspeccionó el entorno local ni se aplicaron migraciones.
