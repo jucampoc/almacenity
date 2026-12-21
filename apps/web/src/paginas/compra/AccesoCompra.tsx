@@ -1,9 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
-import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
+import { useNavigate } from 'react-router';
 import { registrarCuentaCliente } from '../../api/compra';
-import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
-import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
@@ -11,12 +8,8 @@ import {
   CLASES_BOTON_SECUNDARIO,
   CLASES_BOTON_TEXTO,
 } from '../../componentes/formulario/estilos';
-import { RUTA_OLVIDE_CONTRASENA } from '../../rutas/navegacion';
-import { textosPendientesDe } from '../../sesion/aceptaciones';
-import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
-import { useSesion } from '../../sesion/useSesion';
-
-type Modo = 'entrar' | 'registro';
+import type { EstadoInicioSesion } from '../../rutas/navegacion';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 
 interface PropiedadesAcceso {
   codigoEmpresa: string;
@@ -25,7 +18,17 @@ interface PropiedadesAcceso {
 }
 
 export function AccesoCompra({ codigoEmpresa, rutaRetorno, otraEmpresa }: PropiedadesAcceso) {
-  const [modo, asignarModo] = useState<Modo>('entrar');
+  const [registro, asignarRegistro] = useState(false);
+  const navegar = useNavigate();
+
+  function entrar() {
+    const estado: EstadoInicioSesion = { origen: rutaRetorno };
+    navegar(
+      { pathname: RUTA_INICIAR_SESION, search: `?empresa=${encodeURIComponent(codigoEmpresa)}` },
+      { state: estado },
+    );
+  }
+
   return (
     <section aria-labelledby="titulo-acceso" className="flex flex-col gap-4">
       <h2 id="titulo-acceso" className="text-subtitulo font-semibold text-texto">
@@ -42,148 +45,22 @@ export function AccesoCompra({ codigoEmpresa, rutaRetorno, otraEmpresa }: Propie
         </p>
       )}
       <div role="group" aria-label="Elige cómo continuar" className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          aria-pressed={modo === 'entrar'}
-          onClick={function () {
-            asignarModo('entrar');
-          }}
-          className={modo === 'entrar' ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_SECUNDARIO}
-        >
+        <button type="button" onClick={entrar} className={CLASES_BOTON_SECUNDARIO}>
           Ya tengo cuenta
         </button>
         <button
           type="button"
-          aria-pressed={modo === 'registro'}
+          aria-pressed={registro}
           onClick={function () {
-            asignarModo('registro');
+            asignarRegistro(true);
           }}
-          className={modo === 'registro' ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_SECUNDARIO}
+          className={registro ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_SECUNDARIO}
         >
           Crear cuenta
         </button>
       </div>
-      {modo === 'entrar' ? (
-        <FormularioEntrar codigoEmpresa={codigoEmpresa} rutaRetorno={rutaRetorno} />
-      ) : (
-        <RegistroCompra
-          codigoEmpresa={codigoEmpresa}
-          alEntrar={function () {
-            asignarModo('entrar');
-          }}
-        />
-      )}
+      {registro && <RegistroCompra codigoEmpresa={codigoEmpresa} alEntrar={entrar} />}
     </section>
-  );
-}
-
-interface PropiedadesEntrar {
-  codigoEmpresa: string;
-  rutaRetorno: string;
-}
-
-function FormularioEntrar({ codigoEmpresa, rutaRetorno }: PropiedadesEntrar) {
-  const { iniciarSesionCentral } = useSesion();
-  const navegar = useNavigate();
-  const [correo, asignarCorreo] = useState('');
-  const [contrasena, asignarContrasena] = useState('');
-  const [enviando, asignarEnviando] = useState(false);
-  const [error, asignarError] = useState<unknown>(null);
-  const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
-
-  async function entrar(aceptaciones?: AceptacionesAcceso) {
-    asignarError(null);
-    asignarEnviando(true);
-    try {
-      const resultado = await (aceptaciones
-        ? iniciarSesionCentral(codigoEmpresa, correo, contrasena, aceptaciones)
-        : iniciarSesionCentral(codigoEmpresa, correo, contrasena));
-      if (resultado === 'mfa') {
-        navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: rutaRetorno } });
-      }
-    } catch (motivo) {
-      const pendientes = textosPendientesDe(motivo);
-      asignarTextos(pendientes);
-      if (pendientes) {
-        asignarError(aceptaciones ? motivo : null);
-        asignarEnviando(false);
-        return;
-      }
-      asignarError(motivo);
-      asignarContrasena('');
-      asignarEnviando(false);
-    }
-  }
-
-  if (textos) {
-    return (
-      <PasoAceptaciones
-        key={JSON.stringify(textos)}
-        textos={textos}
-        enviando={enviando}
-        error={error}
-        alAceptar={function (aceptaciones) {
-          void entrar(aceptaciones);
-        }}
-        alCancelar={function () {
-          asignarTextos(null);
-          asignarError(null);
-          asignarContrasena('');
-        }}
-      />
-    );
-  }
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={function (evento) {
-        evento.preventDefault();
-        void entrar();
-      }}
-    >
-      <CampoTexto
-        id="correo-compra"
-        etiqueta="Correo"
-        name="correo"
-        type="email"
-        autoComplete="username"
-        required
-        maxLength={254}
-        value={correo}
-        onChange={function (evento) {
-          asignarCorreo(evento.target.value);
-        }}
-      />
-      <CampoTexto
-        id="contrasena-compra"
-        etiqueta="Contraseña"
-        name="contrasena"
-        type="password"
-        autoComplete="current-password"
-        required
-        maxLength={200}
-        value={contrasena}
-        onChange={function (evento) {
-          asignarContrasena(evento.target.value);
-        }}
-      />
-      <ErroresApi error={error} />
-      <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
-        {enviando ? 'Ingresando…' : 'Entrar y continuar'}
-      </button>
-      <EntrarConGoogle
-        codigoEmpresa={codigoEmpresa}
-        origen={rutaRetorno}
-        deshabilitado={enviando}
-      />
-      <Link
-        to={RUTA_OLVIDE_CONTRASENA}
-        className="flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"
-      >
-        Olvidé mi contraseña
-      </Link>
-    </form>
   );
 }
 

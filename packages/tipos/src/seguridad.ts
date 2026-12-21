@@ -13,11 +13,6 @@ export interface RolAsignado {
   clase: ClaseUsuario;
 }
 
-export interface SolicitudInicioSesion {
-  telefono: string;
-  contrasena: string;
-}
-
 export interface UsuarioSesion {
   id: number;
   nombre: string;
@@ -45,7 +40,7 @@ export interface SolicitudCambiarContrasena {
   contrasenaNueva: string;
 }
 
-export interface CargaToken {
+export interface IdentidadAutenticada {
   sub: number;
   nombre: string;
   empresaId: number;
@@ -77,16 +72,6 @@ export interface SesionPropia {
 
 export interface RespuestaCerrarOtras {
   cerradas: number;
-}
-
-export interface RespuestaInicioSesion {
-  tokenAcceso: string;
-  usuario: UsuarioSesion;
-}
-
-export interface CargaTokenConMfa extends CargaToken {
-  mfa?: boolean;
-  vc?: number;
 }
 
 export interface UsuarioResumen {

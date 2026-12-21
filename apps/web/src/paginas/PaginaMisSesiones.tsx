@@ -9,13 +9,12 @@ import {
   listarSesionesPropias,
 } from '../api/sesiones';
 import { AvisoExito } from '../componentes/AvisoExito';
-import { EstadoVacio } from '../componentes/EstadoVacio';
 import { Etiqueta } from '../componentes/Etiqueta';
 import { MensajeError } from '../componentes/MensajeError';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../componentes/iconos';
-import { RUTA_ENTRADA_CENTRAL } from '../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { formatearFechaHora } from '../utilidades/fechas';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -77,11 +76,10 @@ export function PaginaMisSesiones() {
   useTituloDocumento('Mis sesiones');
   const clienteConsultas = useQueryClient();
   const navegar = useNavigate();
-  const { sesionCentral, cerrarSesion } = useSesion();
+  const { cerrarSesion } = useSesion();
   const consulta = useQuery({
     queryKey: clavesSesiones.propias,
     queryFn: listarSesionesPropias,
-    enabled: sesionCentral,
   });
 
   const cierre = useMutation({
@@ -91,7 +89,7 @@ export function PaginaMisSesiones() {
     onSuccess: function (_vacio, sesion) {
       if (sesion.actual) {
         cerrarSesion();
-        navegar(RUTA_ENTRADA_CENTRAL, { replace: true });
+        navegar(RUTA_INICIAR_SESION, { replace: true });
         return;
       }
       void clienteConsultas.invalidateQueries({ queryKey: clavesSesiones.propias });
@@ -106,11 +104,7 @@ export function PaginaMisSesiones() {
   });
 
   let contenido;
-  if (!sesionCentral) {
-    contenido = (
-      <EstadoVacio mensaje="Esta pestaña usa el inicio de sesión anterior, que no registra sesiones en el servidor. Entra con el código de empresa y tu correo para verlas." />
-    );
-  } else if (consulta.isPending) {
+  if (consulta.isPending) {
     contenido = (
       <p role="status" className="text-texto-suave">
         Cargando tus sesiones…

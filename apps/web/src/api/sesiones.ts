@@ -1,8 +1,9 @@
-import type {
-  RespuestaCerrarOtras,
-  ResultadoEntradaCentral,
-  SesionPropia,
-  SolicitudEntradaCentral,
+import {
+  CABECERA_EMPRESA_PESTANA,
+  type RespuestaCerrarOtras,
+  type ResultadoEntradaCentral,
+  type SesionPropia,
+  type SolicitudEntradaCentral,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -33,6 +34,10 @@ export function cerrarOtrasSesiones(): Promise<RespuestaCerrarOtras> {
   return solicitar<RespuestaCerrarOtras>(`${RUTA_SESIONES}/cerrar-otras`, { metodo: 'POST' });
 }
 
-export function cerrarSesionActual(): Promise<void> {
-  return solicitar<void>(`${RUTA_SESIONES}/cerrar-actual`, { metodo: 'POST' });
+export function cerrarSesionActual(codigoEmpresa: string): Promise<void> {
+  return solicitar<void>(`${RUTA_SESIONES}/cerrar-actual`, {
+    metodo: 'POST',
+    sinSesion: true,
+    cabeceras: { [CABECERA_EMPRESA_PESTANA]: codigoEmpresa },
+  });
 }

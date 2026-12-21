@@ -1,30 +1,32 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
-import { AvisoExito } from '../componentes/AvisoExito';
-import { IndicadorCarga } from '../componentes/IndicadorCarga';
-import { EntrarConGoogle } from '../componentes/cuentas/EntrarConGoogle';
-import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
-import { CampoTexto } from '../componentes/formulario/CampoTexto';
-import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
-import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../rutas/navegacion';
-import { textosPendientesDe } from '../sesion/aceptaciones';
-import { RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
-import { esMaximoSesiones } from '../sesion/maximoSesiones';
-import { useSesion } from '../sesion/useSesion';
-import { useTituloDocumento } from '../utilidades/useTituloDocumento';
+import { AvisoExito } from '../../componentes/AvisoExito';
+import { IndicadorCarga } from '../../componentes/IndicadorCarga';
+import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
+import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
+import { CampoTexto } from '../../componentes/formulario/CampoTexto';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
+import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../../rutas/navegacion';
+import { textosPendientesDe } from '../../sesion/aceptaciones';
+import { leerEmpresaPestana } from '../../sesion/almacenamiento';
+import { esMaximoSesiones } from '../../sesion/maximoSesiones';
+import { useSesion } from '../../sesion/useSesion';
+import { PasoVerificacionMfa } from './PasoVerificacionMfa';
 
 export const AYUDA_MAXIMO_SESIONES =
   'Para cerrar una sesión, abre «Mis sesiones» en un dispositivo donde sigas conectado y elige «Cerrar» en la que ya no uses, o «Cerrar las demás».';
 
-export function PaginaEntrar() {
-  useTituloDocumento('Entrar');
-  const { usuario, cargando, iniciarSesionCentral } = useSesion();
+export function AccesoCuentaEmpresa() {
+  const { usuario, cargando, iniciarSesionCentral, ingresoMfa } = useSesion();
   const navegar = useNavigate();
   const ubicacion = useLocation();
+  const [parametros] = useSearchParams();
   const estado = ubicacion.state as EstadoInicioSesion | null;
-  const [codigoEmpresa, asignarCodigoEmpresa] = useState('');
+  const origen = estado?.origen ?? '/';
+  const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
+  const [codigoEmpresa, asignarCodigoEmpresa] = useState(empresaPedida);
   const [correo, asignarCorreo] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
@@ -34,8 +36,12 @@ export function PaginaEntrar() {
   if (cargando) {
     return <IndicadorCarga />;
   }
-  if (usuario && !enviando) {
-    return <Navigate to="/" replace />;
+  const sesionDeOtraEmpresa = empresaPedida !== '' && leerEmpresaPestana() !== empresaPedida;
+  if (usuario && !enviando && !sesionDeOtraEmpresa) {
+    return <Navigate to={origen} replace />;
+  }
+  if (ingresoMfa) {
+    return <PasoVerificacionMfa origen={origen} />;
   }
 
   async function entrar(aceptaciones?: AceptacionesAcceso) {
@@ -46,10 +52,10 @@ export function PaginaEntrar() {
         ? iniciarSesionCentral(codigoEmpresa, correo, contrasena, aceptaciones)
         : iniciarSesionCentral(codigoEmpresa, correo, contrasena));
       if (resultado === 'mfa') {
-        navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: estado?.origen } });
+        asignarEnviando(false);
         return;
       }
-      navegar(estado?.origen ?? '/', { replace: true });
+      navegar(origen, { replace: true });
     } catch (motivo) {
       const pendientes = textosPendientesDe(motivo);
       asignarTextos(pendientes);
@@ -157,13 +163,10 @@ export function PaginaEntrar() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
-        <p className="mt-4 text-cuerpo-pequeno text-texto-suave">
-          Después de entrar por aquí por primera vez, ya no podrás entrar con tu teléfono.
-        </p>
         <div className="mt-4">
           <EntrarConGoogle
             codigoEmpresa={codigoEmpresa}
-            origen={estado?.origen ?? '/'}
+            origen={origen}
             deshabilitado={enviando}
           />
         </div>

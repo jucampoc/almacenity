@@ -48,19 +48,4 @@ export class EmpresaPublicaService {
     }
     return empresa;
   }
-
-  exigeSubdominioPrivado(): Promise<boolean> {
-    return this.repositorio.hayVariasEmpresas();
-  }
-
-  async empresaDelHostPrivado(
-    host: string | undefined,
-  ): Promise<number | null | typeof SIN_SUBDOMINIO> {
-    const subdominio = subdominioDelHost(host, this.dominio);
-    if (subdominio === SIN_SUBDOMINIO) {
-      return SIN_SUBDOMINIO;
-    }
-    const empresa = subdominio ? await this.repositorio.buscarPorSubdominio(subdominio) : null;
-    return empresa ? empresa.id : null;
-  }
 }

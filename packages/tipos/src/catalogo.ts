@@ -71,3 +71,9 @@ export interface ConfiguracionPublica {
   compraCentral: EstadoCompraCentral;
   entradaCentral?: string;
 }
+
+export type AmbitoAcceso = 'central' | 'plataforma' | 'otro';
+
+export interface AccesoDelHost {
+  ambito: AmbitoAcceso;
+}

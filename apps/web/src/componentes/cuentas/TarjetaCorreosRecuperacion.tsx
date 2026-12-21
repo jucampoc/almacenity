@@ -356,33 +356,18 @@ function ConsultaCorreos() {
   return <ContenidoCorreos estado={consulta.data} />;
 }
 
-export function TarjetaCorreosRecuperacion({
-  sesionCentral,
-  className,
-}: {
-  sesionCentral: boolean;
-  className: string;
-}) {
+export function TarjetaCorreosRecuperacion({ className }: { className: string }) {
   return (
     <section aria-labelledby="titulo-recuperacion" className={className}>
       <h2 id="titulo-recuperacion" className="text-cuerpo-destacado font-semibold text-texto">
         Correos de recuperación
       </h2>
-      {sesionCentral ? (
-        <>
-          <p className="text-cuerpo text-texto">
-            Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse{' '}
-            {HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos
-            allí de los cambios de seguridad de tu cuenta.
-          </p>
-          <ConsultaCorreos />
-        </>
-      ) : (
-        <p className="text-cuerpo text-texto">
-          Para registrar o cambiar tus correos de recuperación, entra con el código de tu empresa,
-          tu correo y tu contraseña.
-        </p>
-      )}
+      <p className="text-cuerpo text-texto">
+        Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse{' '}
+        {HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos allí
+        de los cambios de seguridad de tu cuenta.
+      </p>
+      <ConsultaCorreos />
     </section>
   );
 }

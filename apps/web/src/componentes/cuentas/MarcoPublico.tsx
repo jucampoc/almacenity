@@ -24,10 +24,10 @@ export function MarcoPublico({ titulo, descripcion, children }: PropiedadesMarco
         )}
         {children}
         <Link
-          to="/entrar"
+          to="/iniciar-sesion"
           className="flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"
         >
-          Ir a «Entrar»
+          Ir a «Iniciar sesión»
         </Link>
       </div>
     </main>

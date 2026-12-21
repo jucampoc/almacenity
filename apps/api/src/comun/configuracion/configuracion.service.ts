@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ConfiguracionPublica } from '@almacenity/tipos';
+import type { AccesoDelHost, ConfiguracionPublica } from '@almacenity/tipos';
+import {
+  esHostDePlataforma,
+  leerOrigenPlataforma,
+} from '../../plataforma/autenticacion/origen-plataforma';
+import {
+  leerOrigenCentral,
+  VARIABLE_ORIGEN_CENTRAL,
+} from '../../seguridad/sesiones/origen-central.service';
 import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
 import { esEmpresaSuspendida } from '../suspension/empresa-suspendida';
@@ -30,7 +38,23 @@ export class ConfiguracionService {
       whatsappBodega: normalizarWhatsapp(whatsapp ?? undefined),
       comprasDisponibles: !esEmpresaSuspendida(empresa),
       compraCentral: estadoCompraCentral(this.configuracion, empresa),
-      entradaCentral: urlEntradaCentral(this.configuracion),
+      entradaCentral: urlEntradaCentral(this.configuracion, empresa.codigoEmpresa),
     };
+  }
+
+  obtenerAcceso(host: string | undefined): AccesoDelHost {
+    const produccion = this.configuracion.get<string>('NODE_ENV') === 'production';
+    const plataforma = leerOrigenPlataforma(
+      this.configuracion.get<string>('PLATAFORMA_ORIGEN'),
+      produccion,
+    );
+    if (esHostDePlataforma(plataforma, host)) {
+      return { ambito: 'plataforma' };
+    }
+    const central = leerOrigenCentral(
+      this.configuracion.get<string>(VARIABLE_ORIGEN_CENTRAL),
+      produccion,
+    );
+    return { ambito: esHostDePlataforma(central, host) ? 'central' : 'otro' };
   }
 }

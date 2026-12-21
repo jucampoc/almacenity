@@ -271,7 +271,7 @@ interface PropiedadesFlujo {
 }
 
 function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
-  const { usuario, cargando, sesionCentral } = useSesion();
+  const { usuario, cargando } = useSesion();
   const ids = compra.lineas.map(function (linea) {
     return linea.varianteId;
   });
@@ -290,7 +290,7 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
   }
   const lineas = lineasDeCompra(compra.lineas, variantes.data);
   const sesionDeEstaTienda =
-    usuario !== null && sesionCentral && leerEmpresaPestana() === compra.codigoEmpresa;
+    usuario !== null && leerEmpresaPestana() === compra.codigoEmpresa;
   const rutaRetorno = `${RUTA_COMPRA_CENTRAL}?${PARAMETRO_EMPRESA_ENLACE}=${encodeURIComponent(compra.codigoEmpresa)}`;
 
   let etapa: ReactNode;
@@ -299,7 +299,7 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
       <AccesoCompra
         codigoEmpresa={compra.codigoEmpresa}
         rutaRetorno={rutaRetorno}
-        otraEmpresa={usuario !== null && sesionCentral}
+        otraEmpresa={usuario !== null}
       />
     );
   } else if (usuario.clase !== 'cliente') {

@@ -20,7 +20,6 @@ import { PaginaResultadoCompra } from '../paginas/catalogo/PaginaResultadoCompra
 import { PaginaComprar } from '../paginas/compra/PaginaComprar';
 import { PaginaConfirmarRegistro } from '../paginas/compra/PaginaConfirmarRegistro';
 import { PaginaEnConstruccion } from '../paginas/PaginaEnConstruccion';
-import { PaginaEntrar } from '../paginas/PaginaEntrar';
 import { PaginaIniciarSesion } from '../paginas/PaginaIniciarSesion';
 import { PaginaInicioSegunRol } from '../paginas/PaginaInicioSegunRol';
 import { PaginaActivarCuenta } from '../paginas/cuentas/PaginaActivarCuenta';
@@ -32,7 +31,6 @@ import { PaginaRecuperarCuenta } from '../paginas/cuentas/PaginaRecuperarCuenta'
 import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablecerContrasena';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
-import { PaginaVerificacionMfa } from '../paginas/PaginaVerificacionMfa';
 import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
 import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision';
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
@@ -71,8 +69,9 @@ import { PaginaCambiarContrasena } from '../paginas/cuentas/PaginaCambiarContras
 import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
-import { RUTA_SEGURIDAD_CUENTA, RUTA_VERIFICACION_MFA } from '../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION, RUTA_SEGURIDAD_CUENTA } from '../sesion/almacenamiento';
 import { RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
+import { RedireccionInicioSesion } from './RedireccionInicioSesion';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -103,11 +102,11 @@ const rutasDeSecciones: RouteObject[] = SECCIONES.filter(function (seccion) {
 });
 
 export const rutas: RouteObject[] = [
-  { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
-  { path: '/entrar', Component: PaginaEntrar },
+  { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
+  { path: '/entrar', Component: RedireccionInicioSesion },
+  { path: '/verificacion-en-dos-pasos', Component: RedireccionInicioSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },
-  { path: RUTA_VERIFICACION_MFA, Component: PaginaVerificacionMfa },
   { path: '/registro', Component: PaginaRegistro },
   { path: RUTA_ACTIVAR_CUENTA, Component: PaginaActivarCuenta },
   { path: RUTA_RESTABLECER_CONTRASENA, Component: PaginaRestablecerContrasena },

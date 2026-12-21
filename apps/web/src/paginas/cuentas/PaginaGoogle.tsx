@@ -8,7 +8,7 @@ import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { textosPendientesDe } from '../../sesion/aceptaciones';
-import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { borrarIntentoGoogle, leerIntentoGoogle } from '../../sesion/intentoGoogle';
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
 import { useSesion } from '../../sesion/useSesion';
@@ -50,7 +50,7 @@ export function PaginaGoogle() {
         );
         borrarIntentoGoogle();
         if (resultado === 'mfa') {
-          navegar(RUTA_VERIFICACION_MFA, { replace: true, state: { origen: intento.origen } });
+          navegar(RUTA_INICIAR_SESION, { replace: true, state: { origen: intento.origen } });
           return;
         }
         navegar(intento.origen, { replace: true });

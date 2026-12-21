@@ -13,7 +13,7 @@ const CLASES_TARJETA =
 
 export function PaginaCorreoAcceso() {
   useTituloDocumento('Correo de acceso');
-  const { usuario, sesionCentral } = useSesion();
+  const { usuario } = useSesion();
   const conRecuperacion = usuario !== null && admiteCorreosRecuperacion(usuario.clase);
   const consulta = useQuery({
     queryKey: clavesSeguridad.perfilPropio,
@@ -48,9 +48,7 @@ export function PaginaCorreoAcceso() {
           {contenido}
           <TarjetaGoogle className={CLASES_TARJETA} />
         </div>
-        {conRecuperacion && (
-          <TarjetaCorreosRecuperacion sesionCentral={sesionCentral} className={CLASES_TARJETA} />
-        )}
+        {conRecuperacion && <TarjetaCorreosRecuperacion className={CLASES_TARJETA} />}
       </div>
     </div>
   );

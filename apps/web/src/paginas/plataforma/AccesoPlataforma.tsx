@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Navigate, useLocation } from 'react-router';
+import { ErrorApi } from '../../api/cliente';
+import { clavesSoporte, obtenerSesionOperador } from '../../api/soporte';
+import { MensajeError } from '../../componentes/MensajeError';
+import type { EstadoInicioSesion } from '../../rutas/navegacion';
+import { CargandoSoporte } from './CargandoSoporte';
+import { FormularioOperador, MfaOperador } from './AccesoOperador';
+import { RUTA_PLATAFORMA, TITULO_PLATAFORMA } from './textos';
+
+export function MarcoAcceso({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+      <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
+        <h1 className="text-titulo font-bold text-texto">{titulo}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+export function AccesoPlataforma() {
+  const clienteConsultas = useQueryClient();
+  const ubicacion = useLocation();
+  const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? RUTA_PLATAFORMA;
+  const consulta = useQuery({
+    queryKey: clavesSoporte.sesion,
+    queryFn: obtenerSesionOperador,
+    retry: false,
+  });
+
+  function refrescar() {
+    void clienteConsultas.resetQueries({ queryKey: clavesSoporte.sesion });
+  }
+
+  if (consulta.isPending) {
+    return (
+      <MarcoAcceso titulo={TITULO_PLATAFORMA}>
+        <CargandoSoporte />
+      </MarcoAcceso>
+    );
+  }
+  if (consulta.isError) {
+    const sinSesion = consulta.error instanceof ErrorApi && consulta.error.estado === 401;
+    return (
+      <MarcoAcceso titulo={TITULO_PLATAFORMA}>
+        {sinSesion ? (
+          <FormularioOperador alEntrar={refrescar} />
+        ) : (
+          <MensajeError
+            error={consulta.error}
+            alReintentar={function () {
+              void consulta.refetch();
+            }}
+          />
+        )}
+      </MarcoAcceso>
+    );
+  }
+  if (!consulta.data.mfaCompletado) {
+    return (
+      <MarcoAcceso titulo="Verificación en dos pasos">
+        <MfaOperador alCompletar={refrescar} />
+      </MarcoAcceso>
+    );
+  }
+  return <Navigate to={origen.startsWith(RUTA_PLATAFORMA) ? origen : RUTA_PLATAFORMA} replace />;
+}

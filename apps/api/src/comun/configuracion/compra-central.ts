@@ -13,10 +13,18 @@ export function dominioCentralConfigurado(configuracion: ConfigService): boolean
   return configurada(configuracion, 'CENTRAL_ORIGEN');
 }
 
-export function urlEntradaCentral(configuracion: ConfigService): string | undefined {
-  return dominioCentralConfigurado(configuracion)
-    ? new URL('/entrar', configuracion.get<string>('CENTRAL_ORIGEN')?.trim()).href
-    : undefined;
+export function urlEntradaCentral(
+  configuracion: ConfigService,
+  codigoEmpresa: string | null,
+): string | undefined {
+  if (!dominioCentralConfigurado(configuracion)) {
+    return undefined;
+  }
+  const url = new URL('/iniciar-sesion', configuracion.get<string>('CENTRAL_ORIGEN')?.trim());
+  if (codigoEmpresa !== null) {
+    url.searchParams.set('empresa', codigoEmpresa);
+  }
+  return url.href;
 }
 
 export function estadoCompraCentral(

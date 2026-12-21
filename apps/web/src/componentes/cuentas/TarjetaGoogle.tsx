@@ -14,7 +14,6 @@ import {
 } from '../../api/google';
 import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
 import { irAGoogle } from '../../sesion/intentoGoogle';
-import { useSesion } from '../../sesion/useSesion';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { AvisoExito } from '../AvisoExito';
 import { MensajeError } from '../MensajeError';
@@ -169,16 +168,14 @@ function Desvincular({
 }
 
 export function TarjetaGoogle({ className }: { className: string }) {
-  const { sesionCentral } = useSesion();
   const clienteConsultas = useQueryClient();
   const [mensaje, asignarMensaje] = useState<string | null>(null);
   const consulta = useQuery({
     queryKey: clavesGoogle.estado,
     queryFn: obtenerVinculoGoogle,
     retry: false,
-    enabled: sesionCentral,
   });
-  if (!sesionCentral || consulta.isPending) {
+  if (consulta.isPending) {
     return null;
   }
 

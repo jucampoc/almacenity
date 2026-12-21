@@ -1,7 +1,6 @@
-import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import type { EstadoSesionOperador } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import { cerrarSesionOperador, clavesSoporte, obtenerSesionOperador } from '../../api/soporte';
@@ -10,7 +9,9 @@ import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CargandoSoporte } from './CargandoSoporte';
-import { FormularioOperador, MfaOperador } from './AccesoOperador';
+import { MarcoAcceso } from './AccesoPlataforma';
+import type { EstadoInicioSesion } from '../../rutas/navegacion';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import {
   PERMISO_DOMINIOS,
   PERMISO_EMPRESAS_VER,
@@ -43,19 +44,9 @@ function claseEnlace({ isActive }: { isActive: boolean }): string {
   }`;
 }
 
-function MarcoAcceso({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
-      <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
-        <h1 className="text-titulo font-bold text-texto">{titulo}</h1>
-        {children}
-      </div>
-    </main>
-  );
-}
-
 export function DisenoPlataforma() {
   const clienteConsultas = useQueryClient();
+  const ubicacion = useLocation();
   const consulta = useQuery({
     queryKey: clavesSoporte.sesion,
     queryFn: obtenerSesionOperador,
@@ -83,32 +74,28 @@ export function DisenoPlataforma() {
       </MarcoAcceso>
     );
   }
+  const sinSesion =
+    consulta.isError && consulta.error instanceof ErrorApi && consulta.error.estado === 401;
+  if (sinSesion || (consulta.isSuccess && !consulta.data.mfaCompletado)) {
+    const estado: EstadoInicioSesion = {
+      origen: `${ubicacion.pathname}${ubicacion.search}${ubicacion.hash}`,
+    };
+    return <Navigate to={RUTA_INICIAR_SESION} replace state={estado} />;
+  }
   if (consulta.isError) {
-    const sinSesion = consulta.error instanceof ErrorApi && consulta.error.estado === 401;
     return (
       <MarcoAcceso titulo={TITULO_PLATAFORMA}>
-        {sinSesion ? (
-          <FormularioOperador alEntrar={refrescar} />
-        ) : (
-          <MensajeError
-            error={consulta.error}
-            alReintentar={function () {
-              void consulta.refetch();
-            }}
-          />
-        )}
+        <MensajeError
+          error={consulta.error}
+          alReintentar={function () {
+            void consulta.refetch();
+          }}
+        />
       </MarcoAcceso>
     );
   }
 
   const sesion: EstadoSesionOperador = consulta.data;
-  if (!sesion.mfaCompletado) {
-    return (
-      <MarcoAcceso titulo="Verificación en dos pasos">
-        <MfaOperador alCompletar={refrescar} />
-      </MarcoAcceso>
-    );
-  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-fondo">

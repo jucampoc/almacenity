@@ -1,11 +1,11 @@
 import { CABECERA_EMPRESA_PESTANA, CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
-import { leerEmpresaPestana, leerToken } from '../sesion/almacenamiento';
+import { leerEmpresaPestana } from '../sesion/almacenamiento';
 
 const PREFIJO_API = '/api';
-const RUTAS_DE_ENTRADA = ['/seguridad/iniciar-sesion', '/seguridad/entrada'];
+const RUTAS_DE_ENTRADA = ['/seguridad/entrada'];
 const PREFIJOS_RUTAS_PUBLICAS = [
   '/catalogo',
-  '/configuracion/publica',
+  '/configuracion/',
   '/plataforma/',
   '/seguridad/google/disponibilidad',
   '/seguridad/google/entrada',
@@ -169,14 +169,11 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
     encabezados.set('Content-Type', 'application/json');
   }
   const empresa = opciones.sinSesion ? null : leerEmpresaPestana();
-  const token = opciones.sinSesion ? null : leerToken();
   for (const [nombre, valor] of Object.entries(opciones.cabeceras ?? {})) {
     encabezados.set(nombre, valor);
   }
   if (empresa) {
     encabezados.set(CABECERA_EMPRESA_PESTANA, empresa);
-  } else if (token) {
-    encabezados.set('Authorization', `Bearer ${token}`);
   }
 
   const respuesta = await fetch(`${PREFIJO_API}${ruta}`, {
@@ -200,7 +197,7 @@ export async function solicitar<T>(ruta: string, opciones: OpcionesSolicitud = {
     const error = new ErrorApi(respuesta.status, cuerpo.mensajes, cuerpo.datos);
     if (
       esErrorEmpresaSuspendida(error) &&
-      (token || empresa) &&
+      empresa &&
       !esRutaSinSesion(ruta) &&
       manejadorEmpresaSuspendida
     ) {

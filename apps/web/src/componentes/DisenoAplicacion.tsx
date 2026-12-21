@@ -11,7 +11,7 @@ import {
   seccionesDeBarra,
   seccionesVisibles,
 } from '../rutas/secciones';
-import { rutaDeEntrada } from '../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
@@ -24,14 +24,14 @@ import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
 import { MenuLateral } from './navegacion/MenuLateral';
 
 export function DisenoAplicacion() {
-  const { usuario, cerrarSesion, sesionCentral } = useSesion();
+  const { usuario, cerrarSesion } = useSesion();
   const navegar = useNavigate();
   useTiempoRealPedidos();
   useAbrirDesdeNotificacion();
   const extras = [
     ...(usuario && requiereMfa(usuario.clase, usuario.permisos) ? [SECCION_SEGURIDAD_CUENTA] : []),
     ...(usuario && usuario.clase !== 'cliente' ? [SECCION_CORREO_ACCESO, SECCION_CONTRASENA] : []),
-    ...(sesionCentral ? [SECCION_MIS_SESIONES] : []),
+    ...(usuario ? [SECCION_MIS_SESIONES] : []),
   ];
   const secciones = usuario ? [...seccionesVisibles(usuario), ...extras] : [];
   const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
@@ -40,9 +40,8 @@ export function DisenoAplicacion() {
   const rol = usuario ? nombreDelRol(usuario) : '';
 
   function salir() {
-    const destino = rutaDeEntrada();
     cerrarSesion();
-    navegar(destino, { replace: true });
+    navegar(RUTA_INICIAR_SESION, { replace: true });
   }
 
   return (

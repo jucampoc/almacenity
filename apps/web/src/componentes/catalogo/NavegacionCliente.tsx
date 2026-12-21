@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { rutaDeEntrada } from '../../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
@@ -77,8 +77,7 @@ interface PropiedadesListaOpciones {
 
 function ListaOpciones({ alElegir, vertical = false }: PropiedadesListaOpciones) {
   const { pathname } = useLocation();
-  const { sesionCentral } = useSesion();
-  const opciones = sesionCentral ? [...OPCIONES_CLIENTE, OPCION_MIS_SESIONES] : OPCIONES_CLIENTE;
+  const opciones = [...OPCIONES_CLIENTE, OPCION_MIS_SESIONES];
   return (
     <ul className={vertical ? 'flex flex-col gap-1' : 'flex items-center gap-1'}>
       {opciones.map(function (opcion) {
@@ -106,9 +105,8 @@ function useSalirCliente(): () => void {
   const { cerrarSesion } = useSesion();
   const navegar = useNavigate();
   return function () {
-    const destino = rutaDeEntrada();
     cerrarSesion();
-    navegar(destino, { replace: true });
+    navegar(RUTA_INICIAR_SESION, { replace: true });
   };
 }
 

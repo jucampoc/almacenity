@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { cambiarContrasenaPropia } from '../../api/seguridad';
 import { AVISO_CONTRASENA_CAMBIADA, type EstadoInicioSesion } from '../../rutas/navegacion';
-import { RUTA_ENTRADA_CENTRAL } from '../../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
@@ -44,7 +44,7 @@ function Campos({ origen }: { origen: string }) {
     }
     const estado: EstadoInicioSesion = { origen, aviso: AVISO_CONTRASENA_CAMBIADA };
     flushSync(cerrarSesion);
-    navegar(RUTA_ENTRADA_CENTRAL, { replace: true, state: estado });
+    navegar(RUTA_INICIAR_SESION, { replace: true, state: estado });
   }
 
   return (
@@ -115,20 +115,12 @@ function Campos({ origen }: { origen: string }) {
 }
 
 export function FormularioContrasena({ origen, className }: { origen: string; className: string }) {
-  const { sesionCentral } = useSesion();
   return (
     <section aria-labelledby="titulo-contrasena" className={className}>
       <h2 id="titulo-contrasena" className="text-cuerpo-destacado font-semibold text-texto">
         Cambiar contraseña
       </h2>
-      {sesionCentral ? (
-        <Campos origen={origen} />
-      ) : (
-        <p className="text-cuerpo text-texto">
-          Para cambiar tu contraseña, cierra esta sesión y entra con el código de tu empresa, tu
-          correo y tu contraseña.
-        </p>
-      )}
+      <Campos origen={origen} />
     </section>
   );
 }

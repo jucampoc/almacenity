@@ -3,8 +3,6 @@ import type { Permiso } from './permisos.js';
 import type {
   ClaseUsuario,
   RespuestaEntradaCentral,
-  RespuestaInicioSesion,
-  UsuarioSesion,
 } from './seguridad.js';
 
 export const CABECERA_INGRESO_MFA = 'X-Almacenity-Mfa';
@@ -29,8 +27,6 @@ export interface RespuestaIngresoMfaPendiente {
   mfa: IngresoMfaPendiente;
 }
 
-export type ResultadoInicioSesion = RespuestaInicioSesion | RespuestaIngresoMfaPendiente;
-
 export interface RespuestaEntradaMfaPendiente {
   codigoEmpresa: string;
   mfa: IngresoMfaPendiente;
@@ -46,9 +42,11 @@ export interface EstadoIngresoMfa {
   aceptaciones: TextoLegal[];
 }
 
-export type AccesoCompletado =
-  | { metodo: 'central'; codigoEmpresa: string; venceEn: string }
-  | { metodo: 'heredado'; tokenAcceso: string; usuario: UsuarioSesion };
+export interface AccesoCompletado {
+  metodo: 'central';
+  codigoEmpresa: string;
+  venceEn: string;
+}
 
 export interface RespuestaAccesoMfa {
   acceso: AccesoCompletado;

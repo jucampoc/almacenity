@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyRound, Smartphone } from 'lucide-react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import type {
   AceptacionesAcceso,
   AccesoCompletado,
@@ -18,33 +18,30 @@ import {
   usarCodigoIngreso,
   verificarPasskeyIngreso,
   verificarTotpIngreso,
-} from '../api/mfa';
-import { PasoAceptaciones } from '../componentes/cuentas/PasoAceptaciones';
-import { IndicadorCarga } from '../componentes/IndicadorCarga';
-import { ErroresApi } from '../componentes/formulario/ErroresApi';
+} from '../../api/mfa';
+import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
+import { IndicadorCarga } from '../../componentes/IndicadorCarga';
+import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_BOTON_PRINCIPAL,
   CLASES_BOTON_SECUNDARIO,
   CLASES_BOTON_TEXTO,
-} from '../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../componentes/iconos';
-import { CodigosRecuperacion } from '../componentes/mfa/CodigosRecuperacion';
-import { FormularioCodigoMfa } from '../componentes/mfa/FormularioCodigoMfa';
-import { RegistroTotp } from '../componentes/mfa/RegistroTotp';
+} from '../../componentes/formulario/estilos';
+import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CodigosRecuperacion } from '../../componentes/mfa/CodigosRecuperacion';
+import { FormularioCodigoMfa } from '../../componentes/mfa/FormularioCodigoMfa';
+import { RegistroTotp } from '../../componentes/mfa/RegistroTotp';
 import {
   MENSAJE_PASSKEY_CANCELADA,
   crearPasskey,
   passkeysDisponibles,
   usarPasskey,
-} from '../componentes/mfa/webauthn';
-import type { EstadoInicioSesion } from '../rutas/navegacion';
-import { textosPendientesDe } from '../sesion/aceptaciones';
-import { rutaDeEntrada } from '../sesion/almacenamiento';
-import { useSesion } from '../sesion/useSesion';
-import { useTituloDocumento } from '../utilidades/useTituloDocumento';
+} from '../../componentes/mfa/webauthn';
+import { textosPendientesDe } from '../../sesion/aceptaciones';
+import { useSesion } from '../../sesion/useSesion';
 
 export const AVISO_SIN_FACTORES =
-  'Si perdiste todos tus factores y tus códigos de recuperación, no puedes completar este paso por tu cuenta y nadie de tu empresa puede quitártelo. La recuperación con el soporte central de Almacenity todavía no está disponible.';
+  'Si perdiste todos tus factores y tus códigos de recuperación, nadie de tu empresa puede quitarte este paso. Solo puedes pedir la recuperación central de tu cuenta si registraste antes un correo de recuperación.';
 
 function errorDePasskey(motivo: unknown): unknown {
   return motivo instanceof Error && motivo.name !== 'ErrorApi'
@@ -52,12 +49,9 @@ function errorDePasskey(motivo: unknown): unknown {
     : motivo;
 }
 
-export function PaginaVerificacionMfa() {
-  useTituloDocumento('Verificación en dos pasos');
+export function PasoVerificacionMfa({ origen }: { origen: string }) {
   const { ingresoMfa, completarAcceso, descartarIngresoMfa } = useSesion();
   const navegar = useNavigate();
-  const ubicacion = useLocation();
-  const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? '/';
   const token = ingresoMfa?.ingreso.token ?? null;
   const [estado, asignarEstado] = useState<EstadoIngresoMfa | null>(null);
   const [errorEstado, asignarErrorEstado] = useState<unknown>(null);
@@ -116,7 +110,7 @@ export function PaginaVerificacionMfa() {
     );
   }
   if (!token) {
-    return <Navigate to={rutaDeEntrada()} replace />;
+    return null;
   }
 
   async function terminar(respuesta: RespuestaAccesoMfa) {
@@ -157,10 +151,9 @@ export function PaginaVerificacionMfa() {
   }
 
   function cancelar() {
-    const destino = rutaDeEntrada();
     descartarIngresoMfa();
-    navegar(destino, { replace: true });
   }
+
 
   const ingresoToken = token;
   let contenido;

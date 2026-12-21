@@ -4,23 +4,18 @@ import type {
   AceptacionesAcceso,
   AccesoCompletado,
   PerfilUsuario,
-  RespuestaInicioSesion,
   ResultadoEntradaCentral,
 } from '@almacenity/tipos';
 import { alEmpresaSuspendida, alSesionExpirada } from '../api/cliente';
-import { iniciarSesion as solicitarInicioSesion, obtenerPerfil } from '../api/seguridad';
+import { obtenerPerfil } from '../api/seguridad';
 import { cerrarSesionActual, entrarCentral } from '../api/sesiones';
 import { ContextoPush } from '../notificaciones/contextoPush';
 import { useCoordinadorPush } from '../notificaciones/useCoordinadorPush';
 import {
   borrarEmpresaPestana,
-  borrarToken,
   guardarEmpresaPestana,
-  guardarToken,
   haySesionGuardada,
   leerEmpresaPestana,
-  leerToken,
-  olvidarModoCentral,
 } from './almacenamiento';
 import {
   ContextoSesion,
@@ -39,34 +34,32 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const { valor: valorPush, evaluar: evaluarPush, reiniciar: reiniciarPush } = useCoordinadorPush();
   const [usuario, asignarUsuario] = useState<PerfilUsuario | null>(null);
   const [cargando, asignarCargando] = useState(haySesionGuardada);
-  const [sesionCentral, asignarSesionCentral] = useState(function () {
-    return leerEmpresaPestana() !== null;
-  });
   const [ingresoMfa, asignarIngresoMfa] = useState<IngresoMfaEnCurso | null>(null);
 
   const olvidarSesion = useCallback(
-    function () {
-      if (leerEmpresaPestana() !== null) {
-        borrarEmpresaPestana();
-      } else {
-        reiniciarPush(leerToken());
-        borrarToken();
-      }
-      asignarSesionCentral(false);
+    function (): Promise<void> {
+      const retiro = reiniciarPush(leerEmpresaPestana());
+      borrarEmpresaPestana();
       asignarUsuario(null);
       clienteConsultas.clear();
+      return retiro;
     },
     [clienteConsultas, reiniciarPush],
   );
 
   const cerrarSesion = useCallback(
     function () {
-      if (leerEmpresaPestana() !== null) {
-        cerrarSesionActual().catch(function () {
-          return undefined;
-        });
+      const codigoEmpresa = leerEmpresaPestana();
+      const retiro = olvidarSesion();
+      if (codigoEmpresa !== null) {
+        void retiro
+          .then(function () {
+            return cerrarSesionActual(codigoEmpresa);
+          })
+          .catch(function () {
+            return undefined;
+          });
       }
-      olvidarSesion();
     },
     [olvidarSesion],
   );
@@ -86,28 +79,16 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [olvidarSesion, evaluarPush],
   );
 
-  const establecerSesion = useCallback(
-    async function (respuesta: RespuestaInicioSesion) {
-      olvidarModoCentral();
-      asignarSesionCentral(false);
-      guardarToken(respuesta.tokenAcceso);
-      await cargarPerfilNuevo();
-    },
-    [cargarPerfilNuevo],
-  );
-
   const completarAcceso = useCallback(
     async function (acceso: AccesoCompletado) {
-      asignarIngresoMfa(null);
-      if (acceso.metodo === 'central') {
-        guardarEmpresaPestana(acceso.codigoEmpresa);
-        asignarSesionCentral(true);
+      guardarEmpresaPestana(acceso.codigoEmpresa);
+      try {
         await cargarPerfilNuevo();
-        return;
+      } finally {
+        asignarIngresoMfa(null);
       }
-      await establecerSesion({ tokenAcceso: acceso.tokenAcceso, usuario: acceso.usuario });
     },
-    [cargarPerfilNuevo, establecerSesion],
+    [cargarPerfilNuevo],
   );
 
   const descartarIngresoMfa = useCallback(function () {
@@ -117,12 +98,11 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const aplicarResultadoCentral = useCallback(
     async function (respuesta: ResultadoEntradaCentral): Promise<ResultadoAcceso> {
       if ('mfa' in respuesta) {
-        asignarIngresoMfa({ ingreso: respuesta.mfa, metodo: 'central' });
+        asignarIngresoMfa({ ingreso: respuesta.mfa });
         return 'mfa';
       }
       asignarIngresoMfa(null);
       guardarEmpresaPestana(respuesta.codigoEmpresa);
-      asignarSesionCentral(true);
       await cargarPerfilNuevo();
       return 'completo';
     },
@@ -148,20 +128,6 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [aplicarResultadoCentral],
   );
 
-  const iniciarSesion = useCallback(
-    async function (telefono: string, contrasena: string): Promise<ResultadoAcceso> {
-      const respuesta = await solicitarInicioSesion({ telefono, contrasena });
-      if ('mfa' in respuesta) {
-        asignarIngresoMfa({ ingreso: respuesta.mfa, metodo: 'heredado' });
-        return 'mfa';
-      }
-      asignarIngresoMfa(null);
-      await establecerSesion(respuesta);
-      return 'completo';
-    },
-    [establecerSesion],
-  );
-
   const actualizarUsuario = useCallback(function (perfil: PerfilUsuario) {
     asignarUsuario(
       enSoloLectura({
@@ -183,7 +149,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     function () {
       return alEmpresaSuspendida(function () {
         refrescarSesion().catch(function () {
-          olvidarSesion();
+          void olvidarSesion();
         });
       });
     },
@@ -192,7 +158,9 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
 
   useEffect(
     function () {
-      return alSesionExpirada(olvidarSesion);
+      return alSesionExpirada(function () {
+        void olvidarSesion();
+      });
     },
     [olvidarSesion],
   );
@@ -212,12 +180,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         })
         .catch(function () {
           if (vigente) {
-            if (leerEmpresaPestana() !== null) {
-              borrarEmpresaPestana();
-              asignarSesionCentral(false);
-            } else {
-              borrarToken();
-            }
+            borrarEmpresaPestana();
             asignarUsuario(null);
           }
         })
@@ -238,14 +201,11 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       return {
         usuario,
         cargando,
-        iniciarSesion,
         iniciarSesionCentral,
         aplicarResultadoCentral,
         ingresoMfa,
         completarAcceso,
         descartarIngresoMfa,
-        sesionCentral,
-        establecerSesion,
         cerrarSesion,
         refrescarSesion,
         actualizarUsuario,
@@ -254,14 +214,11 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
     [
       usuario,
       cargando,
-      iniciarSesion,
       iniciarSesionCentral,
       aplicarResultadoCentral,
       ingresoMfa,
       completarAcceso,
       descartarIngresoMfa,
-      sesionCentral,
-      establecerSesion,
       cerrarSesion,
       refrescarSesion,
       actualizarUsuario,

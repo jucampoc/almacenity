@@ -65,14 +65,11 @@ export function crearSesion(valores: ValoresSesion = {}): ValorSesion {
   const { usuario, ...resto } = valores;
   return {
     cargando: false,
-    iniciarSesion: vi.fn(),
     iniciarSesionCentral: vi.fn(),
     aplicarResultadoCentral: vi.fn(),
     ingresoMfa: null,
     completarAcceso: vi.fn(),
     descartarIngresoMfa: vi.fn(),
-    sesionCentral: false,
-    establecerSesion: vi.fn(),
     cerrarSesion: vi.fn(),
     refrescarSesion: vi.fn(),
     actualizarUsuario: vi.fn(),
