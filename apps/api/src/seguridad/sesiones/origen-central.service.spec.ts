@@ -1,10 +1,20 @@
-import { leerOrigenCentral } from './origen-central.service';
+import { ConfigService } from '@nestjs/config';
+import { leerOrigenCentral, valorOrigenCentral } from './origen-central.service';
 import {
   MENSAJE_ORIGEN_CENTRAL_INSEGURO,
   MENSAJE_ORIGEN_CENTRAL_INVALIDO,
 } from './mensajes-sesiones';
 
 describe('leerOrigenCentral', function () {
+  it('fija localhost como origen central en desarrollo aunque CENTRAL_ORIGEN tenga un valor antiguo', function () {
+    const configuracion = new ConfigService({
+      NODE_ENV: 'development',
+      CENTRAL_ORIGEN: 'http://app.localhost:5173',
+    });
+
+    expect(valorOrigenCentral(configuracion)).toBe('http://localhost:5173');
+  });
+
   it('sin valor no hay origen central y las rutas de sesiones de cuentas no existen', function () {
     expect(leerOrigenCentral(undefined, true)).toBeNull();
     expect(leerOrigenCentral('', false)).toBeNull();

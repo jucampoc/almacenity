@@ -7,7 +7,7 @@ import {
 } from '../../plataforma/autenticacion/origen-plataforma';
 import {
   leerOrigenCentral,
-  VARIABLE_ORIGEN_CENTRAL,
+  valorOrigenCentral,
 } from '../../seguridad/sesiones/origen-central.service';
 import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
@@ -52,7 +52,7 @@ export class ConfiguracionService {
       return { ambito: 'plataforma' };
     }
     const central = leerOrigenCentral(
-      this.configuracion.get<string>(VARIABLE_ORIGEN_CENTRAL),
+      valorOrigenCentral(this.configuracion),
       produccion,
     );
     return { ambito: esHostDePlataforma(central, host) ? 'central' : 'otro' };

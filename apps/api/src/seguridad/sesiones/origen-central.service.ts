@@ -12,6 +12,14 @@ import {
 } from './mensajes-sesiones';
 
 export const VARIABLE_ORIGEN_CENTRAL = 'CENTRAL_ORIGEN';
+export const ORIGEN_CENTRAL_DESARROLLO = 'http://localhost:5173';
+
+export function valorOrigenCentral(configuracion: ConfigService): string | undefined {
+  if (configuracion.get<string>('NODE_ENV') === 'development') {
+    return ORIGEN_CENTRAL_DESARROLLO;
+  }
+  return configuracion.get<string>(VARIABLE_ORIGEN_CENTRAL);
+}
 
 export function leerOrigenCentral(
   valor: string | undefined,
@@ -33,7 +41,7 @@ export class OrigenCentralService {
 
   constructor(configuracion: ConfigService) {
     this.origen = leerOrigenCentral(
-      configuracion.get<string>(VARIABLE_ORIGEN_CENTRAL),
+      valorOrigenCentral(configuracion),
       configuracion.get<string>('NODE_ENV') === 'production',
     );
   }
