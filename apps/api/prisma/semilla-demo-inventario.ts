@@ -426,17 +426,18 @@ export function generarInventarioDemo(): PlanInventarioDemo {
 async function resolverCategorias(
   tx: Prisma.TransactionClient,
   nombres: string[],
+  empresaId: number,
 ): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
   for (const nombre of nombres) {
     const existente = await tx.categoria.findFirst({
-      where: { nombre: { equals: nombre, mode: 'insensitive' } },
+      where: { empresaId, nombre: { equals: nombre, mode: 'insensitive' } },
     });
     ids.set(
       nombre,
       existente
         ? existente.id
-        : (await tx.categoria.create({ data: { empresaId: EMPRESA_INICIAL_ID, nombre } })).id,
+        : (await tx.categoria.create({ data: { empresaId, nombre } })).id,
     );
   }
   return ids;
@@ -445,24 +446,25 @@ async function resolverCategorias(
 async function resolverUbicaciones(
   tx: Prisma.TransactionClient,
   ubicaciones: PlanInventarioDemo['ubicaciones'],
+  empresaId: number,
 ): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
   for (const datos of ubicaciones) {
     const existente = await tx.ubicacion.findUnique({
-      where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos } },
+      where: { empresaId_cuarto_caja: { empresaId, ...datos } },
     });
     if (!existente) {
       await tx.cuarto.upsert({
-        where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto } },
+        where: { empresaId_nombre: { empresaId, nombre: datos.cuarto } },
         update: {},
-        create: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.cuarto },
+        create: { empresaId, nombre: datos.cuarto },
       });
     }
     ids.set(
       `${datos.cuarto}|${datos.caja}`,
       existente
         ? existente.id
-        : (await tx.ubicacion.create({ data: { ...datos, empresaId: EMPRESA_INICIAL_ID } })).id,
+        : (await tx.ubicacion.create({ data: { ...datos, empresaId } })).id,
     );
   }
   return ids;
@@ -473,10 +475,11 @@ async function crearVarianteDemo(
   productoId: number,
   datos: VarianteInventarioDemo,
   usuarioId: number,
+  empresaId: number,
 ): Promise<void> {
   const variante = await tx.variante.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       productoId,
       nombre: datos.nombre,
       codigo: datos.codigo,
@@ -490,7 +493,7 @@ async function crearVarianteDemo(
   for (const movimiento of datos.movimientos) {
     await tx.movimientoInventario.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         varianteId: variante.id,
         usuarioId,
         tipo: TipoMovimiento[movimiento.tipo],
@@ -507,13 +510,16 @@ async function crearVarianteDemo(
 export async function sembrarInventarioDemo(
   tx: Prisma.TransactionClient,
   usuarioId: number,
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<void> {
   const plan = generarInventarioDemo();
   const codigos = plan.productos.map(function (producto) {
     return producto.codigo;
   });
   const existentes = new Map(
-    (await tx.producto.findMany({ where: { codigo: { in: codigos } } })).map(function (producto) {
+    (
+      await tx.producto.findMany({ where: { empresaId, codigo: { in: codigos } } })
+    ).map(function (producto) {
       return [producto.codigo, producto.nombre] as const;
     }),
   );
@@ -531,12 +537,12 @@ export async function sembrarInventarioDemo(
   if (pendientes.length === 0) {
     return;
   }
-  const categorias = await resolverCategorias(tx, plan.categorias);
-  const ubicaciones = await resolverUbicaciones(tx, plan.ubicaciones);
+  const categorias = await resolverCategorias(tx, plan.categorias, empresaId);
+  const ubicaciones = await resolverUbicaciones(tx, plan.ubicaciones, empresaId);
   for (const datos of pendientes) {
     const producto = await tx.producto.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         codigo: datos.codigo,
         nombre: datos.nombre,
         categoriaId: categorias.get(datos.categoria) as number,
@@ -550,7 +556,7 @@ export async function sembrarInventarioDemo(
     });
     await tx.precio.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         productoId: producto.id,
         precio: datos.precio,
         vigenteDesde: plan.fechaPrecio,
@@ -558,7 +564,7 @@ export async function sembrarInventarioDemo(
       },
     });
     for (const variante of datos.variantes) {
-      await crearVarianteDemo(tx, producto.id, variante, usuarioId);
+      await crearVarianteDemo(tx, producto.id, variante, usuarioId, empresaId);
     }
   }
 }

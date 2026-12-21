@@ -255,8 +255,10 @@ function generarFactura(
   return { ...base, ...generarPagos(total, fecha, facturaVigente) };
 }
 
-export function generarDemo(ahora: Date): PlanDemo {
+export function generarDemo(ahora: Date, empresaId = EMPRESA_INICIAL_ID): PlanDemo {
   const hoy = fechaEnZona(ahora);
+  const prefijoClave =
+    empresaId === EMPRESA_INICIAL_ID ? PREFIJO_CLAVE : `${PREFIJO_CLAVE}${empresaId}-`;
   const clientes: ClienteDemo[] = [...NOMBRES_CLIENTES, CLIENTE_INACTIVO].map(
     function (nombre, indice) {
       return {
@@ -288,7 +290,7 @@ export function generarDemo(ahora: Date): PlanDemo {
       }
     }
     pedidos.push({
-      clave: `${PREFIJO_CLAVE}${String(indice + 1).padStart(3, '0')}`,
+      clave: `${prefijoClave}${String(indice + 1).padStart(3, '0')}`,
       cliente: indice % clientes.length,
       estado,
       fecha,
@@ -322,16 +324,17 @@ function claveVariante(codigo: string, variante: string): string {
 async function sembrarClientesDemo(
   tx: Prisma.TransactionClient,
   clientes: ClienteDemo[],
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<number[]> {
   const ids: number[] = [];
   for (const datos of clientes) {
     const existente = await tx.cliente.findFirst({
-      where: { telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
+      where: { empresaId, telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
     });
     ids.push(
       existente
         ? existente.id
-        : (await tx.cliente.create({ data: { ...datos, empresaId: EMPRESA_INICIAL_ID } })).id,
+        : (await tx.cliente.create({ data: { ...datos, empresaId } })).id,
     );
   }
   return ids;
@@ -342,18 +345,19 @@ async function crearProductoDemo(
   datos: ProductoDemo,
   fecha: Date,
   usuarioId: number,
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<number> {
   const categoria = await tx.categoria.findUniqueOrThrow({
-    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: datos.categoria } },
+    where: { empresaId_nombre: { empresaId, nombre: datos.categoria } },
   });
   const ubicacion = datos.ubicacion
     ? await tx.ubicacion.findUniqueOrThrow({
-        where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...datos.ubicacion } },
+        where: { empresaId_cuarto_caja: { empresaId, ...datos.ubicacion } },
       })
     : null;
   const producto = await tx.producto.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       codigo: datos.codigo,
       nombre: datos.nombre,
       categoriaId: categoria.id,
@@ -363,7 +367,7 @@ async function crearProductoDemo(
   });
   await tx.precio.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       productoId: producto.id,
       precio: datos.precio,
       vigenteDesde: fecha,
@@ -373,7 +377,7 @@ async function crearProductoDemo(
   for (const variante of datos.variantes) {
     const creada = await tx.variante.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         productoId: producto.id,
         nombre: variante.nombre,
         stockActual: STOCK_INICIAL,
@@ -383,7 +387,7 @@ async function crearProductoDemo(
     });
     await tx.movimientoInventario.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         varianteId: creada.id,
         usuarioId,
         tipo: TipoMovimiento.entrada,
@@ -402,11 +406,12 @@ async function sembrarProductosDemo(
   tx: Prisma.TransactionClient,
   plan: PlanDemo,
   usuarioId: number,
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<Map<string, number>> {
   const ids = new Map<string, number>();
   for (const datos of plan.productos) {
     const existente = await tx.producto.findUnique({
-      where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: datos.codigo } },
+      where: { empresaId_codigo: { empresaId, codigo: datos.codigo } },
     });
     if (existente && existente.nombre !== datos.nombre) {
       throw new Error(
@@ -415,8 +420,8 @@ async function sembrarProductosDemo(
     }
     const productoId = existente
       ? existente.id
-      : await crearProductoDemo(tx, datos, plan.fechaPrecioInicial, usuarioId);
-    const variantes = await tx.variante.findMany({ where: { productoId } });
+      : await crearProductoDemo(tx, datos, plan.fechaPrecioInicial, usuarioId, empresaId);
+    const variantes = await tx.variante.findMany({ where: { empresaId, productoId } });
     for (const variante of variantes) {
       ids.set(claveVariante(datos.codigo, variante.nombre), variante.id);
     }
@@ -435,6 +440,7 @@ async function crearPedidoDemo(
   clienteId: number,
   variantes: Map<string, number>,
   usuarios: UsuariosDemo,
+  empresaId: number,
 ): Promise<number> {
   const detalles = pedido.lineas.map(function (linea) {
     const varianteId = variantes.get(claveVariante(linea.codigo, linea.variante));
@@ -450,7 +456,7 @@ async function crearPedidoDemo(
   });
   const creado = await tx.pedido.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       numero,
       clienteId,
       creadoPorId: usuarios.encargadaId,
@@ -484,10 +490,11 @@ async function crearFacturaDemo(
   pedidoId: number,
   numero: number,
   usuarios: UsuariosDemo,
+  empresaId: number,
 ): Promise<void> {
   const creada = await tx.factura.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       numero,
       pedidoId,
       fecha: factura.fecha,
@@ -501,7 +508,7 @@ async function crearFacturaDemo(
   for (const pago of factura.pagos) {
     await tx.pago.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         facturaId: creada.id,
         monto: pago.monto,
         medio: pago.medio,
@@ -518,10 +525,11 @@ export async function sembrarDemo(
   tx: Prisma.TransactionClient,
   usuarios: UsuariosDemo,
   ahora: Date,
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<void> {
-  const plan = generarDemo(ahora);
-  const idsClientes = await sembrarClientesDemo(tx, plan.clientes);
-  const variantes = await sembrarProductosDemo(tx, plan, usuarios.encargadaId);
+  const plan = generarDemo(ahora, empresaId);
+  const idsClientes = await sembrarClientesDemo(tx, plan.clientes, empresaId);
+  const variantes = await sembrarProductosDemo(tx, plan, usuarios.encargadaId, empresaId);
   let numeroFactura: number | null = null;
   let numeroPedido: number | null = null;
   for (const pedido of plan.pedidos) {
@@ -538,10 +546,11 @@ export async function sembrarDemo(
       idsClientes[pedido.cliente],
       variantes,
       usuarios,
+      empresaId,
     );
     if (pedido.factura) {
       numeroFactura = numeroFactura === null ? await siguienteNumeroFactura(tx) : numeroFactura + 1;
-      await crearFacturaDemo(tx, pedido.factura, pedidoId, numeroFactura, usuarios);
+      await crearFacturaDemo(tx, pedido.factura, pedidoId, numeroFactura, usuarios, empresaId);
     }
   }
 }

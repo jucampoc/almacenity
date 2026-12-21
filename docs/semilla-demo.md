@@ -22,7 +22,7 @@ Agrega las cuentas y los datos de catálogo, inventario, pedidos, devoluciones y
 NODE_ENV=development npm run db:seed:demo:multiempresa
 ```
 
-Crea o reutiliza las empresas `supertoys` y `casahogar`, y provisiona en cada una cuentas de administrador, tienda, encargada, empacador, distribuidor, empleado y cliente. Por ejemplo, el usuario administrador de Super Toys entra como `administrador@supertoys`. Los nombres de usuario son únicos dentro de cada empresa, por lo que pueden repetirse entre empresas. Esta semilla crea cuentas y roles; los datos de inventario y ventas completos se cargan en la empresa principal con el comando anterior.
+Crea o reutiliza las empresas `supertoys` y `casahogar`, y provisiona en cada una cuentas de administrador, tienda, encargada, empacador, distribuidor, empleado y cliente. Por ejemplo, el usuario administrador de Super Toys entra como `administrador@supertoys`. Los nombres de usuario son únicos dentro de cada empresa, por lo que pueden repetirse entre empresas. También carga en cada empresa productos, categorías, ubicaciones, existencias, alertas de stock, clientes, pedidos, facturas y pagos para que las pantallas de administración tengan datos de demostración.
 
 Ambas órdenes son idempotentes para las cuentas: las cuentas existentes no reciben cambios de contraseña ni de rol. Si se necesita cambiar una contraseña, hazlo desde la aplicación con la cuenta correspondiente.
 
@@ -34,4 +34,4 @@ Ambas órdenes son idempotentes para las cuentas: las cuentas existentes no reci
 
 - Las cuentas de ejemplo no tienen Google vinculado, MFA ni passkeys. Cada persona debe configurar sus factores desde su cuenta y el vínculo Google debe ser explícito.
 - Los correos ficticios `.test` se marcan como verificados para no bloquear los recorridos locales; no representan direcciones que reciban mensajes.
-- Las semillas no borran ni reemplazan datos existentes. Las empresas multiempresa reciben las cuentas de muestra; el dataset completo de pedidos e inventario permanece en la empresa principal.
+- Las semillas no borran ni reemplazan cuentas ni contraseñas existentes. Los datos operativos de muestra usan claves y códigos separados por empresa para mantener aislados sus productos y pedidos.
