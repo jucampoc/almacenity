@@ -344,6 +344,19 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
       await cambiar(conPermiso.sesion, empresaPrueba.id, empresaPrueba.identificador).expect(200);
     });
 
+    it('el permiso de desarrollador también autoriza el cambio en la función SQL', async function () {
+      const desarrollador = await operador(['plataforma.desarrollador']);
+      const nuevo = `desarrollador-${randomBytes(3).toString('hex')}`;
+      await cambiar(desarrollador.sesion, empresaPrueba.id, nuevo).expect(200, {
+        id: empresaPrueba.id,
+        subdominio: nuevo,
+        cambiado: true,
+      });
+      expect(await auditoria(empresaPrueba.id)).toEqual([
+        { operador: desarrollador.id, anterior: empresaPrueba.identificador, nuevo },
+      ]);
+    });
+
     it.each([...RESERVADOS, 'con espacio', '-inicio', 'fin-', 'ñandú', 'a'.repeat(64), 'a.b', ''])(
       'rechaza el subdominio inválido o reservado %p sin cambiar nada',
       async function (valor) {
