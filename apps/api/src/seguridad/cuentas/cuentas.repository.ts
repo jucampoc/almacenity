@@ -96,6 +96,26 @@ export class CuentasRepository {
     return { id: empresa.id, codigoEmpresa: empresa.codigoEmpresa as string };
   }
 
+  async buscarEmpresaOperativaPorIdentificador(
+    identificador: string,
+  ): Promise<EmpresaDeEnlace | null> {
+    const empresa = await this.prisma.fueraDeEmpresa('resolucion-de-empresa', function (cliente) {
+      return cliente.empresa.findUnique({
+        where: { identificador },
+        select: { id: true, activa: true, estadoOperativo: true, codigoEmpresa: true },
+      });
+    });
+    if (
+      !empresa ||
+      !empresa.activa ||
+      empresa.estadoOperativo !== 'activa' ||
+      !empresa.codigoEmpresa
+    ) {
+      return null;
+    }
+    return { id: empresa.id, codigoEmpresa: empresa.codigoEmpresa };
+  }
+
   async codigoDeEmpresa(tx: Transaccion, empresaId: number): Promise<string | null> {
     const empresa = await tx.empresa.findUnique({
       where: { id: empresaId },

@@ -99,7 +99,7 @@ describe('Google en las cuentas', function () {
       );
     }
 
-    it('guarda el intento en la pestaña y va a Google con el código de empresa', async function () {
+    it('guarda el intento en la pestaña y va a Google con el identificador de empresa', async function () {
       vi.mocked(google.iniciarEntradaGoogle).mockResolvedValue(INICIO);
       const usuario = boton(' bodega ');
       await usuario.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
@@ -108,7 +108,7 @@ describe('Google en las cuentas', function () {
       expect(leerIntentoGoogle()).toEqual(ENTRADA);
     });
 
-    it('sin código de empresa no pide nada', async function () {
+    it('sin identificador compuesto de empresa no pide nada', async function () {
       const usuario = boton('  ');
       await usuario.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
       expect(screen.getByText(MENSAJE_FALTA_CODIGO)).toBeVisible();

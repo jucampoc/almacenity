@@ -10,7 +10,7 @@ import { irAGoogle } from '../../sesion/intentoGoogle';
 import { ErroresApi } from '../formulario/ErroresApi';
 import { CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
 
-export const MENSAJE_FALTA_CODIGO = 'Escribe primero el código de empresa.';
+export const MENSAJE_FALTA_CODIGO = 'Escribe primero tu usuario como usuario@empresa.';
 
 interface PropiedadesEntrarConGoogle {
   codigoEmpresa: string;

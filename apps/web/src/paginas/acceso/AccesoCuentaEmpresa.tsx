@@ -26,7 +26,6 @@ export function AccesoCuentaEmpresa() {
   const estado = ubicacion.state as EstadoInicioSesion | null;
   const origen = estado?.origen ?? '/';
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
-  const [codigoEmpresa, asignarCodigoEmpresa] = useState(empresaPedida);
   const [identificador, asignarIdentificador] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
@@ -48,9 +47,7 @@ export function AccesoCuentaEmpresa() {
     asignarError(null);
     asignarEnviando(true);
     try {
-      const resultado = await (aceptaciones
-        ? iniciarSesionCentral(codigoEmpresa, identificador, contrasena, aceptaciones)
-        : iniciarSesionCentral(codigoEmpresa, identificador, contrasena));
+      const resultado = await iniciarSesionCentral('', identificador, contrasena, aceptaciones);
       if (resultado === 'mfa') {
         asignarEnviando(false);
         return;
@@ -115,25 +112,12 @@ export function AccesoCuentaEmpresa() {
           }}
         >
           <CampoTexto
-            id="codigo-empresa"
-            etiqueta="Código de empresa"
-            name="codigoEmpresa"
-            autoComplete="organization"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={60}
-            ayuda="Puedes dejarlo vacío si tu usuario termina en @empresa, por ejemplo sofia@supertoys. Para entrar con correo, escribe el código que te dio la empresa."
-            value={codigoEmpresa}
-            onChange={function (evento) {
-              asignarCodigoEmpresa(evento.target.value);
-            }}
-          />
-          <CampoTexto
             id="identificador"
-            etiqueta="Usuario de empresa o correo"
+            etiqueta="Usuario de empresa"
             name="identificador"
             autoComplete="username"
             placeholder="sofia@supertoys"
+            ayuda="Escribe tu usuario como usuario@empresa, por ejemplo sofia@supertoys."
             required
             maxLength={254}
             value={identificador}
@@ -164,7 +148,10 @@ export function AccesoCuentaEmpresa() {
         </form>
         <div className="mt-4">
           <EntrarConGoogle
-            codigoEmpresa={codigoEmpresa}
+            codigoEmpresa={
+              empresaPedida ||
+              (identificador.includes('@') ? identificador.trim().split('@').at(-1) ?? '' : '')
+            }
             origen={origen}
             deshabilitado={enviando}
           />

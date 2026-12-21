@@ -57,7 +57,13 @@ export class CentralCuentasService {
 
   async empresa(codigo: string): Promise<EmpresaDeEnlace | null> {
     const normalizado = normalizarCodigoDeEnlace(codigo);
-    return normalizado ? this.repositorio.buscarEmpresaOperativa(normalizado) : null;
+    if (!normalizado) {
+      return null;
+    }
+    return (
+      (await this.repositorio.buscarEmpresaOperativa(normalizado)) ??
+      (await this.repositorio.buscarEmpresaOperativaPorIdentificador(normalizado))
+    );
   }
 
   disponible(): boolean {

@@ -43,7 +43,7 @@ import { ActivacionService } from '../cuentas/activacion.service';
 import { EntradaCentralRepository } from './entrada-central.repository';
 
 export const MENSAJE_ENTRADA_INVALIDA =
-  'No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo o nombre de usuario y la contraseña.';
+  'No se pudo iniciar sesión con esos datos. Revisa el usuario de empresa y la contraseña.';
 
 export interface ContextoEntrada {
   hostname: string;

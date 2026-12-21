@@ -222,6 +222,7 @@ export class GoogleService {
     await this.limites.exigir(limite);
     const intento = this.intentoDe(solicitud.intento, contexto.cookies, seguro);
     const empresa = intento ? await this.central.empresa(codigoEmpresa) : null;
+    const codigoSesion = empresa?.codigoEmpresa ?? codigoEmpresa;
     const cuenta =
       intento && empresa?.id === intento.empresaId
         ? await this.repositorio.cuentaDelIntento(intento)
@@ -253,11 +254,11 @@ export class GoogleService {
         }
         if (conMfa) {
           const mfa = await ingresosMfa.crear({ ...datos, metodo: 'central' }, tx);
-          return mfa && { respuesta: { codigoEmpresa, mfa }, cookies: [cierre] };
+          return mfa && { respuesta: { codigoEmpresa: codigoSesion, mfa }, cookies: [cierre] };
         }
         await sesiones.cerrarPorIdentificador(
           datos.empresaId,
-          leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoEmpresa, seguro)),
+          leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoSesion, seguro)),
           tx,
         );
         const creada = await sesiones.crear(
@@ -266,9 +267,9 @@ export class GoogleService {
         );
         return (
           creada && {
-            respuesta: { codigoEmpresa, venceEn: creada.venceEn.toISOString() },
+            respuesta: { codigoEmpresa: codigoSesion, venceEn: creada.venceEn.toISOString() },
             cookies: [
-              cookieDeSesionCuenta(codigoEmpresa, seguro, creada.identificador, creada.venceEn),
+              cookieDeSesionCuenta(codigoSesion, seguro, creada.identificador, creada.venceEn),
               cierre,
             ],
           }
