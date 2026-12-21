@@ -1033,6 +1033,7 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D293 | *Precisada por D295.* *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Solo lectura central con la empresa suspendida: el Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292 |
 | D294 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.33).* Cierre del teléfono en el primer acceso central: el primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292 |
 | D295 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Cierre de la propia sesión con la empresa suspendida: el Administrador de una empresa suspendida puede cerrar en el servidor su propia sesión central actual. Es la única escritura permitida con esa sesión: no puede cerrar sus otras sesiones ni hacer ningún otro cambio. Los demás roles siguen sin acceso. Precisa D18 y D293 |
+| D296 | *Aprobada el 2026-12-21.* Retiro global del inicio de sesión heredado por teléfono y de la migración de cuentas. `/iniciar-sesion` es la única ruta de acceso; el host elige entre cuenta de empresa y operador de plataforma, con cookies, passkeys y factores aislados. `PLATAFORMA_ORIGEN` se conserva. `/plataforma` sin sesión lleva a `/iniciar-sesion` en el mismo host. Se retiran formularios, rutas, API, JWT y configuración que solo servían al acceso telefónico, además del migrador y sus artefactos; se preservan el teléfono como dato de contacto, el flujo Google de empresa con vínculo explícito y el acceso Google de operadores fuera de esta unificación. Tiempo real y push deben usar sesión central antes de retirar el JWT heredado. D237 y D239 ya no permiten que una cuenta conserve el acceso telefónico mientras espera recuperación ni que una llamada al teléfono autentique; D287 sigue sin vía excepcional de recuperación; D292 queda reemplazada por el retiro global. La entrega 9 queda retirada porque no hay usuarios ni datos reales que migrar. Se agregan migraciones nuevas de contracción; las existentes son inmutables. |
 
 ### 7.2 Puntos de coherencia por aprobar
 
@@ -3519,6 +3520,8 @@ Resultados: suite e2e completa, 138 suites y 3105 de 3105 pruebas; API, 155 suit
 
 ### 8.27 Estado de la entrega 9 (migración de las cuentas actuales, D134 y D147)
 
+**Estado vigente desde D296: retirada.** No se ejecutará la migración de cuentas ni se conservará su migrador, sus tablas, sus enlaces o sus decisiones como requisitos vigentes. No hay usuarios ni datos reales que deban conservarse. Las subsecciones que describen el procedimiento anterior quedan como historial y no autorizan ejecutar esos comandos. El retiro del esquema se hace con `20270218120000_retiro_acceso_telefono`; no se editan las migraciones anteriores.
+
 **Estado: implementada y probada en una base desechable con datos ficticios.** No se ha ejecutado en ningún entorno. Las migraciones `20270202120000_proposito_migracion_cuenta` y `20270202130000_migracion_cuentas_empresa` **no se han aplicado** en la base de desarrollo ni en ninguna base real (D162 antes de desplegar). Los tres puntos que faltaban se aprobaron como D235 a D237, D238 amplía después el alcance de D237, D239 define cómo se comprueba la identidad y D240 exige una matriz de evidencia aprobada. D235, D236 y D244 a D251 están implementadas y probadas en una base desechable. La recuperación central de D237 a D243 está implementada, **sin probar ni desplegar**, y solo para cuentas con las pruebas de D284 (sección 8.30).
 
 #### Qué cambia para cada cuenta
@@ -4270,6 +4273,8 @@ Fallos intermedios: al cambiar el cálculo fallaron 69 pruebas e2e, 7 unitarias 
 
 ### 8.30 Estado de la recuperación central (D284 a D288)
 
+**Corrección vigente por D296:** las cuentas sin pruebas siguen sin vía excepcional de recuperación (D287), pero ya no conservan acceso de inicio por teléfono mientras esperan. D237 y D239 siguen exigiendo revisión y pruebas aprobadas para recuperar; ninguna llamada al número telefónico habilita acceso. El teléfono almacenado continúa siendo dato de contacto. El flujo de recuperación de cuenta por empresa permanece separado de la autenticación del operador.
+
 **Implementada en la API, la base y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron y no hubo revisión visual. Las migraciones no se han aplicado en ninguna base persistente.
 
 **Matriz aprobada (D284).**
@@ -4392,6 +4397,8 @@ Una recuperación está pendiente desde que se dan las pruebas hasta que se rech
 **Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable, ya eliminado, las migraciones se aplicaron desde cero, el esquema de Prisma no mostró diferencias nuevas, los privilegios de las funciones quedaron como se esperaba y la reversión terminó sin errores. **Sin comprobar:** el comportamiento de las funciones, las rutas, la consulta real al DNS y las pantallas. Las pruebas que enumeran tablas, rutas o permisos pueden fallar hasta que se actualicen.
 
 ### 8.32 Estado de la contracción por cuenta del acceso por teléfono (D292)
+
+**Histórico reemplazado por D296.** No existe transición por cuenta ni periodo en que se conserve el inicio por teléfono: el acceso heredado se retira globalmente. La migración 20270218120000 elimina los campos y estructuras que solo servían para esa transición. El teléfono sigue en la cuenta, el perfil del cliente y los datos comerciales como contacto.
 
 **Implementada en la API y la web, sin probar.** No se agregaron ni se ejecutaron pruebas, los flujos no se recorrieron y no hubo revisión visual. No tiene migración propia.
 
@@ -4611,4 +4618,25 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 5. Con otra cuenta, completa dos accesos centrales a la vez en dos navegadores. Ambos deben funcionar y la fecha no debe cambiar después.
 6. Comprueba que el teléfono sigue igual en la cuenta, el perfil y los pedidos.
 
-**Comprobado:** tipos, `build`, `lint` y formato. En un PostgreSQL desechable y sin cuentas, ya eliminado, se aplicaron todas las migraciones, la consulta manual y las de la API se ejecutaron sin errores con el rol de la API, y la reversión terminó bien. El esquema de Prisma no mostró diferencias nuevas. **Sin comprobar:** los triggers con datos, las solicitudes simultáneas y todos los puntos de las listas anteriores.
+**Histórico de verificaciones anteriores:** esta afirmación corresponde al estado previo a D296 y no verifica los cambios actuales.
+
+### 8.34 Retiro global del acceso heredado y lista de verificación (D296)
+
+**Implementación en curso, sin ejecutar pruebas ni herramientas de validación.** La interfaz central por host, las redirecciones, el cambio de tiempo real y push a sesión central y la eliminación principal de la ruta/API heredadas están en el diff. La migración nueva elimina el propósito de enlace de migración, las tablas de migración y los campos `version_minima_token` y `acceso_heredado_cerrado_en`. El teléfono no se elimina de cuentas, clientes ni pedidos.
+
+**Pruebas que ejecutará el dueño del producto después de revisar el diff:**
+
+**Bloqueo para ejecutar la suite existente:** numerosos tests E2E todavía inician por teléfono y envían `Authorization: Bearer`; deben migrarse a cookies de sesión central y al encabezado de empresa antes de que la suite completa pueda pasar. Lo mismo aplica a `seguridad.service.spec.ts`, `ingresos-mfa.service.spec.ts`, `activacion.service.spec.ts`, `enlaces-cuenta.service.spec.ts`, `mensajes-enlaces.spec.ts`, `fallos-por-ip.spec.ts` y los tests web de `ProveedorSesion`, `ingresoMfa`, `inicioCliente`, `PaginaSeguridadCuenta`, `activacionCentral` y `FlujoPedidoCliente`. Los antiguos tests de `/entrar` y `/verificacion-en-dos-pasos` sí se reemplazaron por pruebas de redirección. No se afirma que las suites heredadas estén listas para ejecutarse.
+
+1. Iniciar sesión de empresa y cliente en el host central; comprobar código de empresa, correo, contraseña y retorno al destino original.
+2. Abrir `/iniciar-sesion` y `/plataforma` en el host de plataforma; comprobar el flujo de operador, MFA y passkey. Confirmar que sus cookies y factores no sirven en el host central y viceversa.
+3. Abrir `/entrar` y `/verificacion-en-dos-pasos` en ambos hosts y comprobar que redirigen sin perder ruta, query, hash ni aviso/destino de retorno.
+4. Confirmar que `/plataforma` sin sesión redirige al acceso en el mismo host y vuelve a la ruta de plataforma después de autenticar.
+5. Probar contraseña, MFA, aceptación de textos, activación y recuperación para cuentas de empresa. Verificar que Google de empresa requiere configuración y vínculo explícito.
+6. Probar sesiones de empresa (crear, renovar, cerrar actual y cerrar otras), cambios de contraseña y revocación.
+7. Probar eventos de tiempo real y sus reconexiones con cookie de sesión central; comprobar que al cerrar la sesión se corta el canal.
+8. Probar alta, renovación y retiro de suscripciones push autenticadas por sesión central.
+9. Comprobar que las rutas/API de inicio por teléfono, el JWT heredado y el migrador ya no existen; verificar que el teléfono de contacto no cambia.
+10. Aplicar la migración nueva en una base desechable y verificar que desaparecen tablas, enum/valor y columnas de transición, que el esquema Prisma coincide y que las operaciones de sesión/contraseña siguen funcionando.
+
+**No se ejecutaron** pruebas, linters, compilación, generación Prisma, Prettier ni comandos de base de datos.

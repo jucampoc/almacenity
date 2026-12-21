@@ -1,5 +1,9 @@
 # Preparación para producción
 
+**Actualización D296 (2026-12-21):** el acceso heredado por teléfono y la migración de cuentas quedan retirados globalmente. No hay usuarios ni datos reales que deban conservarse. Las casillas y filas históricas de D237, D239, D287, D292 y entrega 9 que indiquen que el teléfono debe seguir habilitado quedan reemplazadas por D296. El teléfono permanece como dato de contacto. La migración aditiva nueva es `20270218120000_retiro_acceso_telefono`; no se editaron migraciones anteriores. Ejecutar primero en una base desechable y revisar el diff; no se ha aplicado a ninguna base.
+
+**Lista de comprobaciones de D296, pendiente de ejecución:** acceso de empresa/cliente en host central; acceso de operador y MFA/passkeys en host plataforma; separación de cookies, passkeys y factores; preservación de destino en redirecciones; rutas `/entrar` y `/verificacion-en-dos-pasos`; `/plataforma` sin sesión en el mismo host; Google de empresa configurado y con vínculo explícito; ciclo de sesiones; tiempo real y push bajo sesión central; ausencia del endpoint/JWT/migrador telefónicos; conservación de teléfonos de contacto; aplicación de migración y correspondencia del esquema Prisma. El detalle está en la sección 8.34 de `autenticacion-centralizada.md`.
+
 Lista de lo que falta para usar el sistema con datos reales, a partir de D97 a D295. Estados contrastados con el código el 2026-12-19, sin ejecutar pruebas ni consultar ninguna base. El detalle técnico está en las secciones 8.1 a 8.33 de `autenticacion-centralizada.md` y 10.3 a 10.7 de `arquitectura-multiempresa.md`. **El orden de trabajo está en la sección 8.**
 
 **Cuándo se marca una casilla.** Solo cuando la tarea terminó y hay evidencia. Que esté documentada aquí no basta:
@@ -300,7 +304,7 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 ### Migraciones pendientes
 
-Son 45, desde `20270107120000_roles_administrador_tienda` hasta `20270217120000_cierre_telefono_primer_acceso`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; hay que confirmarlo, sobre todo para las posteriores a esa fecha.
+Son 46, desde `20270107120000_roles_administrador_tienda` hasta `20270218120000_retiro_acceso_telefono`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; hay que confirmarlo, sobre todo para las posteriores a esa fecha.
 
 - Van todas juntas, en orden y seguidas de `npm run db:roles`, **antes** de iniciar esta versión de la API. Sin ellas falla todo inicio de sesión.
 - Hacen falta aunque no se use la función. Por ejemplo, las de Google y las de planes.
@@ -323,6 +327,7 @@ Son 45, desde `20270107120000_roles_administrador_tienda` hasta `20270217120000_
 | [ ] | `20270215130000_recuperacion_central_cuentas` | Recuperación central | — | Sí, sin solicitudes ni operadores con sus permisos |
 | [ ] | `20270216120000_dominios_corporativos` | Dominios verificados | — | Sí, sin dominios ni operadores con su permiso |
 | [ ] | `20270217120000_cierre_telefono_primer_acceso` | Cierre del teléfono en el primer acceso central (D294) | — | Sí, si ninguna cuenta se cerró así |
+| [ ] | `20270218120000_retiro_acceso_telefono` | D296: retira tablas/columnas/enlace de migración y cierre gradual del teléfono | Confirmar que el entorno no contiene datos reales de migración; aplicar primero en una base desechable | No, es una contracción irreversible |
 
 **Reversión.** Trece de las 45 tienen un archivo en `apps/api/prisma/reversiones/`. Casi todos se detienen si ya hay datos, y hay que ejecutarlos en orden inverso, con el procedimiento que explica cada archivo. Las otras 32 no tienen. Por eso, **con datos reales, volver atrás es restaurar la copia** (D214). La carpeta tiene además dos reversiones de migraciones anteriores (`20261209120000_roles_contraccion` y `20270104120000_varias_empresas`).
 
