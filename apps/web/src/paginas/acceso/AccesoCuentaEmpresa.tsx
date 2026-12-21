@@ -14,9 +14,15 @@ import { leerEmpresaPestana } from '../../sesion/almacenamiento';
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
 import { useSesion } from '../../sesion/useSesion';
 import { PasoVerificacionMfa } from './PasoVerificacionMfa';
+import { iniciarSesionOperador } from '../../api/soporte';
+import { AccesoPlataforma } from '../plataforma/AccesoPlataforma';
 
 export const AYUDA_MAXIMO_SESIONES =
   'Para cerrar una sesión, abre «Mis sesiones» en un dispositivo donde sigas conectado y elige «Cerrar» en la que ya no uses, o «Cerrar las demás».';
+
+function esCorreoDeOperador(valor: string): boolean {
+  return /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(valor.trim());
+}
 
 export function AccesoCuentaEmpresa() {
   const { usuario, cargando, iniciarSesionCentral, ingresoMfa } = useSesion();
@@ -32,9 +38,13 @@ export function AccesoCuentaEmpresa() {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
+  const [accesoOperador, asignarAccesoOperador] = useState(false);
 
   if (cargando) {
     return <IndicadorCarga />;
+  }
+  if (accesoOperador) {
+    return <AccesoPlataforma destinoFijo="/plataforma" />;
   }
   const sesionDeOtraEmpresa = empresaPedida !== '' && leerEmpresaPestana() !== empresaPedida;
   if (usuario && !enviando && !sesionDeOtraEmpresa) {
@@ -48,6 +58,12 @@ export function AccesoCuentaEmpresa() {
     asignarError(null);
     asignarEnviando(true);
     try {
+      const identificadorNormalizado = identificador.trim();
+      if (esCorreoDeOperador(identificadorNormalizado)) {
+        await iniciarSesionOperador(identificadorNormalizado, contrasena);
+        asignarAccesoOperador(true);
+        return;
+      }
       const resultado = await iniciarSesionCentral('', identificador, contrasena, aceptaciones);
       if (resultado === 'mfa') {
         asignarEnviando(false);
@@ -120,11 +136,11 @@ export function AccesoCuentaEmpresa() {
         >
           <CampoTexto
             id="identificador"
-            etiqueta="Usuario de empresa"
+            etiqueta="Usuario de empresa o correo de operador"
             name="identificador"
             autoComplete="username"
             placeholder="usuario@empresa"
-            ayuda="Escribe tu usuario con el formato usuario@empresa."
+            ayuda="Usa usuario@empresa para una cuenta de empresa, o el correo del operador de plataforma."
             required
             maxLength={254}
             value={identificador}
@@ -153,16 +169,18 @@ export function AccesoCuentaEmpresa() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </button>
         </form>
-        <div className="mt-4">
-          <EntrarConGoogle
-            codigoEmpresa={
-              empresaPedida ||
-              (identificador.includes('@') ? identificador.trim().split('@').at(-1) ?? '' : '')
-            }
-            origen={origen}
-            deshabilitado={enviando}
-          />
-        </div>
+        {!esCorreoDeOperador(identificador) && (
+          <div className="mt-4">
+            <EntrarConGoogle
+              codigoEmpresa={
+                empresaPedida ||
+                (identificador.includes('@') ? identificador.trim().split('@').at(-1) ?? '' : '')
+              }
+              origen={origen}
+              deshabilitado={enviando}
+            />
+          </div>
+        )}
         <Link
           to={RUTA_OLVIDE_CONTRASENA}
           className="mt-4 flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"

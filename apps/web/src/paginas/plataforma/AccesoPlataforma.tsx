@@ -20,10 +20,11 @@ export function MarcoAcceso({ titulo, children }: { titulo: string; children: Re
   );
 }
 
-export function AccesoPlataforma() {
+export function AccesoPlataforma({ destinoFijo }: { destinoFijo?: string } = {}) {
   const clienteConsultas = useQueryClient();
   const ubicacion = useLocation();
-  const origen = (ubicacion.state as EstadoInicioSesion | null)?.origen ?? RUTA_PLATAFORMA;
+  const origen =
+    destinoFijo ?? (ubicacion.state as EstadoInicioSesion | null)?.origen ?? RUTA_PLATAFORMA;
   const consulta = useQuery({
     queryKey: clavesSoporte.sesion,
     queryFn: obtenerSesionOperador,

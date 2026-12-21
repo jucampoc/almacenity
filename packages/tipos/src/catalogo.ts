@@ -72,8 +72,3 @@ export interface ConfiguracionPublica {
   entradaCentral?: string;
 }
 
-export type AmbitoAcceso = 'central' | 'plataforma' | 'otro';
-
-export interface AccesoDelHost {
-  ambito: AmbitoAcceso;
-}

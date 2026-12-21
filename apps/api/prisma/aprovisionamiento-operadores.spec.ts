@@ -747,7 +747,7 @@ describe('aprovisionamiento de operadores', function () {
           });
 
           expect(await ejecutarCli(prueba.valores)).toBe(SALIDA_ERROR);
-          expect(prueba.errores.join('')).toMatch(/^Define PLATAFORMA_ORIGEN/);
+          expect(prueba.errores.join('')).toMatch(/^Define CENTRAL_ORIGEN o PLATAFORMA_ORIGEN/);
           expect(prueba.errores.join('')).not.toContain('clave');
           expect(prueba.conectar).not.toHaveBeenCalled();
           expect(prueba.terminal.entrada.setRawMode.mock.calls).toEqual([]);

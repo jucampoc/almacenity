@@ -1,14 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AccesoDelHost, ConfiguracionPublica } from '@almacenity/tipos';
-import {
-  esHostDePlataforma,
-  leerOrigenPlataforma,
-} from '../../plataforma/autenticacion/origen-plataforma';
-import {
-  leerOrigenCentral,
-  valorOrigenCentral,
-} from '../../seguridad/sesiones/origen-central.service';
+import type { ConfiguracionPublica } from '@almacenity/tipos';
 import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 import type { EmpresaPublica } from '../empresa-publica/empresa-publica.repository';
 import { esEmpresaSuspendida } from '../suspension/empresa-suspendida';
@@ -40,21 +32,5 @@ export class ConfiguracionService {
       compraCentral: estadoCompraCentral(this.configuracion, empresa),
       entradaCentral: urlEntradaCentral(this.configuracion, empresa.codigoEmpresa),
     };
-  }
-
-  obtenerAcceso(host: string | undefined): AccesoDelHost {
-    const produccion = this.configuracion.get<string>('NODE_ENV') === 'production';
-    const plataforma = leerOrigenPlataforma(
-      this.configuracion.get<string>('PLATAFORMA_ORIGEN'),
-      produccion,
-    );
-    if (esHostDePlataforma(plataforma, host)) {
-      return { ambito: 'plataforma' };
-    }
-    const central = leerOrigenCentral(
-      valorOrigenCentral(this.configuracion),
-      produccion,
-    );
-    return { ambito: esHostDePlataforma(central, host) ? 'central' : 'otro' };
   }
 }

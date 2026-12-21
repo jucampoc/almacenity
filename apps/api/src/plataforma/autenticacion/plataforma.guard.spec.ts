@@ -22,7 +22,7 @@ import { esRutaDePlataforma } from '../../comun/decoradores/plataforma.decorator
 import { PlataformaGuard } from './plataforma.guard';
 import type { SesionPlataformaActual, SolicitudPlataforma } from './solicitud-plataforma';
 
-const ORIGEN = 'https://admin.almacenity.co';
+const ORIGEN = 'https://app.almacenity.co';
 const IDENTIFICADOR = 'A'.repeat(43);
 
 interface Caso {
@@ -86,7 +86,7 @@ function preparar(caso: Caso) {
   const solicitud = {
     params: { id: '21' },
     path: caso.ruta ?? '/api/plataforma/sesion',
-    hostname: caso.host ?? 'admin.almacenity.co',
+    hostname: caso.host ?? 'app.almacenity.co',
     method: caso.metodo ?? 'GET',
     headers: {
       origin: caso.origen,

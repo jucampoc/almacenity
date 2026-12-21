@@ -1,6 +1,5 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
-import type { AccesoDelHost, ConfiguracionPublica } from '@almacenity/tipos';
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import type { ConfiguracionPublica } from '@almacenity/tipos';
 import { Publico } from '../decoradores/publico.decorator';
 import { EmpresaDelHost } from '../empresa-publica/empresa-publica.decorator';
 import { EmpresaPublicaGuard } from '../empresa-publica/empresa-publica.guard';
@@ -21,14 +20,3 @@ export class ConfiguracionController {
   }
 }
 
-@Publico()
-@LimitePublico()
-@Controller('configuracion')
-export class AccesoController {
-  constructor(private readonly servicio: ConfiguracionService) {}
-
-  @Get('acceso')
-  obtenerAcceso(@Req() solicitud: Request): AccesoDelHost {
-    return this.servicio.obtenerAcceso(solicitud.hostname);
-  }
-}

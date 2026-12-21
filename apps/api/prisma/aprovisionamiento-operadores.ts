@@ -132,7 +132,7 @@ export const USO = [
   '  npm run operadores:aprovisionar -- reenviar-verificacion --correo <correo>',
   '  npm run operadores:aprovisionar -- permisos --correo <correo> --permisos <permisos separados por comas | ninguno>',
   `Usa solo ${VARIABLE_CONEXION_OPERADORES}. La contraseña se pide sin eco en la terminal.`,
-  `Crear y reenviar envían el enlace de verificación con el origen de ${VARIABLE_ORIGEN_PLATAFORMA}.`,
+  `Crear y reenviar envían el enlace al origen central; ${VARIABLE_ORIGEN_PLATAFORMA} queda como compatibilidad si CENTRAL_ORIGEN no está definido.`,
 ].join('\n');
 
 export class ErrorAprovisionamiento extends Error {
@@ -418,7 +418,7 @@ export async function emitirTokenDeReenvio(
 }
 
 export function validarOrigenPlataforma(origen: string | undefined): string {
-  const mensaje = `Define ${VARIABLE_ORIGEN_PLATAFORMA} con el origen de la plataforma (por ejemplo https://admin.<dominio>), sin ruta, consulta ni credenciales.`;
+  const mensaje = `Define CENTRAL_ORIGEN o ${VARIABLE_ORIGEN_PLATAFORMA} con el origen único de Almacenity, sin ruta, consulta ni credenciales.`;
   if (!origen || !URL.canParse(origen)) {
     throw new ErrorAprovisionamiento(mensaje);
   }
@@ -646,7 +646,10 @@ export async function ejecutarCli(entorno: EntornoCli): Promise<number> {
     const verificacion =
       solicitud.comando === 'crear' || solicitud.comando === 'reenviar-verificacion'
         ? {
-            origen: validarOrigenPlataforma(entorno.variables[VARIABLE_ORIGEN_PLATAFORMA]),
+            origen: validarOrigenPlataforma(
+              entorno.variables['CENTRAL_ORIGEN'] ??
+                entorno.variables[VARIABLE_ORIGEN_PLATAFORMA],
+            ),
             canal: entorno.crearCanal(),
           }
         : undefined;
