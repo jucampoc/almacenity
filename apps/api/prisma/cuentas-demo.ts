@@ -8,6 +8,7 @@ type Entorno = Record<string, string | undefined>;
 export interface CuentaDemo {
   rol: RolPredeterminado;
   nombre: string;
+  nombreUsuario: string;
   correo: string;
   variable: string;
 }
@@ -20,6 +21,7 @@ export interface CuentaDemoSembrada {
   id: number;
   rol: RolPredeterminado;
   correo: string;
+  nombreUsuario: string;
   creada: boolean;
 }
 
@@ -33,42 +35,49 @@ export const CUENTAS_DEMO: CuentaDemo[] = [
   {
     rol: 'dueno',
     nombre: 'Demo Administrador de la empresa',
+    nombreUsuario: 'administrador',
     correo: 'administrador@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_ADMINISTRADOR',
   },
   {
     rol: 'administrador_tienda',
     nombre: 'Demo Administrador de tienda',
+    nombreUsuario: 'tienda',
     correo: 'tienda@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_ADMINISTRADOR_TIENDA',
   },
   {
     rol: 'encargada',
     nombre: 'Demo Encargada',
+    nombreUsuario: 'encargada',
     correo: 'encargada@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_ENCARGADA',
   },
   {
     rol: 'empacador',
     nombre: 'Demo Empacador',
+    nombreUsuario: 'empacador',
     correo: 'empacador@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_EMPACADOR',
   },
   {
     rol: 'distribuidor',
     nombre: 'Demo Distribuidor',
+    nombreUsuario: 'distribuidor',
     correo: 'distribuidor@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_DISTRIBUIDOR',
   },
   {
     rol: 'empleado',
     nombre: 'Demo Empleado',
+    nombreUsuario: 'empleado',
     correo: 'empleado@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_EMPLEADO',
   },
   {
     rol: 'cliente',
     nombre: 'Demo Cliente con cuenta',
+    nombreUsuario: 'cliente',
     correo: 'cliente@demo.almacenity.test',
     variable: 'SEMILLA_DEMO_CONTRASENA_CLIENTE',
   },
@@ -166,18 +175,19 @@ async function sembrarCuenta(
   empresaId: number,
   cuenta: CuentaDemoConHash,
 ): Promise<CuentaDemoSembrada> {
-  const { rol, nombre, correo, contrasenaHash } = cuenta;
+  const { rol, nombre, nombreUsuario, correo, contrasenaHash } = cuenta;
   const existente = await tx.usuario.findUnique({
-    where: { empresaId_correo: { empresaId, correo } },
+    where: { empresaId_nombreUsuario: { empresaId, nombreUsuario } },
     select: { id: true },
   });
   if (existente) {
-    return { id: existente.id, rol, correo, creada: false };
+    return { id: existente.id, rol, correo, nombreUsuario, creada: false };
   }
   const { id } = await tx.usuario.create({
     data: {
       empresaId,
       nombre,
+      nombreUsuario,
       correo,
       contrasenaHash,
       ...(await asignacionPredeterminada(tx, empresaId, rol)),
@@ -190,7 +200,7 @@ async function sembrarCuenta(
       data: { empresaId, usuarioId: id, nombre, direccion: DIRECCION_CLIENTE },
     });
   }
-  return { id, rol, correo, creada: true };
+  return { id, rol, correo, nombreUsuario, creada: true };
 }
 
 export async function sembrarCuentasDemo(

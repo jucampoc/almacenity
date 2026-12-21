@@ -15,7 +15,7 @@ const COSTO_HASH = 10;
 
 interface DatosUsuario {
   nombre: string;
-  telefono: string;
+  nombreUsuario: string;
   rol: RolDeSemilla;
 }
 
@@ -37,10 +37,10 @@ interface DatosProducto {
 }
 
 const USUARIOS_PRUEBA: DatosUsuario[] = [
-  { nombre: 'Encargada de prueba', telefono: '3000000001', rol: 'encargada' },
-  { nombre: 'Empacador de prueba', telefono: '3000000002', rol: 'empacador' },
-  { nombre: 'Distribuidor de prueba', telefono: '3000000003', rol: 'distribuidor' },
-  { nombre: 'Cliente de prueba', telefono: '3000000004', rol: 'cliente' },
+  { nombre: 'Encargada de prueba', nombreUsuario: 'encargada', rol: 'encargada' },
+  { nombre: 'Empacador de prueba', nombreUsuario: 'empacador', rol: 'empacador' },
+  { nombre: 'Distribuidor de prueba', nombreUsuario: 'distribuidor', rol: 'distribuidor' },
+  { nombre: 'Cliente de prueba', nombreUsuario: 'cliente', rol: 'cliente' },
 ];
 
 const CLIENTES_SIN_USUARIO = [
@@ -150,34 +150,6 @@ function leerVariable(nombre: string): string {
   return valor;
 }
 
-interface DatosDesarrollador extends DatosUsuario {
-  contrasena: string;
-}
-
-const VARIABLES_DESARROLLADOR = [
-  'SEMILLA_DESARROLLADOR_NOMBRE',
-  'SEMILLA_DESARROLLADOR_TELEFONO',
-  'SEMILLA_DESARROLLADOR_CONTRASENA',
-];
-
-function leerDesarrollador(): DatosDesarrollador | null {
-  const faltantes = VARIABLES_DESARROLLADOR.filter(function (nombre) {
-    return !process.env[nombre];
-  });
-  if (faltantes.length > 0) {
-    console.warn(
-      `No se crea el usuario desarrollador: faltan ${faltantes.join(', ')} en apps/api/.env (ver apps/api/.env.example).`,
-    );
-    return null;
-  }
-  return {
-    nombre: process.env.SEMILLA_DESARROLLADOR_NOMBRE as string,
-    telefono: process.env.SEMILLA_DESARROLLADOR_TELEFONO as string,
-    contrasena: process.env.SEMILLA_DESARROLLADOR_CONTRASENA as string,
-    rol: 'desarrollador',
-  };
-}
-
 async function sembrarUsuarios(
   tx: Prisma.TransactionClient,
   usuarios: DatosUsuario[],
@@ -187,12 +159,17 @@ async function sembrarUsuarios(
   for (let indice = 0; indice < usuarios.length; indice++) {
     const datos = usuarios[indice];
     const usuario = await tx.usuario.upsert({
-      where: { empresaId_telefono: { empresaId: EMPRESA_INICIAL_ID, telefono: datos.telefono } },
+      where: {
+        empresaId_nombreUsuario: {
+          empresaId: EMPRESA_INICIAL_ID,
+          nombreUsuario: datos.nombreUsuario,
+        },
+      },
       update: {},
       create: {
         empresaId: EMPRESA_INICIAL_ID,
         nombre: datos.nombre,
-        telefono: datos.telefono,
+        nombreUsuario: datos.nombreUsuario,
         ...(await asignacionPredeterminada(tx, EMPRESA_INICIAL_ID, datos.rol)),
         contrasenaHash: hashes[indice],
       },
@@ -338,11 +315,10 @@ async function imprimirResumen(prisma: Prisma.TransactionClient) {
 async function sembrar() {
   const dueno: DatosUsuario = {
     nombre: leerVariable('SEMILLA_DUENO_NOMBRE'),
-    telefono: leerVariable('SEMILLA_DUENO_TELEFONO'),
+    nombreUsuario: leerVariable('SEMILLA_DUENO_NOMBRE_USUARIO'),
     rol: 'dueno',
   };
   const contrasena = leerVariable('SEMILLA_DUENO_CONTRASENA');
-  const desarrollador = leerDesarrollador();
   const conDemo = process.env.SEMILLA_DEMO === 'true';
   const usuarios = [dueno, ...USUARIOS_PRUEBA];
   const hashes = await Promise.all(
@@ -350,11 +326,6 @@ async function sembrar() {
       return hash(contrasena, COSTO_HASH);
     }),
   );
-  if (desarrollador) {
-    usuarios.push(desarrollador);
-    hashes.push(await hash(desarrollador.contrasena, COSTO_HASH));
-  }
-
   const prisma = new PrismaClient({
     adapter: new PrismaPg({
       connectionString: process.env.DATABASE_URL_MIGRACIONES || leerVariable('DATABASE_URL'),

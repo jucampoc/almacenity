@@ -1,75 +1,37 @@
-# Semilla de demostración local
+# Semillas de demostración locales
 
-Crea cuentas ficticias y datos de muestra para recorrer la app en local por la entrada central. Es independiente de `npm run db:seed`, la semilla que usan CI y las pruebas, que no cambió.
+Las semillas de demostración solo operan en desarrollo y rechazan bases remotas y bases e2e. No leen ni crean credenciales de desarrollador; las cuentas de operadores se aprovisionan por separado. Define contraseñas ficticias en tu configuración local a partir de `apps/api/.env.demo.example` y no uses correos ni contraseñas reales para datos de muestra.
 
-## Preparar el entorno
+## Preparación
 
-1. Copia en `apps/api/.env` las variables de `apps/api/.env.demo.example`. Si alguna ya existe, reemplaza su línea.
-2. Completa los valores vacíos:
-   - `CUENTAS_CLAVE_MFA`: genérala una vez con `openssl rand -base64 32` y no la cambies, porque cifra los TOTP ya registrados.
-   - `SEMILLA_DEMO_CONTRASENA_*`: una contraseña distinta para cada cuenta, de 8 a 72 caracteres.
-3. Comprueba que las migraciones están al día. Antes de aplicarlas revisa D162 (sección 8.1 de `autenticacion-centralizada.md`) y después ejecuta `npm run db:roles`.
-4. Con `LIMITES_PLATAFORMA_ALMACEN="postgresql"` hace falta también `DATABASE_URL_PLATAFORMA`. Sin ella la entrada responde 503.
+1. Configura las variables que aparecen en `apps/api/.env.demo.example` en `apps/api/.env`.
+2. Asigna a cada `SEMILLA_DEMO_CONTRASENA_*` una contraseña distinta (8–72 caracteres). La misma cuenta demo conserva su contraseña al repetir una semilla; cambiar una variable no la actualiza.
+3. Mantén `CENTRAL_ORIGEN` y `DOMINIO_PUBLICO` en localhost.
 
-## Sembrar
+## Empresa principal con datos de demostración
 
 ```bash
 NODE_ENV=development npm run db:seed:demo
 ```
 
-Muestra qué cuentas creó y el código de empresa para entrar. La orden termina sin escribir nada si:
+Agrega las cuentas y los datos de catálogo, inventario, pedidos, devoluciones y cobros a la empresa principal. Cada cuenta inicia sesión en la ruta única `/iniciar-sesion` con `nombreUsuario@identificadorEmpresa` y su contraseña. La orden imprime el identificador de la empresa y cada acceso completo.
 
-- `NODE_ENV` no es `development`;
-- la base no está en este equipo, o es la de las pruebas e2e;
-- `CENTRAL_ORIGEN`, `PLATAFORMA_ORIGEN` o `DOMINIO_PUBLICO` no son locales;
-- falta una contraseña o hay dos iguales.
+## Empresas de demostración adicionales
 
-**Límite:** un túnel que exponga una base remota en `localhost` no se distingue de una base local. No la ejecutes con un túnel abierto.
+```bash
+NODE_ENV=development npm run db:seed:demo:multiempresa
+```
 
-## Cuentas
+Crea o reutiliza las empresas `supertoys` y `casahogar`, y provisiona en cada una cuentas de administrador, tienda, encargada, empacador, distribuidor, empleado y cliente. Por ejemplo, el usuario administrador de Super Toys entra como `administrador@supertoys`. Los nombres de usuario son únicos dentro de cada empresa, por lo que pueden repetirse entre empresas. Esta semilla crea cuentas y roles; los datos de inventario y ventas completos se cargan en la empresa principal con el comando anterior.
 
-| Rol | Correo | Contraseña en | MFA |
-|---|---|---|---|
-| Administrador de la empresa | `administrador@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_ADMINISTRADOR` | Sí |
-| Administrador de tienda | `tienda@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_ADMINISTRADOR_TIENDA` | Sí |
-| Encargada | `encargada@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_ENCARGADA` | No |
-| Empacador | `empacador@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_EMPACADOR` | No |
-| Distribuidor | `distribuidor@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_DISTRIBUIDOR` | No |
-| Empleado | `empleado@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_EMPLEADO` | No |
-| Cliente | `cliente@demo.almacenity.test` | `SEMILLA_DEMO_CONTRASENA_CLIENTE` | No |
+Ambas órdenes son idempotentes para las cuentas: las cuentas existentes no reciben cambios de contraseña ni de rol. Si se necesita cambiar una contraseña, hazlo desde la aplicación con la cuenta correspondiente.
 
-- Nacen activas, sin teléfono y sin aceptaciones, sesiones, factores, códigos de recuperación ni vínculo con Google.
-- **El correo se marca como verificado sin una verificación real.** `.test` es un dominio reservado que no recibe correo, así que no representa a ninguna persona. No uses este atajo con una dirección real.
-- No hay cuenta de desarrollador: la semilla habitual ya la ofrece.
+## Semilla estándar
 
-## Entrar por primera vez
+`npm run db:seed` sigue sembrando la empresa principal para desarrollo/CI, con nombres de usuario por empresa. El dueño inicial toma `SEMILLA_DUENO_NOMBRE_USUARIO`; no crea un usuario desarrollador y no usa teléfono para autenticar. La cuenta de desarrollador es un operador separado, que se aprovisiona con el comando `operadores:aprovisionar`.
 
-Inicia `npm run dev:api` y `npm run dev:web`, y abre:
+## Limitaciones
 
-- **Entrada única:** `http://localhost:5173/iniciar-sesion`
-- **Catálogo y compra:** `http://principal.localhost:5173/catalogo`, donde `principal` es el subdominio de la empresa. Con `DOMINIO_PUBLICO="localhost"`, el catálogo deja de responder en `http://localhost:5173`.
-
-Escribe el código de empresa, el correo y la contraseña. La app pide aceptar los términos y el aviso; los enlaces abren páginas marcadas como datos de desarrollo, que solo sirve `npm run dev:web` y no llegan al build.
-
-### MFA del Administrador
-
-Las dos cuentas administrativas no entran al panel sin un segundo factor:
-
-1. Después de la contraseña, la app abre la verificación en dos pasos. Dura 10 minutos; si vence, vuelve a entrar.
-2. Acepta los dos textos.
-3. Elige «Usar una app de autenticación», registra la clave y escribe el código de seis dígitos.
-4. Guarda los diez códigos de recuperación: no se vuelven a mostrar.
-
-Las siguientes veces pide un código de la aplicación. Las passkeys no se han probado con estas direcciones. Si pierdes el factor y los códigos, la cuenta queda sin acceso: la recuperación central no existe (D129) y la semilla no la restablece.
-
-## Repetir la semilla
-
-- Una cuenta que ya existe no se modifica: cambiar su variable no cambia su contraseña. Cámbiala en «Contraseña» o «Perfil».
-- Los productos, clientes, pedidos y demás datos que ya existen se conservan. No se borra nada.
-- Si una cuenta demo cambia de correo, la siguiente ejecución crea otra con el correo original.
-- Si los datos de muestra quedaron incompletos, la orden se detiene con un mensaje y no los cambia. Las cuentas se guardan antes y quedan creadas.
-- Si la base ya tenía los datos de `SEMILLA_DEMO=true`, se reutilizan y sus entregas, cobros y cuadres siguen a nombre de las cuentas anteriores.
-
-## Qué no se puede probar
-
-Invitar, restablecer la contraseña, registrar clientes y cambiar el correo necesitan que llegue un mensaje. No hay proveedor, y el buzón local guarda los mensajes en memoria sin una forma de leerlos desde la app.
+- Las cuentas de ejemplo no tienen Google vinculado, MFA ni passkeys. Cada persona debe configurar sus factores desde su cuenta y el vínculo Google debe ser explícito.
+- Los correos ficticios `.test` se marcan como verificados para no bloquear los recorridos locales; no representan direcciones que reciban mensajes.
+- Las semillas no borran ni reemplazan datos existentes. Las empresas multiempresa reciben las cuentas de muestra; el dataset completo de pedidos e inventario permanece en la empresa principal.

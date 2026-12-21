@@ -89,21 +89,21 @@ async function principal(): Promise<void> {
   try {
     const empresa = await prisma.empresa.findUniqueOrThrow({
       where: { id: EMPRESA_INICIAL_ID },
-      select: { codigoEmpresa: true },
+      select: { identificador: true },
     });
     const sembradas = await enEmpresaInicial(prisma, function (tx) {
       return sembrarCuentasDemo(tx, EMPRESA_INICIAL_ID, cuentas);
     });
     console.table(
-      sembradas.map(function ({ rol, correo, creada }) {
-        return { rol, correo, resultado: creada ? 'creada' : 'ya existía, sin cambios' };
+      sembradas.map(function ({ rol, nombreUsuario, creada }) {
+        return {
+          rol,
+          acceso: `${nombreUsuario}@${empresa.identificador}`,
+          resultado: creada ? 'creada' : 'ya existía, sin cambios',
+        };
       }),
     );
-    console.log(
-      empresa.codigoEmpresa
-        ? `Código de empresa para entrar: ${empresa.codigoEmpresa}`
-        : 'La empresa no tiene código asignado: un operador de plataforma debe asignarlo antes de usar la entrada central.',
-    );
+    console.log(`Identificador de empresa para entrar: ${empresa.identificador}`);
     await enEmpresaInicial(prisma, function (tx) {
       return sembrarDatos(tx, sembradas);
     });

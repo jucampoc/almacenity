@@ -26,6 +26,7 @@
     "db:studio": "npm run prisma:studio -w @almacenity/api",
     "db:seed": "npm run prisma:seed -w @almacenity/api",
     "db:seed:demo": "npm run prisma:seed:demo -w @almacenity/api",
+    "db:seed:demo:multiempresa": "npm run prisma:seed:demo:multiempresa -w @almacenity/api",
     "db:reset": "npm run prisma:reset -w @almacenity/api && npm run db:seed",
     "preview:web": "npm run preview -w @almacenity/web",
     "db:deploy": "npm run prisma:deploy -w @almacenity/api",

@@ -20,6 +20,7 @@ export type RolEmpresaB = (typeof ROLES_B)[number];
 export interface UsuarioEmpresaB {
   id: number;
   telefono: string;
+  nombreUsuario: string;
   rol: RolDeSemilla;
 }
 
@@ -178,17 +179,19 @@ export async function sembrarEmpresaB(prisma: PrismaClient): Promise<SemillaEmpr
       const usuarios = {} as Record<RolEmpresaB, UsuarioEmpresaB>;
       for (const [indice, rol] of ROLES_B.entries()) {
         const telefono = telefonoB(indice + 1);
+        const nombreUsuario = rol;
         const usuario = await tx.usuario.create({
           data: {
             empresaId,
             nombre: `Usuario B ${rol}`,
+            nombreUsuario,
             telefono,
             correo: `${rol}@aislamiento-b.prueba`,
             contrasenaHash,
             ...(await asignacionPredeterminada(tx, empresaId, rol)),
           },
         });
-        usuarios[rol] = { id: usuario.id, telefono, rol };
+        usuarios[rol] = { id: usuario.id, telefono, nombreUsuario, rol };
       }
 
       await tx.usuarioPermisoHistorial.create({
