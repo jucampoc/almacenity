@@ -518,6 +518,7 @@ model Usuario {
   id                        Int          @id @default(autoincrement())
   empresaId                 Int          @map("empresa_id")
   nombre                    String
+  nombreUsuario             String?      @map("nombre_usuario") @db.VarChar(40)
   telefono                  String?
   correo                    String?
   correoVerificadoEn        DateTime?    @map("correo_verificado_en") @db.Timestamptz(3)
@@ -591,6 +592,7 @@ model Usuario {
   @@unique([empresaId, id])
   @@unique([empresaId, telefono], map: "usuarios_telefono_key")
   @@unique([empresaId, correo], map: "usuarios_correo_key")
+  @@unique([empresaId, nombreUsuario], map: "usuarios_nombre_usuario_key")
   @@index([empresaId])
   @@index([empresaId, rolId, clase])
   @@map("usuarios")

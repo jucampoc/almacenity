@@ -14,6 +14,8 @@ import {
   type PaginaSolicitudesInvitacion,
   type RespuestaSolicitudEnviada,
   type SolicitudInvitacionResumen,
+  normalizarNombreUsuarioCuenta,
+  type SolicitudCrearUsuarioConCredenciales,
 } from '@almacenity/tipos';
 import type { PropositoEnlaceCuenta } from '../../generated/prisma/client';
 import { empresaExigida } from '../../comun/contexto/contexto-peticion';
@@ -35,6 +37,7 @@ import { EnvioEnlacesService } from '../enlaces/envio-enlaces.service';
 import { LimitesEnlacesService } from '../enlaces/limites-enlaces.service';
 import { esDestinatarioValido } from '../../comun/correo/correo-transaccional';
 import { normalizarCorreoCuenta, VIGENCIA_ENLACE_MS } from '../enlaces/vigencias-enlaces';
+import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import { enmascararCorreo } from '../correos-recuperacion/reglas-correos-recuperacion';
 import { MENSAJE_ROL_INEXISTENTE } from '../roles/roles.service';
 import { MENSAJE_TELEFONO_REPETIDO } from '../seguridad.service';
@@ -69,6 +72,10 @@ import { TareasCuentasService } from './tareas-cuentas';
 export type AlcanceGestion = 'empresa' | 'tienda';
 
 export const MENSAJE_SIN_GESTION_CUENTAS = 'Tu cuenta no puede gestionar cuentas de empleados';
+export const MENSAJE_NOMBRE_USUARIO_INVALIDO =
+  'Usa un nombre de usuario de 3 a 40 letras, números, puntos, guiones o guiones bajos';
+export const MENSAJE_NOMBRE_USUARIO_OCUPADO = 'Ese nombre de usuario ya está en uso en la empresa';
+export const MENSAJE_ROL_NO_EMPLEADO = 'Solo puedes crear cuentas con un rol de empleado';
 
 export interface DatosInvitacion {
   nombre: string;
@@ -195,6 +202,58 @@ export class GestionCuentasService {
       throw new ServiceUnavailableException(MENSAJE_ENLACES_NO_DISPONIBLES);
     }
     await this.envio.exigirSinPausa();
+  }
+
+  async crearConCredenciales(
+    datos: SolicitudCrearUsuarioConCredenciales,
+    actor: UsuarioAutenticado,
+  ): Promise<RespuestaSolicitudEnviada> {
+    exigirActor(actor, 'empresa');
+    const empresaId = empresaExigida();
+    const nombreUsuario = normalizarNombreUsuarioCuenta(datos.nombreUsuario);
+    if (!nombreUsuario) {
+      throw new BadRequestException(MENSAJE_NOMBRE_USUARIO_INVALIDO);
+    }
+    const correo = datos.correo ? correoDeInvitacion(datos.correo) : null;
+    const contrasenaHash = await hashearContrasenaCuenta(datos.contrasena);
+    const { repositorio } = this;
+    try {
+      await repositorio.enEmpresaActual(async function (tx) {
+        const rol = await repositorio.rolInvitable(tx, datos.rolId);
+        if (!rol) {
+          throw new BadRequestException(MENSAJE_ROL_INEXISTENTE);
+        }
+        if (rol.clase !== 'empleado') {
+          throw new BadRequestException(MENSAJE_ROL_NO_EMPLEADO);
+        }
+        if (await repositorio.limiteDeUsuariosAlcanzado(tx)) {
+          throw limitePlan('usuarios');
+        }
+        await repositorio.crearConCredenciales(tx, {
+          empresaId,
+          nombre: datos.nombre,
+          nombreUsuario,
+          contrasenaHash,
+          correo,
+          telefono: datos.telefono?.trim() || null,
+          rolId: rol.id,
+          clase: rol.clase,
+        });
+      });
+    } catch (error) {
+      const restriccion = restriccionUnica(error);
+      if (violaRestriccionUnica(restriccion, 'usuarios', 'nombre_usuario')) {
+        throw new ConflictException(MENSAJE_NOMBRE_USUARIO_OCUPADO);
+      }
+      if (violaRestriccionUnica(restriccion, 'usuarios', 'correo')) {
+        throw new ConflictException('Ese correo ya está en uso en la empresa');
+      }
+      if (violaRestriccionUnica(restriccion, 'usuarios', 'telefono')) {
+        throw new ConflictException(MENSAJE_TELEFONO_REPETIDO);
+      }
+      throw error;
+    }
+    return { mensaje: 'La cuenta del empleado quedó creada con sus credenciales.' };
   }
 
   private async codigo(tx: Transaccion, empresaId: number): Promise<string> {

@@ -61,7 +61,7 @@ describe('notificaciones tras activar la sesión central', function () {
     expect(await screen.findByText('Sesión de Ana')).toBeInTheDocument();
     expect(entrarCentral).toHaveBeenCalledWith({
       codigoEmpresa: 'bodega',
-      correo: 'ana@prueba.co',
+      identificador: 'ana@prueba.co',
       contrasena: 'clave',
     });
   });

@@ -112,14 +112,14 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
   const iniciarSesionCentral = useCallback(
     async function (
       codigoEmpresa: string,
-      correo: string,
+      identificador: string,
       contrasena: string,
       aceptaciones?: AceptacionesAcceso,
     ): Promise<ResultadoAcceso> {
       return aplicarResultadoCentral(
         await entrarCentral({
           codigoEmpresa,
-          correo,
+          identificador,
           contrasena,
           ...(aceptaciones ? { aceptaciones } : {}),
         }),

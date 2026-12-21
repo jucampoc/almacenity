@@ -66,6 +66,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
   let buzon: BuzonLocalCorreo;
   let tareas: TareasCuentasService;
   let codigoEmpresa: string;
+  let identificadorEmpresa: string;
   let semillaB: SemillaEmpresaB;
   let tokenDueno: string;
   let tokenEncargada: string;
@@ -280,10 +281,11 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     await limpiar();
     await limpiarEmpresaB(prisma);
     semillaB = await sembrarEmpresaB(prisma);
-    const { rows } = await poolPropietario().query<{ codigo: string }>(
-      'SELECT codigo_empresa AS codigo FROM empresas WHERE id = 1',
+    const { rows } = await poolPropietario().query<{ codigo: string; identificador: string }>(
+      'SELECT codigo_empresa AS codigo, identificador FROM empresas WHERE id = 1',
     );
     codigoEmpresa = rows[0].codigo;
+    identificadorEmpresa = rows[0].identificador;
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string, CONTRASENA_SEMILLA);
     tokenEncargada = await entrar('3000000001', CONTRASENA_SEMILLA);
     const adminTienda = await crearUsuario('administrador_tienda');
@@ -302,7 +304,70 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     await app.close();
   });
 
-  describe('invitación de empleados', function () {
+  describe('creación e invitación de empleados', function () {
+    it('el Administrador crea un empleado sin correo y puede entrar por nombre de usuario', async function () {
+      const nombreUsuario = `empleado.${randomBytes(5).toString('hex')}`;
+      const contrasenaInicial = 'clave-inicial-empleado-1';
+      await como(tokenDueno, 'post', '/usuarios/credenciales')
+        .send({
+          nombre: 'Empleado sin correo',
+          nombreUsuario,
+          contrasena: contrasenaInicial,
+          telefono: `${PREFIJO}991`,
+          rolId: await rolId('empacador'),
+        })
+        .expect(201);
+
+      const entrada = await entrarCentral(app, codigoEmpresa, nombreUsuario.toUpperCase(), contrasenaInicial)
+        .expect(200);
+      expect(entrada.body).toEqual(expect.objectContaining({ codigoEmpresa }));
+      const sesion = {
+        cookie: cookieDeSesionCentral(entrada) as string,
+        codigoEmpresa,
+      } satisfies SesionCentral;
+      await peticionCentral(app, 'put', '/api/seguridad/perfil/contrasena', sesion)
+        .send({ contrasenaActual: contrasenaInicial, contrasenaNueva: CONTRASENA_NUEVA })
+        .expect(200);
+      await entrarCentral(app, codigoEmpresa, nombreUsuario, contrasenaInicial).expect(401);
+      await entrarCentral(app, codigoEmpresa, nombreUsuario, CONTRASENA_NUEVA).expect(200);
+      const entradaCompuesta = await entrarCentral(
+        app,
+        '',
+        `${nombreUsuario}@${identificadorEmpresa}`,
+        CONTRASENA_NUEVA,
+      ).expect(200);
+      expect(entradaCompuesta.body).toEqual(expect.objectContaining({ codigoEmpresa }));
+    });
+
+    it('normaliza el nombre de usuario y aplica unicidad dentro de la empresa', async function () {
+      const nombreUsuario = `unico.${randomBytes(5).toString('hex')}`;
+      const datos = {
+        nombre: 'Empleado con usuario único',
+        nombreUsuario,
+        contrasena: 'clave-inicial-empleado-2',
+        telefono: `${PREFIJO}992`,
+        rolId: await rolId('empacador'),
+      };
+      await como(tokenDueno, 'post', '/usuarios/credenciales')
+        .send({ ...datos, nombreUsuario: nombreUsuario.toUpperCase() })
+        .expect(201);
+      await prisma.usuario.create({
+        data: {
+          nombre: 'Mismo usuario en otra empresa',
+          nombreUsuario,
+          telefono: '3990098998',
+          contrasenaHash: await hash(CONTRASENA, 4),
+          ...(await asignacionDeRol('empacador', semillaB.empresaId)),
+        },
+      });
+      await como(tokenDueno, 'post', '/usuarios/credenciales')
+        .send({ ...datos, telefono: `${PREFIJO}993` })
+        .expect(409);
+      await como(tokenDueno, 'post', '/usuarios/credenciales')
+        .send({ ...datos, nombreUsuario: 'usuario invalido' })
+        .expect(400);
+    });
+
     it('el Administrador invita con el rol elegido: cuenta pendiente y enlace de 72 horas al correo', async function () {
       const correo = correoNuevo();
       const respuesta = await invitarComoAdministrador({

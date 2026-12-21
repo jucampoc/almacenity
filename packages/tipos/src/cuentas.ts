@@ -23,6 +23,25 @@ export interface SolicitudInvitarUsuario {
   rolId: number;
 }
 
+export interface SolicitudCrearUsuarioConCredenciales {
+  nombre: string;
+  nombreUsuario: string;
+  contrasena: string;
+  correo?: string;
+  telefono?: string;
+  rolId: number;
+}
+
+export type SolicitudCrearEmpleadoConCredenciales = Omit<
+  SolicitudCrearUsuarioConCredenciales,
+  'rolId'
+>;
+
+export function normalizarNombreUsuarioCuenta(valor: string): string | null {
+  const nombre = valor.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9._-]{2,39}$/.test(nombre) ? nombre : null;
+}
+
 export interface SolicitudInvitarEmpleado {
   nombre: string;
   correo: string;

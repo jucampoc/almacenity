@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Matches,
   Length,
   Max,
   MaxLength,
@@ -24,6 +25,7 @@ import type {
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
+  SolicitudCrearUsuarioConCredenciales,
   FiltroSolicitudesInvitacion,
   SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
@@ -91,6 +93,36 @@ export class InvitarUsuarioDto extends InvitarEmpleadoDto implements SolicitudIn
   @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })
   @IsDefined({ message: MENSAJES_USUARIO.rolObligatorio })
   rolId!: number;
+}
+
+export class CrearUsuarioConCredencialesDto implements SolicitudCrearUsuarioConCredenciales {
+  @ReglasNombre()
+  nombre: string;
+
+  @IsString({ message: 'El nombre de usuario debe ser un texto' })
+  @IsNotEmpty({ message: 'El nombre de usuario es obligatorio' })
+  @MaxLength(40, { message: 'El nombre de usuario no puede tener más de 40 caracteres' })
+  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}$/, {
+    message: 'Usa entre 3 y 40 letras, números, puntos, guiones o guiones bajos',
+  })
+  nombreUsuario: string;
+
+  @ReglasContrasenaNueva()
+  contrasena: string;
+
+  @ValidateIf(function (solicitud: { correo?: unknown }) {
+    return solicitud.correo !== undefined;
+  })
+  @ReglasCorreo()
+  correo?: string;
+
+  @ReglasTelefonoOpcional()
+  telefono?: string;
+
+  @IsPositive({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsInt({ message: MENSAJES_USUARIO.rolIdEntero })
+  @IsDefined({ message: MENSAJES_USUARIO.rolObligatorio })
+  rolId: number;
 }
 
 function aNumero() {

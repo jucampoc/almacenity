@@ -15,6 +15,7 @@ import type {
   SolicitudEnlaceCuenta,
   SolicitudInvitarEmpleado,
   SolicitudInvitarUsuario,
+  SolicitudCrearUsuarioConCredenciales,
   SolicitudRecuperacionCuenta,
   SolicitudRestablecimientoPropio,
 } from '@almacenity/tipos';
@@ -127,6 +128,15 @@ export function invitarUsuario(
   solicitud: SolicitudInvitarUsuario,
 ): Promise<RespuestaSolicitudEnviada> {
   return solicitar<RespuestaSolicitudEnviada>('/seguridad/usuarios/invitaciones', {
+    metodo: 'POST',
+    cuerpo: solicitud,
+  });
+}
+
+export function crearUsuarioConCredenciales(
+  solicitud: SolicitudCrearUsuarioConCredenciales,
+): Promise<RespuestaSolicitudEnviada> {
+  return solicitar<RespuestaSolicitudEnviada>('/seguridad/usuarios/credenciales', {
     metodo: 'POST',
     cuerpo: solicitud,
   });

@@ -26,6 +26,7 @@ export interface PerfilUsuario extends UsuarioSesion {
 }
 
 export interface PerfilPropio extends PerfilUsuario {
+  nombreUsuario?: string | null;
   telefono: string | null;
   correo: string | null;
   correoVerificado: boolean;
@@ -50,8 +51,10 @@ export const CABECERA_EMPRESA_PESTANA = 'X-Almacenity-Empresa';
 export const CODIGO_MAXIMO_SESIONES = 'maximo_sesiones';
 
 export interface SolicitudEntradaCentral {
-  codigoEmpresa: string;
-  correo: string;
+  codigoEmpresa?: string;
+  identificador?: string;
+  /** Compatibilidad de clientes existentes; correo sigue siendo un identificador válido. */
+  correo?: string;
   contrasena: string;
   aceptaciones?: AceptacionesAcceso;
 }
@@ -79,6 +82,7 @@ export interface UsuarioResumen {
   nombre: string;
   telefono: string | null;
   correo: string | null;
+  nombreUsuario?: string | null;
   correoVerificado: boolean;
   clase: ClaseUsuario;
   rolAsignado: RolAsignado | null;

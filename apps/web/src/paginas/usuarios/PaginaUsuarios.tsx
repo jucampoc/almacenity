@@ -86,7 +86,7 @@ export function PaginaUsuarios() {
                     <EtiquetaEstado activo={usuario.activo} />
                   </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
-                    {usuario.telefono ?? usuario.correo ?? ''}
+                    {usuario.nombreUsuario ? `@${usuario.nombreUsuario}` : usuario.telefono ?? usuario.correo ?? ''}
                   </span>
                   <span className="text-cuerpo-pequeno text-texto-suave">
                     {nombreDelRol(usuario)}

@@ -41,7 +41,11 @@ describe('EntradaCentralService', function () {
   };
   const limites = { exigir: jest.fn(), registrarFallo: jest.fn(), registrarExito: jest.fn() };
   const sesiones = { crear: jest.fn(), cerrarPorIdentificador: jest.fn() };
-  const repositorio = { buscarEmpresa: jest.fn(), buscarCuenta: jest.fn() };
+  const repositorio = {
+    buscarEmpresa: jest.fn(),
+    buscarEmpresaPorIdentificador: jest.fn(),
+    buscarCuenta: jest.fn(),
+  };
   const seguridad = { obtenerUsuarioVigente: jest.fn() };
   const ingresosMfa = { crear: jest.fn() };
   const activacion = { resolverPendiente: jest.fn() };
@@ -74,10 +78,22 @@ describe('EntradaCentralService', function () {
     origenes.esHostCentral.mockReturnValue(true);
     origenes.esOrigenPermitido.mockReturnValue(true);
     limites.exigir.mockResolvedValue(undefined);
-    repositorio.buscarEmpresa.mockResolvedValue({ id: 4, activa: true, estadoOperativo: 'activa' });
+    repositorio.buscarEmpresa.mockResolvedValue({
+      id: 4,
+      activa: true,
+      estadoOperativo: 'activa',
+      codigoEmpresa: 'bodega',
+    });
+    repositorio.buscarEmpresaPorIdentificador.mockResolvedValue({
+      id: 4,
+      activa: true,
+      estadoOperativo: 'activa',
+      codigoEmpresa: 'bodega',
+    });
     cuenta = {
       id: 9,
       clase: 'empleado',
+      nombreUsuario: null,
       contrasenaHash: hashArgon,
       activo: true,
       pendiente: false,
@@ -120,7 +136,7 @@ describe('EntradaCentralService', function () {
     );
     expect(realizada.cookie).not.toMatch(/Domain/i);
     expect(repositorio.buscarEmpresa).toHaveBeenCalledWith('bodega');
-    expect(repositorio.buscarCuenta).toHaveBeenCalledWith(4, 'ana@ejemplo.com');
+    expect(repositorio.buscarCuenta).toHaveBeenCalledWith(4, 'correo', 'ana@ejemplo.com');
     expect(limites.exigir).toHaveBeenCalledWith({
       operacion: 'inicio_sesion',
       ip: '203.0.113.9',
@@ -135,6 +151,37 @@ describe('EntradaCentralService', function () {
       agente: contexto.agente,
       verificacion: { hashVerificado: hashArgon, hashNuevo: null },
     });
+  });
+
+  it('normaliza el nombre de usuario y permite entrar sin correo verificado', async function () {
+    cuenta = { ...cuenta, nombreUsuario: 'ana.bodega', verificado: false };
+
+    const realizada = await servicio.iniciar(
+      { codigoEmpresa: ' Bodega ', identificador: ' Ana.Bodega ', contrasena: 'clave-segura-1' },
+      contexto,
+    );
+
+    expect(realizada.respuesta).toEqual({
+      codigoEmpresa: 'bodega',
+      venceEn: VENCE.toISOString(),
+    });
+    expect(repositorio.buscarCuenta).toHaveBeenCalledWith(4, 'usuario', 'ana.bodega');
+    expect(limites.exigir).toHaveBeenCalledWith(
+      expect.objectContaining({ empresa: 'bodega', correo: 'ana.bodega' }),
+    );
+  });
+
+  it('resuelve usuario@empresa sin pedir el código separado y usa el código interno de sesión', async function () {
+    cuenta = { ...cuenta, nombreUsuario: 'sofia', verificado: false };
+
+    const realizada = await servicio.iniciar(
+      { identificador: 'Sofia@SuperToys', contrasena: 'clave-segura-1' },
+      contexto,
+    );
+
+    expect(realizada.respuesta).toEqual({ codigoEmpresa: 'bodega', venceEn: VENCE.toISOString() });
+    expect(repositorio.buscarEmpresaPorIdentificador).toHaveBeenCalledWith('supertoys');
+    expect(repositorio.buscarCuenta).toHaveBeenCalledWith(4, 'usuario', 'sofia');
   });
 
   it('con un hash bcrypt heredado pide guardar un hash Argon2id nuevo al crear la sesión', async function () {
@@ -222,6 +269,7 @@ describe('EntradaCentralService', function () {
           id: 4,
           activa: false,
           estadoOperativo: 'activa',
+          codigoEmpresa: 'bodega',
         });
       },
     ],
@@ -232,6 +280,7 @@ describe('EntradaCentralService', function () {
           id: 4,
           activa: true,
           estadoOperativo: 'suspendida',
+          codigoEmpresa: 'bodega',
         });
       },
     ],

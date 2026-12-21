@@ -4,7 +4,11 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ResultadoEntradaCentral, SolicitudEntradaCentral } from '@almacenity/tipos';
+import {
+  normalizarNombreUsuarioCuenta,
+  type ResultadoEntradaCentral,
+  type SolicitudEntradaCentral,
+} from '@almacenity/tipos';
 import { requiereMfa } from '@almacenity/tipos';
 import { MENSAJE_RECURSO_INEXISTENTE } from '../../comun/filtros/filtro-excepciones';
 import {
@@ -39,7 +43,7 @@ import { ActivacionService } from '../cuentas/activacion.service';
 import { EntradaCentralRepository } from './entrada-central.repository';
 
 export const MENSAJE_ENTRADA_INVALIDA =
-  'No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo y la contraseña.';
+  'No se pudo iniciar sesión con esos datos. Revisa el código de empresa, el correo o nombre de usuario y la contraseña.';
 
 export interface ContextoEntrada {
   hostname: string;
@@ -92,18 +96,40 @@ export class EntradaCentralService {
   ): Promise<EntradaRealizada> {
     const seguro = this.exigirOrigenCentral(contexto);
     this.aceptaciones.exigirTextos();
-    const codigo = normalizarCodigoEmpresa(solicitud.codigoEmpresa);
-    const correo = normalizarCorreoCuenta(solicitud.correo);
+    const codigo = normalizarCodigoEmpresa(solicitud.codigoEmpresa ?? '');
+    const identificadorOriginal = (solicitud.identificador ?? solicitud.correo ?? '').trim();
+    const separadorCompuesto = identificadorOriginal.lastIndexOf('@');
+    const esUsuarioCompuesto = !solicitud.codigoEmpresa && separadorCompuesto > 0;
+    const esCorreo = !esUsuarioCompuesto && identificadorOriginal.includes('@');
+    const sufijoEmpresa = esUsuarioCompuesto
+      ? identificadorOriginal.slice(separadorCompuesto + 1).trim().toLowerCase()
+      : '';
+    const identificador = esUsuarioCompuesto
+      ? (normalizarNombreUsuarioCuenta(identificadorOriginal.slice(0, separadorCompuesto)) ?? '')
+      : esCorreo
+        ? normalizarCorreoCuenta(identificadorOriginal)
+        : (normalizarNombreUsuarioCuenta(identificadorOriginal) ?? '');
     const intento: IntentoCuenta = {
       operacion: 'inicio_sesion',
       ip: contexto.ip,
-      empresa: codigo,
-      correo,
+      empresa: codigo || sufijoEmpresa,
+      correo: identificador,
     };
     await this.limites.exigir(intento);
-    const codigoValido = leerCodigoDeCabecera(codigo);
-    const empresa = codigoValido ? await this.repositorio.buscarEmpresa(codigoValido) : null;
-    const cuenta = empresa ? await this.repositorio.buscarCuenta(empresa.id, correo) : null;
+    const codigoValido = solicitud.codigoEmpresa ? leerCodigoDeCabecera(codigo) : null;
+    const empresa = codigoValido
+      ? await this.repositorio.buscarEmpresa(codigoValido)
+      : esUsuarioCompuesto && sufijoEmpresa
+        ? await this.repositorio.buscarEmpresaPorIdentificador(sufijoEmpresa)
+        : null;
+    const codigoSesion = empresa?.codigoEmpresa ?? null;
+    const cuenta = empresa
+      ? await this.repositorio.buscarCuenta(
+          empresa.id,
+          esCorreo ? 'correo' : 'usuario',
+          identificador,
+        )
+      : null;
     const verificacion = await verificarContrasenaCuenta(
       solicitud.contrasena,
       cuenta?.contrasenaHash ?? null,
@@ -111,13 +137,13 @@ export class EntradaCentralService {
     const impedidaPorSuspension =
       empresa !== null && cuenta !== null && suspensionImpideEntrada(empresa, cuenta.clase);
     if (
-      !codigoValido ||
       !empresa ||
+      !codigoSesion ||
       !cuenta ||
       !(impedidaPorSuspension || empresaAdmiteEntrada(empresa, cuenta.clase)) ||
       (cuenta.pendiente && esEmpresaSuspendida(empresa) && !impedidaPorSuspension) ||
       !(cuenta.activo || cuenta.pendiente) ||
-      !cuenta.verificado ||
+      (esCorreo && !cuenta.verificado) ||
       !verificacion.valida
     ) {
       await this.limites.registrarFallo(intento);
@@ -160,7 +186,7 @@ export class EntradaCentralService {
       if (!ingreso) {
         throw entradaInvalida();
       }
-      return { respuesta: { codigoEmpresa: codigoValido, mfa: ingreso }, cookie: null };
+      return { respuesta: { codigoEmpresa: codigoSesion, mfa: ingreso }, cookie: null };
     }
     await this.aceptaciones.exigir(
       { empresaId: empresa.id, usuarioId: cuenta.id },
@@ -168,7 +194,7 @@ export class EntradaCentralService {
     );
     await this.sesiones.cerrarPorIdentificador(
       empresa.id,
-      leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoValido, seguro)),
+      leerCookie(contexto.cookies, nombreCookieSesionCuenta(codigoSesion, seguro)),
     );
     const creada = await this.sesiones.crear({
       empresaId: empresa.id,
@@ -181,8 +207,8 @@ export class EntradaCentralService {
       throw entradaInvalida();
     }
     return {
-      respuesta: { codigoEmpresa: codigoValido, venceEn: creada.venceEn.toISOString() },
-      cookie: cookieDeSesionCuenta(codigoValido, seguro, creada.identificador, creada.venceEn),
+      respuesta: { codigoEmpresa: codigoSesion, venceEn: creada.venceEn.toISOString() },
+      cookie: cookieDeSesionCuenta(codigoSesion, seguro, creada.identificador, creada.venceEn),
     };
   }
 }

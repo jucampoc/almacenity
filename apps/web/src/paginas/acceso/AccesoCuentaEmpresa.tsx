@@ -27,7 +27,7 @@ export function AccesoCuentaEmpresa() {
   const origen = estado?.origen ?? '/';
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
   const [codigoEmpresa, asignarCodigoEmpresa] = useState(empresaPedida);
-  const [correo, asignarCorreo] = useState('');
+  const [identificador, asignarIdentificador] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
@@ -49,8 +49,8 @@ export function AccesoCuentaEmpresa() {
     asignarEnviando(true);
     try {
       const resultado = await (aceptaciones
-        ? iniciarSesionCentral(codigoEmpresa, correo, contrasena, aceptaciones)
-        : iniciarSesionCentral(codigoEmpresa, correo, contrasena));
+        ? iniciarSesionCentral(codigoEmpresa, identificador, contrasena, aceptaciones)
+        : iniciarSesionCentral(codigoEmpresa, identificador, contrasena));
       if (resultado === 'mfa') {
         asignarEnviando(false);
         return;
@@ -121,25 +121,24 @@ export function AccesoCuentaEmpresa() {
             autoComplete="organization"
             autoCapitalize="none"
             spellCheck={false}
-            required
             maxLength={60}
-            ayuda="Te lo da la empresa donde trabajas o compras."
+            ayuda="Puedes dejarlo vacío si tu usuario termina en @empresa, por ejemplo sofia@supertoys. Para entrar con correo, escribe el código que te dio la empresa."
             value={codigoEmpresa}
             onChange={function (evento) {
               asignarCodigoEmpresa(evento.target.value);
             }}
           />
           <CampoTexto
-            id="correo"
-            etiqueta="Correo"
-            name="correo"
-            type="email"
+            id="identificador"
+            etiqueta="Usuario de empresa o correo"
+            name="identificador"
             autoComplete="username"
+            placeholder="sofia@supertoys"
             required
             maxLength={254}
-            value={correo}
+            value={identificador}
             onChange={function (evento) {
-              asignarCorreo(evento.target.value);
+              asignarIdentificador(evento.target.value);
             }}
           />
           <CampoTexto

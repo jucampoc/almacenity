@@ -92,6 +92,9 @@ function FormularioDatos({ usuario }: PropiedadesFormulario) {
       <div className="flex flex-col gap-1">
         <span className={CLASES_ETIQUETA}>Correo de acceso</span>
         <span className="break-all text-texto">{usuario.correo ?? 'Sin correo'}</span>
+        {usuario.nombreUsuario && (
+          <span className="break-all text-texto">Nombre de usuario: {usuario.nombreUsuario}</span>
+        )}
         <span className="text-cuerpo-pequeno text-texto-suave">
           {usuario.correoVerificado
             ? 'Verificado. Solo la persona puede cambiarlo desde su perfil.'

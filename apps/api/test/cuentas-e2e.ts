@@ -170,12 +170,12 @@ export async function enrolarTotp(app: INestApplication, tokenIngreso: string) {
 export function entrarCentral(
   app: INestApplication,
   codigoEmpresa: string,
-  correo: string,
+  identificador: string,
   contrasena: string,
 ) {
   return peticionCentral(app, 'post', '/api/seguridad/entrada').send({
     codigoEmpresa,
-    correo,
+    identificador,
     contrasena,
     aceptaciones: ACEPTACIONES_E2E,
   });

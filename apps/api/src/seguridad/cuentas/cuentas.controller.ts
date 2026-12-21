@@ -36,6 +36,7 @@ import {
   EnlaceCuentaDto,
   InvitarEmpleadoDto,
   InvitarUsuarioDto,
+  CrearUsuarioConCredencialesDto,
   ListarSolicitudesInvitacionDto,
   RestablecimientoPropioDto,
 } from './dto/cuentas.dto';
@@ -127,6 +128,17 @@ export class CorreoAccesoController {
 @Controller('seguridad/usuarios')
 export class UsuariosCuentasController {
   constructor(private readonly servicio: GestionCuentasService) {}
+
+  @LimiteOperacion('invitacion')
+  @IdentificadorLimite('cuenta')
+  @Post('credenciales')
+  @HttpCode(201)
+  crearConCredenciales(
+    @Body() solicitud: CrearUsuarioConCredencialesDto,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<RespuestaSolicitudEnviada> {
+    return this.servicio.crearConCredenciales(solicitud, usuario);
+  }
 
   @LimiteOperacion('invitacion')
   @IdentificadorLimite('cuenta')

@@ -18,7 +18,7 @@ export interface ValorSesion {
   cargando: boolean;
   iniciarSesionCentral: (
     codigoEmpresa: string,
-    correo: string,
+    identificador: string,
     contrasena: string,
     aceptaciones?: AceptacionesAcceso,
   ) => Promise<ResultadoAcceso>;

@@ -34,6 +34,17 @@ export interface DatosCuentaPendiente {
   rolId: number;
 }
 
+export interface DatosCrearCuentaConCredenciales {
+  empresaId: number;
+  nombre: string;
+  nombreUsuario: string;
+  contrasenaHash: string;
+  correo: string | null;
+  telefono: string | null;
+  rolId: number;
+  clase: ClaseUsuario;
+}
+
 export interface EmpresaDeEnlace {
   id: number;
   codigoEmpresa: string;
@@ -295,6 +306,26 @@ export class CuentasRepository {
       LIMIT 1
       FOR SHARE OF r`;
     return filas[0] ?? null;
+  }
+
+  async crearConCredenciales(
+    tx: Transaccion,
+    datos: DatosCrearCuentaConCredenciales,
+  ): Promise<void> {
+    await tx.usuario.create({
+      data: {
+        empresaId: datos.empresaId,
+        nombre: datos.nombre.trim(),
+        nombreUsuario: datos.nombreUsuario,
+        contrasenaHash: datos.contrasenaHash,
+        correo: datos.correo,
+        telefono: datos.telefono,
+        rolId: datos.rolId,
+        clase: datos.clase,
+        activo: true,
+        activadaEn: new Date(),
+      },
+    });
   }
 
   async limiteDeUsuariosAlcanzado(tx: Transaccion): Promise<boolean> {

@@ -40,7 +40,11 @@ describe('PaginaIniciarSesion', function () {
     renderizar();
 
     expect(await screen.findByLabelText('Código de empresa')).toBeInTheDocument();
-    expect(screen.getByLabelText('Correo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Código de empresa')).not.toBeRequired();
+    expect(screen.getByLabelText('Usuario de empresa o correo')).toHaveAttribute(
+      'placeholder',
+      'sofia@supertoys',
+    );
   });
 
   it('muestra el acceso de operador en el host de plataforma', async function () {

@@ -479,6 +479,17 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
       },
     );
 
+    it.each<RolDeSemilla>(['empleado', 'cliente'])(
+      'la cuenta %s puede vincular Google a su identidad y entrar con el vínculo explícito',
+      async function (rol) {
+        const cuenta = await abrir(await crearCuenta(rol));
+        const sub = nuevoSub();
+        await vincular(cuenta, sub);
+
+        expect((await entrarConGoogle(sub)).status).toBe(200);
+      },
+    );
+
     it('nadie quita el vínculo de otra cuenta ni el de la misma identidad en otra empresa', async function () {
       const sub = nuevoSub();
       const propia = await abrir(await crearCuenta());
