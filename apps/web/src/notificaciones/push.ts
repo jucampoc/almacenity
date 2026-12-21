@@ -1,6 +1,6 @@
 import type { SolicitudGuardarSuscripcionPush } from '@almacenity/tipos';
 import {
-  eliminarSuscripcionConToken,
+  eliminarSuscripcionDeEmpresa,
   guardarSuscripcionPush,
   obtenerConfiguracionPush,
 } from '../api/notificaciones';
@@ -210,7 +210,7 @@ export async function activarPushDesdeGesto(vigente: () => boolean): Promise<Est
   return evaluarPush({ interactivo: false, vigente });
 }
 
-export async function retirarPushDelDispositivo(token: string | null): Promise<void> {
+export async function retirarPushDelDispositivo(codigoEmpresa: string | null): Promise<void> {
   if (!soportaPush()) {
     return;
   }
@@ -219,8 +219,8 @@ export async function retirarPushDelDispositivo(token: string | null): Promise<v
     if (!suscripcion) {
       return;
     }
-    if (token) {
-      await eliminarSuscripcionConToken(token, { endpoint: suscripcion.endpoint }).catch(
+    if (codigoEmpresa) {
+      await eliminarSuscripcionDeEmpresa(codigoEmpresa, { endpoint: suscripcion.endpoint }).catch(
         function () {},
       );
     }

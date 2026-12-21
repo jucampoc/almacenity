@@ -1,9 +1,11 @@
+import { CABECERA_EMPRESA_PESTANA } from '@almacenity/tipos';
+
 export const RUTA_EVENTOS = '/api/tiempo-real/eventos';
 export const ESPERAS_RECONEXION_MS = [1000, 2000, 5000, 10_000, 30_000];
 const ESTADOS_SIN_REINTENTO = [401, 403];
 
 export interface OpcionesCanal {
-  token: string;
+  codigoEmpresa: string;
   alEvento: (tipo: string) => void;
   esperas?: readonly number[];
 }
@@ -76,7 +78,10 @@ export function abrirCanalEventos(opciones: OpcionesCanal): () => void {
     controlador = new AbortController();
     try {
       const respuesta = await fetch(RUTA_EVENTOS, {
-        headers: { Accept: 'text/event-stream', Authorization: `Bearer ${opciones.token}` },
+        headers: {
+          Accept: 'text/event-stream',
+          [CABECERA_EMPRESA_PESTANA]: opciones.codigoEmpresa,
+        },
         cache: 'no-store',
         signal: controlador.signal,
       });

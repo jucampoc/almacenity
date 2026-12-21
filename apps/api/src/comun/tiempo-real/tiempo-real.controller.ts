@@ -1,13 +1,9 @@
-import { Controller, Headers, Sse, type MessageEvent } from '@nestjs/common';
+import { Controller, Req, Sse, UnauthorizedException, type MessageEvent } from '@nestjs/common';
 import type { Observable } from 'rxjs';
 import { Permiso } from '../decoradores/permiso.decorator';
-import { UsuarioActual } from '../decoradores/usuario-actual.decorator';
-import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
+import { MENSAJE_SESION_INVALIDA } from '../mensajes';
+import type { SolicitudAutenticada } from '../tipos/solicitud-autenticada';
 import { TiempoRealService } from './tiempo-real.service';
-
-function tokenDe(autorizacion: string | undefined): string {
-  return (autorizacion ?? '').split(' ')[1] ?? '';
-}
 
 @Controller('tiempo-real')
 export class TiempoRealController {
@@ -15,10 +11,10 @@ export class TiempoRealController {
 
   @Permiso('pedidos.ver_todos', 'pedidos.ver_propios')
   @Sse('eventos')
-  eventos(
-    @UsuarioActual() usuario: UsuarioAutenticado,
-    @Headers('authorization') autorizacion: string | undefined,
-  ): Observable<MessageEvent> {
-    return this.servicio.conectar(usuario, tokenDe(autorizacion));
+  eventos(@Req() solicitud: SolicitudAutenticada): Observable<MessageEvent> {
+    if (!solicitud.usuario || !solicitud.sesionCuenta) {
+      throw new UnauthorizedException(MENSAJE_SESION_INVALIDA);
+    }
+    return this.servicio.conectar(solicitud.usuario, solicitud.sesionCuenta);
   }
 }

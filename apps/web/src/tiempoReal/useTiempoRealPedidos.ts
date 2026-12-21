@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { invalidarListasVentas } from '../api/ventas';
-import { leerToken } from '../sesion/almacenamiento';
+import { leerEmpresaPestana } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
 import { puedeVerPedidos } from '../pedidos/permisos';
 import { abrirCanalEventos } from './canalEventos';
@@ -14,13 +14,13 @@ export function useTiempoRealPedidos(): void {
 
   useEffect(
     function () {
-      const token = leerToken();
-      if (!habilitado || idUsuario === null || !token) {
+      const codigoEmpresa = leerEmpresaPestana();
+      if (!habilitado || idUsuario === null || !codigoEmpresa) {
         return;
       }
       let conectadoAntes = false;
       return abrirCanalEventos({
-        token,
+        codigoEmpresa,
         alEvento: function (tipo) {
           if (tipo === 'conectado' && !conectadoAntes) {
             conectadoAntes = true;

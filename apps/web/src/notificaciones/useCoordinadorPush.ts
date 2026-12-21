@@ -18,7 +18,7 @@ type Tarea = (vigente: () => boolean) => Promise<EstadoPush>;
 export interface CoordinadorPush {
   valor: ValorPush;
   evaluar: (usuarioId: number, interactivo: boolean) => void;
-  reiniciar: (token: string | null) => void;
+  reiniciar: (codigoEmpresa: string | null) => Promise<void>;
 }
 
 export function useCoordinadorPush(): CoordinadorPush {
@@ -69,13 +69,15 @@ export function useCoordinadorPush(): CoordinadorPush {
     [ejecutar],
   );
 
-  const reiniciar = useCallback(function (token: string | null) {
+  const reiniciar = useCallback(function (codigoEmpresa: string | null) {
     generacion.current += 1;
     evaluado.current = null;
     enCurso.current = false;
     asignarEstado(null);
     asignarProcesando(false);
-    retiro.current = retirarPushDelDispositivo(token);
+    const retirada = retirarPushDelDispositivo(codigoEmpresa);
+    retiro.current = retirada;
+    return retirada;
   }, []);
 
   const usuarioActual = estado?.usuarioId ?? null;

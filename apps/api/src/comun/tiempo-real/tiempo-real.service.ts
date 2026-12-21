@@ -1,5 +1,5 @@
 import { Injectable, type MessageEvent } from '@nestjs/common';
-import type { EventoTiempoReal, Permiso } from '@almacenity/tipos';
+import { requiereMfa, type EventoTiempoReal, type Permiso } from '@almacenity/tipos';
 import {
   catchError,
   concatMap,
@@ -14,8 +14,9 @@ import {
   type Observable,
 } from 'rxjs';
 import { SeguridadService } from '../../seguridad/seguridad.service';
+import { SesionesCuentaService } from '../../seguridad/sesiones/sesiones-cuenta.service';
 import { tienePermiso } from '../permisos/permisos';
-import type { UsuarioAutenticado } from '../tipos/solicitud-autenticada';
+import type { SesionDeCuenta, UsuarioAutenticado } from '../tipos/solicitud-autenticada';
 import { EventosPedidos, type CambioPedidos } from './eventos-pedidos';
 import { permitidoConEmpresaSuspendida } from '../suspension/empresa-suspendida';
 
@@ -37,15 +38,17 @@ export class TiempoRealService {
   constructor(
     private readonly eventos: EventosPedidos,
     private readonly seguridad: SeguridadService,
+    private readonly sesiones: SesionesCuentaService,
   ) {}
 
   conectar(
     usuario: UsuarioAutenticado,
-    token: string,
+    sesion: SesionDeCuenta,
     intervaloMs: number = INTERVALO_LATIDO_MS,
   ): Observable<MessageEvent> {
     let permisos: readonly string[] = usuario.permisos;
     const seguridad = this.seguridad;
+    const sesiones = this.sesiones;
 
     function esRelevante(cambio: CambioPedidos): boolean {
       if (cambio.empresaId !== usuario.empresaId) {
@@ -55,9 +58,14 @@ export class TiempoRealService {
     }
 
     async function sigueVigente(): Promise<boolean> {
-      const actual = await seguridad.validarSesion(token);
+      const abierta = await sesiones.sigueAbierta(sesion);
+      if (!abierta) {
+        return false;
+      }
+      const actual = await seguridad.obtenerUsuarioVigente(sesion.usuarioId, sesion.empresaId);
       if (
         !actual ||
+        (requiereMfa(actual.clase, actual.permisos) && !abierta.mfaVerificado) ||
         actual.sub !== usuario.sub ||
         actual.empresaId !== usuario.empresaId ||
         (actual.empresaSuspendida && !permitidoConEmpresaSuspendida(actual.clase, 'GET')) ||

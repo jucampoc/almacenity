@@ -1,7 +1,8 @@
-import type {
-  ConfiguracionPush,
-  SolicitudEliminarSuscripcionPush,
-  SolicitudGuardarSuscripcionPush,
+import {
+  CABECERA_EMPRESA_PESTANA,
+  type ConfiguracionPush,
+  type SolicitudEliminarSuscripcionPush,
+  type SolicitudGuardarSuscripcionPush,
 } from '@almacenity/tipos';
 import { solicitar } from './cliente';
 
@@ -22,8 +23,8 @@ export function eliminarSuscripcionPush(
   return solicitar<void>(RUTA_SUSCRIPCION, { metodo: 'DELETE', cuerpo: solicitud });
 }
 
-export async function eliminarSuscripcionConToken(
-  token: string,
+export async function eliminarSuscripcionDeEmpresa(
+  codigoEmpresa: string,
   solicitud: SolicitudEliminarSuscripcionPush,
 ): Promise<void> {
   await fetch(`/api${RUTA_SUSCRIPCION}`, {
@@ -31,7 +32,7 @@ export async function eliminarSuscripcionConToken(
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      [CABECERA_EMPRESA_PESTANA]: codigoEmpresa,
     },
     body: JSON.stringify(solicitud),
   });
