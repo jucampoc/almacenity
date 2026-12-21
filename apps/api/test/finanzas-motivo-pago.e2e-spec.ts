@@ -3,15 +3,11 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  CobroFactura,
-  PaginaHistorialCobros,
-  RespuestaInicioSesion,
-  RespuestaRegistrarPago,
-} from '@almacenity/tipos';
+import type { CobroFactura, PaginaHistorialCobros, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import { limpiarExcepciones } from './excepciones-prueba';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -123,14 +119,7 @@ describe('Motivo obligatorio al registrar un pago menor que la cuota (e2e)', fun
     configurarAplicacion(app);
     await app.init();
     prisma = clientePropietario();
-    token = (
-      (
-        await request(app.getHttpServer())
-          .post('/api/seguridad/iniciar-sesion')
-          .send({ telefono: '3000000001', contrasena: CONTRASENA_SEMILLA })
-          .expect(200)
-      ).body as RespuestaInicioSesion
-    ).tokenAcceso;
+    token = await sesionCuentaE2e(app, '3000000001');
     idEncargada = (
       await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
     ).id;

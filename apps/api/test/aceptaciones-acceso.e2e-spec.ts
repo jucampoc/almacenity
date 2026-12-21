@@ -1,3 +1,4 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -536,11 +537,7 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
 
   it('el token del inicio heredado no abre el panel en el origen central', async function () {
     const cuenta = await crearCuenta(a);
-    const heredado = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', hostDeEmpresa(a.codigo))
-      .send({ telefono: cuenta.telefono, contrasena: CLAVE })
-      .expect(200);
+    const heredado = await respuestaSesionCuentaE2e(app, cuenta.telefono);
     const token = (heredado.body as { tokenAcceso: string }).tokenAcceso;
     const sinCabecera = await peticionCentral(app, 'get', PERFIL).set(
       'Authorization',

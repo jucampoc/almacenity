@@ -1,17 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  ErrorPrecioCambiado,
-  ErrorStockInsuficiente,
-  LineaSolicitudPedido,
-  PedidoCliente,
-  RespuestaInicioSesion,
-  VarianteCarrito,
-} from '@almacenity/tipos';
+import type { ErrorPrecioCambiado, ErrorStockInsuficiente, LineaSolicitudPedido, PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { entrarComoClienteE2e } from './cliente-e2e';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -48,11 +42,7 @@ describe('Pedidos del cliente (e2e)', function () {
   const idsPrecios: number[] = [];
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   async function pedir(

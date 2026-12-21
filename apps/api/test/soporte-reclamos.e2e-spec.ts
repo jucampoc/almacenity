@@ -1,3 +1,5 @@
+import { respuestaSesionCuentaE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
+import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
@@ -6,22 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import pg from 'pg';
 import request from 'supertest';
-import {
-  CODIGO_REAUTENTICACION_PENDIENTE,
-  type DetalleCorreccionVinculo,
-  type DetalleCasoReclamo,
-  type EstadoSeparacionPerfil,
-  type ColasCorreo,
-  type MetricasAuditoriaSoporte,
-  type PaginaAvisosEnRevision,
-  type PaginaCasosReclamo,
-  type PaginaCorreccionesVinculo,
-  type PaginaMisPedidos,
-  type PaginaRechazosTelefono,
-  type PaginaSolicitudesSeparacion,
-  type RespuestaInicioSesion,
-  type SolicitudSeparacionSoporte,
-} from '@almacenity/tipos';
+import { CODIGO_REAUTENTICACION_PENDIENTE, type DetalleCorreccionVinculo, type DetalleCasoReclamo, type EstadoSeparacionPerfil, type ColasCorreo, type MetricasAuditoriaSoporte, type PaginaAvisosEnRevision, type PaginaCasosReclamo, type PaginaCorreccionesVinculo, type PaginaMisPedidos, type PaginaRechazosTelefono, type PaginaSolicitudesSeparacion, type SolicitudSeparacionSoporte } from '@almacenity/tipos';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -4484,12 +4471,7 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
         const reclamante = await cuentaNueva();
         const correoLibre = `contacto.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
         await perfilNuevo(correoLibre);
-        const inicio = await request(app.getHttpServer())
-          .post('/api/seguridad/iniciar-sesion')
-          .set('Host', hostDeEmpresa('principal'))
-          .send(CLAVE_DUENO)
-          .expect(200);
-        const { tokenAcceso } = inicio.body as RespuestaInicioSesion;
+        const tokenAcceso = await sesionCuentaE2e(app, CLAVE_DUENO.telefono);
         const rol = await prisma.rolEmpresa.findFirstOrThrow({
           where: { empresaId: 1, rolOrigen: 'empleado' },
         });
@@ -5125,15 +5107,8 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     }
 
     beforeAll(async function () {
-      const inicio = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', hostDeEmpresa('principal'))
-        .send({
-          telefono: process.env.SEMILLA_DUENO_TELEFONO,
-          contrasena: process.env.SEMILLA_DUENO_CONTRASENA,
-        })
-        .expect(200);
-      const cuerpo = inicio.body as RespuestaInicioSesion;
+      const inicio = await respuestaSesionCuentaE2e(app, process.env.SEMILLA_DUENO_TELEFONO);
+      const cuerpo = inicio.body as RespuestaSesionCuentaE2e;
       tokenDueno = cuerpo.tokenAcceso;
       duenoId = cuerpo.usuario.id;
     });

@@ -1,13 +1,9 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  Categoria,
-  ProductoDetalle,
-  ProductoResumen,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { Categoria, ProductoDetalle, ProductoResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -38,11 +34,7 @@ describe('Productos (e2e)', function () {
   }
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return respuesta.body as RespuestaInicioSesion;
+    return respuestaSesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post' | 'patch', ruta: string) {

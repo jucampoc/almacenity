@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
@@ -6,17 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import {
-  ambitoDe,
-  PERMISOS,
-  PERMISOS_ROL_PREDETERMINADO,
-  requiereMfa,
-  type CatalogoPermisos,
-  type PerfilUsuario,
-  type Permiso,
-  type RespuestaInicioSesion,
-  type RolPredeterminado,
-} from '@almacenity/tipos';
+import { ambitoDe, PERMISOS, PERMISOS_ROL_PREDETERMINADO, requiereMfa, type CatalogoPermisos, type PerfilUsuario, type Permiso, type RolPredeterminado } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion, PREFIJO_API } from './../src/comun/configurar-aplicacion';
 import { CLAVE_PERMISOS, CLAVE_PERMISOS_TODOS } from './../src/comun/decoradores/permiso.decorator';
@@ -119,11 +110,7 @@ describe('El desarrollador sin acceso comercial (D156) (e2e)', function () {
   let conPermiso: RutaConPermiso[];
 
   async function entrar(telefono: string, contrasena: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function llamar(metodo: string, ruta: string, token = tokenDesarrollador) {

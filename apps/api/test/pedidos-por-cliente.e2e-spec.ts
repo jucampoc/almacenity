@@ -1,19 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  ClienteResumen,
-  ErrorPrecioCambiado,
-  ErrorStockInsuficiente,
-  LineaSolicitudPedido,
-  PaginaClientes,
-  PaginaMisPedidos,
-  PedidoConCliente,
-  RespuestaInicioSesion,
-  VarianteCarrito,
-} from '@almacenity/tipos';
+import type { ClienteResumen, ErrorPrecioCambiado, ErrorStockInsuficiente, LineaSolicitudPedido, PaginaClientes, PaginaMisPedidos, PedidoConCliente, VarianteCarrito } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -54,11 +45,7 @@ describe('Pedidos a nombre de un cliente (e2e)', function () {
   const respuestas: unknown[] = [];
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   async function obtener(token: string, ruta: string) {

@@ -4,10 +4,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { EmpresaPlataforma, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { EmpresaPlataforma } from '@almacenity/tipos';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { MENSAJE_PERMISO_PLATAFORMA } from './../src/plataforma/autenticacion/mensajes-plataforma';
 import { MENSAJE_EMPRESA_PLATAFORMA_INEXISTENTE } from './../src/plataforma/empresas/empresas-plataforma.service';
@@ -293,12 +294,7 @@ describe('Panel de empresas de la plataforma (e2e)', function () {
           contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
         },
       });
-      const inicio = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', hostDeEmpresa('principal'))
-        .send({ telefono, contrasena: CONTRASENA_EMPRESA })
-        .expect(200);
-      const { tokenAcceso } = inicio.body as RespuestaInicioSesion;
+      const tokenAcceso = await sesionCuentaE2e(app, telefono);
       expect(tokenAcceso).toEqual(expect.any(String));
       for (const ruta of ['', `/${norte}`]) {
         await request(app.getHttpServer())

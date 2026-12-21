@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
@@ -358,13 +359,8 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         async function () {
           const app = await crearInstancia();
           async function entrar(telefono: string) {
-            const respuesta = await request(app.getHttpServer())
-              .post('/api/seguridad/iniciar-sesion')
-              .set('Host', hostDeEmpresa('principal'))
-              .send({ telefono, contrasena: process.env.SEMILLA_DUENO_CONTRASENA })
-              .expect(200);
-            return (respuesta.body as { tokenAcceso: string }).tokenAcceso;
-          }
+    return sesionCuentaE2e(app, telefono);
+  }
           function cambiar(token: string) {
             return request(app.getHttpServer())
               .post('/api/seguridad/perfil/correo')

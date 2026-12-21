@@ -1,18 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type {
-  CobroFactura,
-  EstadoFactura,
-  EstadoPedido,
-  PaginaHistorialCobros,
-  Permiso,
-  RespuestaInicioSesion,
-  RespuestaRegistrarPago,
-} from '@almacenity/tipos';
+import type { CobroFactura, EstadoFactura, EstadoPedido, PaginaHistorialCobros, Permiso, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -64,11 +57,7 @@ describe('Registro de cobros desde facturas por dueño y encargada (e2e)', funct
   const cuadres = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   async function cuentaSemilla(telefono: string): Promise<Cuenta> {

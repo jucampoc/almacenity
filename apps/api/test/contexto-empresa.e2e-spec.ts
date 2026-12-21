@@ -1,10 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { Controller, Get, Post } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { CargaToken, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { CargaToken } from '@almacenity/tipos';
 import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { AppModule } from './../src/app.module';
 import { contextoDePeticion, EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -79,11 +80,7 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   let idDuenoA: number;
 
   async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
-    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
-    const respuesta = await (host ? peticion.set('Host', host) : peticion)
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function consultar(token: string, ruta = RUTA) {

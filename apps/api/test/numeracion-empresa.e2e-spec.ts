@@ -1,15 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import type {
-  DetallePedidoEmpleado,
-  FacturaEmpleado,
-  PedidoCliente,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { DetallePedidoEmpleado, FacturaEmpleado, PedidoCliente } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -76,11 +72,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
   };
 
   async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
-    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
-    const respuesta = await (host ? peticion.set('Host', host) : peticion)
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post', ruta: string) {

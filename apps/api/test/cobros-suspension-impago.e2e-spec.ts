@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -10,15 +11,7 @@ import { hash } from 'bcryptjs';
 import pg, { type DatabaseError } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
-import type {
-  EmpresaPlataforma,
-  PeriodoPorCobrar,
-  ProductoDetalle,
-  EstadoCorreoCobros,
-  ResultadoCobroSuscripcion,
-  RespuestaInicioSesion,
-  SuscripcionHistorial,
-} from '@almacenity/tipos';
+import type { EmpresaPlataforma, PeriodoPorCobrar, ProductoDetalle, EstadoCorreoCobros, ResultadoCobroSuscripcion, SuscripcionHistorial } from '@almacenity/tipos';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
@@ -353,13 +346,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
   }
 
   async function entrar(id: number, telefono: string): Promise<string> {
-    const { subdominio } = await empresa(id);
-    const inicio = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', hostDeEmpresa(subdominio))
-      .send({ telefono, contrasena: CONTRASENA })
-      .expect(200);
-    return (inicio.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono, id);
   }
 
   async function comoEmpresa(id: number, token: string) {

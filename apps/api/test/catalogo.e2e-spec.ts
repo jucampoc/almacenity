@@ -1,15 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import {
-  PERMISOS_ROL_PREDETERMINADO,
-  type Categoria,
-  type PaginaCatalogo,
-  type ProductoCatalogoDetalle,
-  type RespuestaInicioSesion,
-  type VarianteCarrito,
-} from '@almacenity/tipos';
+import { PERMISOS_ROL_PREDETERMINADO, type Categoria, type PaginaCatalogo, type ProductoCatalogoDetalle, type VarianteCarrito } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { puedeVerCostos } from './../src/comun/permisos/permisos';
@@ -71,11 +65,7 @@ describe('Catálogo público (e2e)', function () {
     configurarAplicacion(app);
     await app.init();
     prisma = clientePropietario();
-    const sesion = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono: '3000000001', contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    tokenEncargada = (sesion.body as RespuestaInicioSesion).tokenAcceso;
+    tokenEncargada = await sesionCuentaE2e(app, '3000000001');
     for (const producto of await prisma.producto.findMany({ include: { variantes: true } })) {
       ids[producto.codigo] = producto.id;
       for (const variante of producto.variantes) {

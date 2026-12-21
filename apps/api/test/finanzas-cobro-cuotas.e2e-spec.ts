@@ -2,11 +2,12 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { CobroFactura, MedioPago, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { CobroFactura, MedioPago } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { numeroPedidoNuevo } from './numeracion-prueba';
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
@@ -159,14 +160,7 @@ describe('Cobro de una factura con estado de cuotas (e2e)', function () {
     configurarAplicacion(app);
     await app.init();
     prisma = clientePropietario();
-    token = (
-      (
-        await request(app.getHttpServer())
-          .post('/api/seguridad/iniciar-sesion')
-          .send({ telefono: '3000000001', contrasena: CONTRASENA_SEMILLA })
-          .expect(200)
-      ).body as RespuestaInicioSesion
-    ).tokenAcceso;
+    token = await sesionCuentaE2e(app, '3000000001');
     idEncargada = (
       await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial('3000000001') })
     ).id;

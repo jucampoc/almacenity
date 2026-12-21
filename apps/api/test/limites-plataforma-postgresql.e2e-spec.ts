@@ -643,7 +643,7 @@ describe('Almacén compartido de límites de plataforma en PostgreSQL (e2e)', fu
       .set('Host', HOST_EMPRESA)
       .set('X-Forwarded-For', ip)
       .send({ telefono: '3990192001', contrasena: 'equivocada' })
-      .expect(401);
+      .expect(404);
 
     expect(await filas()).toEqual([]);
     await iniciar(await crearOperador(), FRASE, app, ip).expect(200);

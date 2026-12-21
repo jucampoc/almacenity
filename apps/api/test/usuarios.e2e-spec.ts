@@ -4,11 +4,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type { UsuarioResumen } from '@almacenity/tipos';
 import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Permiso } from './../src/comun/decoradores/permiso.decorator';
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { asignacionDeRol, clientePropietario } from './propietario';
@@ -54,12 +55,6 @@ describe('Usuarios (e2e)', function () {
     await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
   }
 
-  function iniciarSesion(telefono: string, contrasena: string) {
-    return request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena });
-  }
-
   async function crearUsuario(
     nombre: string,
     telefono: string,
@@ -98,11 +93,11 @@ describe('Usuarios (e2e)', function () {
       idsRol[rol] = (await asignacionDeRol(rol)).rolId as number;
     }
 
-    const sesionDueno = await iniciarSesion(TELEFONO_DUENO, CONTRASENA_SEMILLA).expect(200);
-    tokenDueno = (sesionDueno.body as RespuestaInicioSesion).tokenAcceso;
-    idDueno = (sesionDueno.body as RespuestaInicioSesion).usuario.id;
-    const sesionEncargada = await iniciarSesion('3000000001', CONTRASENA_SEMILLA).expect(200);
-    tokenEncargada = (sesionEncargada.body as RespuestaInicioSesion).tokenAcceso;
+    tokenDueno = await sesionCuentaE2e(app, TELEFONO_DUENO);
+    idDueno = (await prisma.usuario.findUniqueOrThrow({
+      where: usuarioDeEmpresaInicial(TELEFONO_DUENO),
+    })).id;
+    tokenEncargada = await sesionCuentaE2e(app, '3000000001');
   });
 
   afterAll(async function () {
@@ -244,8 +239,10 @@ describe('Usuarios (e2e)', function () {
           .expect(404);
       }
       expect(await prisma.usuario.count({ where: { telefono: TELEFONO_CLIENTE } })).toBe(0);
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_NUEVA).expect(401);
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(200);
+      await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .send({ telefono: TELEFONO_EMPACADOR, contrasena: CONTRASENA_NUEVA })
+        .expect(404);
     });
 
     it('no cambia el correo de otra persona: el campo ya no se acepta (D117, D123)', async function () {
@@ -276,7 +273,10 @@ describe('Usuarios (e2e)', function () {
         .send({ activo: false })
         .expect(200);
 
-      await iniciarSesion(TELEFONO_EMPACADOR, CONTRASENA_INICIAL).expect(401);
+      await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .send({ telefono: TELEFONO_EMPACADOR, contrasena: CONTRASENA_INICIAL })
+        .expect(404);
     });
 
     it('responde 400 cuando el dueño intenta desactivarse a sí mismo', async function () {
@@ -305,8 +305,7 @@ describe('Usuarios (e2e)', function () {
   describe('vigencia de la sesión', function () {
     async function crearYEntrar(telefono: string, rol: 'empacador' | 'encargada') {
       const id = await crearUsuario(`Vigencia ${rol}`, telefono, rol);
-      const sesion = await iniciarSesion(telefono, CONTRASENA_INICIAL).expect(200);
-      return { id, token: (sesion.body as RespuestaInicioSesion).tokenAcceso };
+      return { id, token: await sesionCuentaE2e(app, telefono) };
     }
 
     function conToken(ruta: string, token: string) {

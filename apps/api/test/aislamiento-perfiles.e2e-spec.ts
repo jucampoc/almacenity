@@ -1,8 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -93,14 +94,7 @@ describe('Aislamiento de empleados comunes y perfiles de clientes entre empresas
         activo: false,
       },
     });
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({
-        telefono: process.env.SEMILLA_DUENO_TELEFONO as string,
-        contrasena: process.env.SEMILLA_DUENO_CONTRASENA as string,
-      })
-      .expect(200);
-    tokenDueno = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    tokenDueno = await sesionCuentaE2e(app, process.env.SEMILLA_DUENO_TELEFONO as string);
   });
 
   afterAll(async function () {

@@ -1,3 +1,4 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -425,11 +426,7 @@ describe('Códigos de recuperación guardados, D243 y D244 (e2e)', function () {
     ]);
     const servidor = app.getHttpServer();
     const host = hostDeEmpresa(empresa.codigo);
-    const inicio = await request(servidor)
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', host)
-      .send({ telefono: cuenta.telefono, contrasena: CLAVE })
-      .expect(200);
+    const inicio = await respuestaSesionCuentaE2e(app, cuenta.telefono);
     const usado = await request(servidor)
       .post(`${MFA}/ingreso/recuperacion`)
       .set('Host', host)
@@ -883,11 +880,7 @@ describe('Códigos de recuperación guardados, D243 y D244 (e2e)', function () {
 
       const servidor = app.getHttpServer();
       const host = hostDeEmpresa(empresa.codigo);
-      const inicio = await request(servidor)
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', host)
-        .send({ telefono: cuenta.telefono, contrasena: CLAVE })
-        .expect(200);
+      const inicio = await respuestaSesionCuentaE2e(app, cuenta.telefono);
       expect(inicio.body).not.toHaveProperty('tokenAcceso');
       await adelantar(QUINCE_MINUTOS);
       await request(servidor)

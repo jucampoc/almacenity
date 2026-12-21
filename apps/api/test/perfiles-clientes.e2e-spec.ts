@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
@@ -5,12 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  ClienteResumen,
-  PaginaClientes,
-  RespuestaInicioSesion,
-  RolEmpresa,
-} from '@almacenity/tipos';
+import type { ClienteResumen, PaginaClientes, RolEmpresa } from '@almacenity/tipos';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -50,11 +46,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
   let contador = 0;
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: Metodo, ruta: string) {

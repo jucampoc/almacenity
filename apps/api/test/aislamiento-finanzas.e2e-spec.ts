@@ -1,9 +1,11 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { EstadoPedido, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { EstadoPedido } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -365,11 +367,8 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     excepcionA = await crearExcepcionA();
 
     for (const rol of Object.keys(TELEFONOS_A) as Rol[]) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .send({ telefono: TELEFONOS_A[rol], contrasena: CONTRASENA_A })
-        .expect(200);
-      tokens[rol] = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      const respuesta = await respuestaSesionCuentaE2e(app, TELEFONOS_A[rol]);
+      tokens[rol] = (respuesta.body as RespuestaSesionCuentaE2e).tokenAcceso;
     }
     huellaInicial = await huellaB();
   });
@@ -405,15 +404,8 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
 
   describe('escrituras propias de B', function () {
     it('un distribuidor de B registra el pago de su factura en su empresa, sin error interno', async function () {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA_B)
-        .send({
-          telefono: semilla.usuarios.distribuidor.telefono,
-          contrasena: CONTRASENA_EMPRESA_B,
-        })
-        .expect(200);
-      const token = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      const respuesta = await respuestaSesionCuentaE2e(app, semilla.usuarios.distribuidor.telefono);
+      const token = (respuesta.body as RespuestaSesionCuentaE2e).tokenAcceso;
       const clave = randomUUID();
 
       const pago = await request(app.getHttpServer())

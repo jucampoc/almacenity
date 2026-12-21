@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { createHash, randomBytes } from 'node:crypto';
 import { Controller, Get } from '@nestjs/common';
@@ -7,7 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -134,12 +135,7 @@ describe('Inicio de sesión de plataforma y guard exclusivo (e2e)', function () 
         contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
       },
     });
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_EMPRESA)
-      .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(200);
-    tokenEmpresa = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    tokenEmpresa = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
   });
 
   afterAll(async function () {

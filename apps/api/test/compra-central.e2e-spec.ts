@@ -1,22 +1,12 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { RUTA_CONFIRMAR_REGISTRO } from '@almacenity/tipos';
-import type {
-  CodigoResultadoEmitido,
-  CondicionesRegistroCliente,
-  EstadoPerfilCompra,
-  EstadoPromociones,
-  PaginaMisPedidos,
-  PedidoCliente,
-  RespuestaInicioSesion,
-  ResultadoCompraTienda,
-  TraspasoCompraConsumido,
-  TraspasoCompraEmitido,
-  VarianteCarrito,
-} from '@almacenity/tipos';
+import type { CodigoResultadoEmitido, CondicionesRegistroCliente, EstadoPerfilCompra, EstadoPromociones, PaginaMisPedidos, PedidoCliente, ResultadoCompraTienda, TraspasoCompraConsumido, TraspasoCompraEmitido, VarianteCarrito } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
@@ -1552,12 +1542,8 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       await pedirCodigo(sesion, correo);
       await confirmar(sesion, correo, codigoRecibido(correo)).expect(200);
       const cuentaAntes = await prisma.usuario.findUniqueOrThrow({ where: { id } });
-      const inicio = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_PRINCIPAL)
-        .send({ telefono: '3000000001', contrasena: process.env.SEMILLA_DUENO_CONTRASENA })
-        .expect(200);
-      const token = (inicio.body as RespuestaInicioSesion).tokenAcceso;
+      const inicio = await respuestaSesionCuentaE2e(app, '3000000001');
+      const token = (inicio.body as RespuestaSesionCuentaE2e).tokenAcceso;
       await prisma.rolPermiso.createMany({
         data: [
           {
@@ -1626,12 +1612,10 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         .expect(404);
       expect(await prisma.usuario.count({ where: { telefono } })).toBe(0);
 
-      const inicio = await enTienda(HOST_PRINCIPAL, '/api/seguridad/iniciar-sesion')
-        .send({ telefono: '3000000004', contrasena: process.env.SEMILLA_DUENO_CONTRASENA })
-        .expect(200);
+      const token = await sesionCuentaE2e(app, '3000000004');
       const pedidos = await prisma.pedido.count({ where: { empresaId: 1 } });
       const pedido = await enTienda(HOST_PRINCIPAL, '/api/ventas/pedidos')
-        .set('Authorization', `Bearer ${(inicio.body as RespuestaInicioSesion).tokenAcceso}`)
+        .set('Authorization', `Bearer ${token}`)
         .send({
           lineas: [{ varianteId: varianteA, cantidad: 1, precioEsperado: precioA }],
           claveIdempotencia: randomUUID(),

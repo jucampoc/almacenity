@@ -1,4 +1,5 @@
 import { Socket } from 'node:net';
+import { instalarTransporteSesionE2e } from './sesion-cuenta-e2e';
 
 const LOCALES = new Set(['localhost', '127.0.0.1', '::1', '[::1]', '::ffff:127.0.0.1']);
 const INSTALADO = Symbol.for('almacenity.sin-red-externa');
@@ -42,6 +43,7 @@ function instalar(): Guardia {
 }
 
 const guardia = instalar();
+instalarTransporteSesionE2e();
 
 export function tomarIntentosExternos(): string[] {
   return guardia.intentos.splice(0);

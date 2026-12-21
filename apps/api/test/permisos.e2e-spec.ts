@@ -1,19 +1,11 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import {
-  PERMISOS,
-  PERMISOS_ROL_PREDETERMINADO,
-  type CatalogoPermisos,
-  type PaginaHistorialPermisos,
-  type PedidoCliente,
-  type PermisosUsuario,
-  type PerfilUsuario,
-  type RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import { PERMISOS, PERMISOS_ROL_PREDETERMINADO, type CatalogoPermisos, type PaginaHistorialPermisos, type PedidoCliente, type PermisosUsuario, type PerfilUsuario } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { cambiarUsuarioComoDesarrollador } from './acceso-desarrollador';
@@ -73,11 +65,7 @@ describe('Permisos (e2e)', function () {
   const idsPedidos = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return respuesta.body as RespuestaInicioSesion;
+    return respuestaSesionCuentaE2e(app, telefono);
   }
 
   function llamar(metodo: Metodo, ruta: string, token: string, cuerpo?: object) {

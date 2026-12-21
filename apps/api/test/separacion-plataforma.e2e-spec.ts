@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { RequestMethod } from '@nestjs/common';
@@ -8,7 +9,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import pg from 'pg';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion, PREFIJO_API } from './../src/comun/configurar-aplicacion';
@@ -309,12 +310,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
           contrasenaHash,
         },
       });
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA)
-        .send({ telefono, contrasena: CONTRASENA_EMPRESA })
-        .expect(200);
-      tokens[rol] = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      tokens[rol] = await sesionCuentaE2e(app, telefono);
     }
   });
 

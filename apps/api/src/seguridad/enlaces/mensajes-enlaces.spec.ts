@@ -5,14 +5,13 @@ const HORA = 60 * 60_000;
 const CENTRAL = 'https://app.almacenity.com';
 
 describe('Mensajes y vigencias de los enlaces de cuenta', function () {
-  it('las vigencias son las aprobadas (D124, D130, D131, D145, D147) y el registro dura 30 minutos (D231)', function () {
+  it('las vigencias son las aprobadas (D124, D130, D131, D145) y el registro dura 30 minutos (D231)', function () {
     expect(VIGENCIA_ENLACE_MS).toEqual({
       invitacion_primer_administrador: 24 * HORA,
       invitacion_empleado: 72 * HORA,
       restablecimiento_contrasena: HORA,
       registro_cliente: HORA / 2,
       cambio_correo: HORA,
-      migracion_cuenta: 72 * HORA,
     });
   });
 
@@ -47,7 +46,6 @@ describe('Mensajes y vigencias de los enlaces de cuenta', function () {
     ['invitacion_empleado', '72 horas'],
     ['restablecimiento_contrasena', 'una hora'],
     ['cambio_correo', 'una hora'],
-    ['migracion_cuenta', '72 horas'],
   ] as const)('el mensaje de %s incluye el enlace y su vigencia', function (proposito, vigencia) {
     const mensaje = componerMensajeEnlace(proposito, 'ana@bodega.co', 'https://x.co/#t');
     expect(mensaje.destinatario).toBe('ana@bodega.co');

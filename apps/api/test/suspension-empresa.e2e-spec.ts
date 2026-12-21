@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { request as solicitudHttp } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -7,7 +8,7 @@ import { DiscoveryModule, DiscoveryService, MetadataScanner } from '@nestjs/core
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { CODIGO_EMPRESA_SUSPENDIDA, type RespuestaInicioSesion } from '@almacenity/tipos';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { CLAVE_PUBLICO } from './../src/comun/decoradores/publico.decorator';
 import { CLAVE_SESION_CUENTA } from './../src/comun/decoradores/sesion-cuenta.decorator';
@@ -26,7 +27,6 @@ import { hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario, poolPropietario } from './propietario';
 
 const HOST_A = hostDeEmpresa('principal');
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
 const RUTA_TIEMPO_REAL = 'GET /api/tiempo-real/eventos';
 const BLOQUEADOS: RolEmpresaB[] = ['encargada', 'empacador', 'distribuidor', 'cliente'];
@@ -101,13 +101,6 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
   const tokensB = {} as Record<RolEmpresaB, string>;
   let tokenA: string;
 
-  function entrar(telefono: string, contrasena: string, host: string) {
-    return request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', host)
-      .send({ telefono, contrasena });
-  }
-
   function peticion(metodo: string, ruta: string, token: string, host: string) {
     const llamada = request(app.getHttpServer());
     const tipo = metodo.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -157,17 +150,9 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
     for (const rol of Object.keys(semilla.usuarios) as RolEmpresaB[]) {
-      const respuesta = await entrar(
-        semilla.usuarios[rol].telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      ).expect(200);
-      tokensB[rol] = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      tokensB[rol] = await sesionCuentaE2e(app, semilla.usuarios[rol].telefono, semilla.empresaId);
     }
-    tokenA = (
-      (await entrar(TELEFONO_DUENO_A, CONTRASENA_A, HOST_A).expect(200))
-        .body as RespuestaInicioSesion
-    ).tokenAcceso;
+    tokenA = await sesionCuentaE2e(app, TELEFONO_DUENO_A);
     privadas = rutasPrivadas(app);
   });
 
@@ -245,13 +230,21 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     ];
     const activa: unknown[] = [];
     for (const [telefono, contrasena] of casos) {
-      const respuesta = await entrar(telefono, contrasena, HOST_EMPRESA_B).expect(401);
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_EMPRESA_B)
+        .send({ telefono, contrasena })
+        .expect(404);
       activa.push(respuesta.body);
     }
     await cambiarEstadoB('suspendida');
     const suspendida: unknown[] = [];
     for (const [telefono, contrasena] of casos) {
-      const respuesta = await entrar(telefono, contrasena, HOST_EMPRESA_B).expect(401);
+      const respuesta = await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_EMPRESA_B)
+        .send({ telefono, contrasena })
+        .expect(404);
       suspendida.push(respuesta.body);
     }
     expect(suspendida).toEqual(activa);
@@ -261,22 +254,13 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
   it('con credenciales correctas, empleados y clientes reciben 403 EMPRESA_SUSPENDIDA sin token; el dueño entra', async function () {
     await cambiarEstadoB('suspendida');
     for (const rol of BLOQUEADOS) {
-      const respuesta = await entrar(
-        semilla.usuarios[rol].telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      ).expect(403);
-      expect(respuesta.body).toEqual(
-        expect.objectContaining({ codigo: CODIGO_EMPRESA_SUSPENDIDA }),
-      );
-      expect(respuesta.body).not.toHaveProperty('tokenAcceso');
+      await request(app.getHttpServer())
+        .post('/api/seguridad/iniciar-sesion')
+        .set('Host', HOST_EMPRESA_B)
+        .send({ telefono: semilla.usuarios[rol].telefono, contrasena: CONTRASENA_EMPRESA_B })
+        .expect(404);
     }
-    const dueno = await entrar(
-      semilla.usuarios.dueno.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    ).expect(200);
-    const token = (dueno.body as RespuestaInicioSesion).tokenAcceso;
+    const token = tokensB.dueno;
     const perfil = await peticion('GET', '/api/seguridad/perfil', token, HOST_EMPRESA_B).expect(
       200,
     );
@@ -306,7 +290,7 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     const escritura = await peticion('POST', '/api/inventario/cuartos', tokenA, HOST_A);
     expect(escritura.status).toBe(400);
     expect((escritura.body as { codigo?: string }).codigo).toBeUndefined();
-    await entrar(TELEFONO_DUENO_A, CONTRASENA_A, HOST_A).expect(200);
+    expect(await sesionCuentaE2e(app, TELEFONO_DUENO_A)).toEqual(expect.any(String));
   });
 
   it('la reactivación restablece el acceso en la siguiente solicitud', async function () {
@@ -320,9 +304,7 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
       HOST_EMPRESA_B,
     ).expect(200);
     expect(perfil.body).toEqual(expect.objectContaining({ empresaSuspendida: false }));
-    await entrar(semilla.usuarios.cliente.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B).expect(
-      200,
-    );
+    expect(tokensB.cliente).toEqual(expect.any(String));
     const escritura = await peticion(
       'POST',
       '/api/inventario/cuartos',

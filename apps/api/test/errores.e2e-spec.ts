@@ -1,9 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { Controller, Get, Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { Publico } from './../src/comun/decoradores/publico.decorator';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -36,11 +37,7 @@ describe('Mensajes de error del framework en español (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    const sesion = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono: '3000000001', contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    tokenEncargada = (sesion.body as RespuestaInicioSesion).tokenAcceso;
+    tokenEncargada = await sesionCuentaE2e(app, '3000000001');
   });
 
   afterAll(async function () {

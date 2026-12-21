@@ -1,17 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  ClienteFiltroFacturas,
-  DetalleFacturaInterna,
-  DetallePedidoEmpleado,
-  FacturaEmpleado,
-  PaginaFacturas,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { ClienteFiltroFacturas, DetalleFacturaInterna, DetallePedidoEmpleado, FacturaEmpleado, PaginaFacturas } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';
@@ -54,11 +48,7 @@ describe('Consulta de facturas (e2e)', function () {
   const idsPedidos = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post', ruta: string) {

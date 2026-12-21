@@ -1,8 +1,9 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { MovimientoRegistrado, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { MovimientoRegistrado } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';
@@ -31,11 +32,7 @@ describe('Entradas de mercancía (e2e)', function () {
   let idProductoInactivo: number;
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return respuesta.body as RespuestaInicioSesion;
+    return respuestaSesionCuentaE2e(app, telefono);
   }
 
   function registrar(token: string, cuerpo: object) {

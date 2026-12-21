@@ -1,8 +1,10 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
@@ -228,12 +230,8 @@ describe('Semilla de dos empresas para la suite de aislamiento (e2e)', function 
 
   it('los usuarios de B inician sesión con su contraseña de prueba', async function () {
     for (const usuario of Object.values(semilla.usuarios)) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA_B)
-        .send({ telefono: usuario.telefono, contrasena: CONTRASENA_EMPRESA_B })
-        .expect(200);
-      expect((respuesta.body as RespuestaInicioSesion).usuario).toMatchObject({
+      const respuesta = await respuestaSesionCuentaE2e(app, usuario.telefono);
+      expect((respuesta.body as RespuestaSesionCuentaE2e).usuario).toMatchObject({
         id: usuario.id,
         clase: CLASE_POR_ROL[usuario.rol],
       });

@@ -9,7 +9,6 @@ import { ACEPTACIONES_E2E } from './cuentas-e2e';
 import { ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { poolPropietario } from './propietario';
 
-const RUTA_INICIO_HEREDADO = '/api/seguridad/iniciar-sesion';
 const RUTA_ENTRADA_CENTRAL = '/api/seguridad/entrada';
 const RUTA_ACTIVACION = '/api/seguridad/activacion';
 const RUTA_INGRESO = '/api/seguridad/mfa/ingreso';
@@ -132,7 +131,7 @@ const asercionOriginal = (Test.prototype as unknown as { assert: Asercion }).ass
     !activo ||
     !cuerpo?.mfa ||
     respuesta.status !== 200 ||
-    (ruta !== RUTA_INICIO_HEREDADO && !central)
+    !central
   ) {
     asercionOriginal.call(prueba, error, respuesta, fn);
     return;
@@ -152,8 +151,6 @@ const asercionOriginal = (Test.prototype as unknown as { assert: Asercion }).ass
           codigoEmpresa: acceso.codigoEmpresa,
           venceEn: acceso.venceEn,
         });
-      } else {
-        reemplazarCuerpo(respuesta, { tokenAcceso: acceso.tokenAcceso, usuario: acceso.usuario });
       }
       asercionOriginal.call(prueba, error, respuesta, fn);
     },

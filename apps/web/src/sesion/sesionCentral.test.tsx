@@ -34,7 +34,7 @@ function Consumidor() {
   return (
     <div>
       <p>{sesion.usuario ? `Con sesión: ${sesion.usuario.nombre}` : 'Sin sesión'}</p>
-      <p>{sesion.sesionCentral ? 'Modo central' : 'Modo heredado'}</p>
+      <p>{leerEmpresaPestana() ? 'Modo central' : 'Sin empresa activa'}</p>
       {error && <p>Error: {error}</p>}
       <button
         type="button"

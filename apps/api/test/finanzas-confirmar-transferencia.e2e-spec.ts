@@ -1,15 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  EstadoFactura,
-  MedioPago,
-  Permiso,
-  RespuestaConfirmarTransferencia,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { EstadoFactura, MedioPago, Permiso, RespuestaConfirmarTransferencia } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -63,11 +58,7 @@ describe('Confirmación de transferencias (e2e)', function () {
   const pedidos = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function confirmar(id: number | string, token = tokenEncargada) {

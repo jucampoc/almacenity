@@ -1,10 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { hash } from 'bcryptjs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request, { type Response } from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -65,11 +66,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
   let secuencia = 200;
 
   async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
-    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
-    const respuesta = await (host ? peticion.set('Host', host) : peticion)
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function actualizarUsuario(token: string, id: number, cambios: object) {

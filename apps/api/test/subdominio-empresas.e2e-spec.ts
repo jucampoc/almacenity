@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import pg, { type DatabaseError } from 'pg';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -156,12 +157,7 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
       },
     });
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', hostDeEmpresa('principal'))
-      .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(200);
-    tokenDueno = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    tokenDueno = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
     const identificador = `subdominio-${randomBytes(4).toString('hex')}`;
     const { rows } = await poolPropietario().query<{ id: number }>(
       `INSERT INTO empresas (nombre, identificador, actualizado_en)

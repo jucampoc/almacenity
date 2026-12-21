@@ -1,8 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { CODIGO_EMPRESA_SUSPENDIDA, type RespuestaInicioSesion } from '@almacenity/tipos';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -98,12 +99,7 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
-    const respuesta = await servidor()
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_EMPRESA_B)
-      .send({ telefono: semilla.usuarios.cliente.telefono, contrasena: CONTRASENA_EMPRESA_B })
-      .expect(200);
-    tokenCliente = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    tokenCliente = await sesionCuentaE2e(app, semilla.usuarios.cliente.telefono, EMPRESA_B.id);
   });
 
   afterEach(async function () {

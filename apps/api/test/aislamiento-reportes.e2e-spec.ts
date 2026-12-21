@@ -1,8 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -131,11 +132,7 @@ describe('Aislamiento de los reportes agregados entre empresas (e2e)', function 
       'GET /api/reportes/productos': `/api/reportes/productos?${rango}`,
       'GET /api/reportes/cartera': '/api/reportes/cartera',
     };
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono: TELEFONO_DUENO_A, contrasena: CONTRASENA_A })
-      .expect(200);
-    token = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    token = await sesionCuentaE2e(app, TELEFONO_DUENO_A);
     for (const ruta of Object.keys(rutas)) {
       lineaBase[ruta] = await consultar(ruta);
     }

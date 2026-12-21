@@ -1,13 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  ProductoDetalle,
-  ProductoResumen,
-  RespuestaInicioSesion,
-  UbicacionConConteo,
-} from '@almacenity/tipos';
+import type { ProductoDetalle, ProductoResumen, UbicacionConConteo } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -29,11 +25,7 @@ describe('Ubicaciones (e2e)', function () {
   const idsUbicacionesIniciales: number[] = [];
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function rutaUbicacion(productoId: number) {

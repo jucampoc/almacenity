@@ -1,8 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { ProductoDetalleConCostos, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { ProductoDetalleConCostos } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { clavesConCosto } from './detector-claves';
@@ -24,11 +25,7 @@ describe('Costos según el rol (e2e)', function () {
   let ubicacionCortina: number | null;
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function llamar(metodo: 'get' | 'put' | 'delete', ruta: string, token: string, cuerpo?: object) {

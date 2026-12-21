@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
@@ -6,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -189,11 +190,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
   }
 
   async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
-    const peticion = request(app.getHttpServer()).post('/api/seguridad/iniciar-sesion');
-    const respuesta = await (host ? peticion.set('Host', host) : peticion)
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   async function limpiarA(): Promise<void> {

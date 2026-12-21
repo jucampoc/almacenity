@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -5,7 +6,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import pg, { type DatabaseError, type PoolClient } from 'pg';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -160,12 +161,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
   }
 
   async function entrar(numero: string, contrasena: string, host: string): Promise<string> {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', host)
-      .send({ telefono: numero, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, numero);
   }
 
   function como(token: string, metodo: 'get' | 'put' | 'patch', ruta: string, host?: string) {
@@ -486,12 +482,12 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
       tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B);
     });
 
-    it('el inicio de sesión busca la cuenta en la empresa del subdominio', async function () {
+    it('la ruta heredada no permite iniciar desde un subdominio', async function () {
       await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
         .set('Host', HOST_A)
         .send({ telefono: semilla.usuarios.dueno.telefono, contrasena: CONTRASENA_EMPRESA_B })
-        .expect(401);
+        .expect(404);
       await entrar(telefono('01'), CONTRASENA, HOST_A);
     });
 

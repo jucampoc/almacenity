@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
@@ -7,7 +8,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { Subject } from 'rxjs';
-import type { RespuestaInicioSesion, ResumenPedidosPendientes } from '@almacenity/tipos';
+import type { ResumenPedidosPendientes } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { ProveedorPush } from './../src/comun/push/proveedor-push';
@@ -61,11 +62,7 @@ describe('Canal en tiempo real de pedidos (e2e)', function () {
   const abiertas: Conexion[] = [];
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(quien: string, metodo: 'get' | 'post', ruta: string) {

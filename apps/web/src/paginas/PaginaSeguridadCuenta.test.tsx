@@ -39,9 +39,8 @@ vi.mock('../componentes/mfa/webauthn', function () {
 });
 
 const ACCESO = {
-  metodo: 'heredado' as const,
-  tokenAcceso: 'token-nuevo',
-  usuario: { id: 9, nombre: 'Ana', clase: 'dueno' as const },
+  codigoEmpresa: 'bodega',
+  venceEn: '2026-12-03T22:00:00.000Z',
 };
 
 function renderizar(sesion: ValorSesion) {

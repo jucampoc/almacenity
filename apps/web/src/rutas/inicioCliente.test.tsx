@@ -8,7 +8,7 @@ import {
   listarVariantesCarrito,
   obtenerProductoCatalogo,
 } from '../api/catalogo';
-import { iniciarSesion, obtenerPerfil, obtenerPerfilPropio } from '../api/seguridad';
+import { obtenerPerfil, obtenerPerfilPropio } from '../api/seguridad';
 import { listarMisPedidos } from '../api/ventas';
 import {
   cargarCarrito,
@@ -25,7 +25,6 @@ import {
   crearPerfil,
   type UsuarioDePrueba,
   type RolDePrueba,
-  usuarioSesion,
 } from '../pruebas/sesion';
 
 vi.mock('../api/configuracion', async function (importarOriginal) {
@@ -37,6 +36,7 @@ vi.mock('../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/catalogo')>();
   return {
     ...original,
+    obtenerPerfil: vi.fn(),
     listarCatalogo: vi.fn(),
     listarCategoriasCatalogo: vi.fn(),
     obtenerProductoCatalogo: vi.fn(),
@@ -48,8 +48,6 @@ vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
   return {
     ...original,
-    iniciarSesion: vi.fn(),
-    obtenerPerfil: vi.fn(),
     obtenerPerfilPropio: vi.fn(),
   };
 });
@@ -114,25 +112,6 @@ describe('inicio y navegación del cliente', function () {
       expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
       expect(screen.getByRole('main')).toHaveClass('w-full');
       expect(listarCatalogo).toHaveBeenCalledTimes(1);
-    });
-
-    it('al iniciar sesión como cliente sin origen llega al catálogo en /', async function () {
-      vi.mocked(iniciarSesion).mockResolvedValue({
-        tokenAcceso: 't',
-        usuario: usuarioSesion(CLIENTE),
-      });
-      vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
-      const usuario = userEvent.setup();
-      const enrutador = renderizarConProveedor('/iniciar-sesion');
-
-      await usuario.type(await screen.findByLabelText('Teléfono'), '3000000004');
-      await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
-      await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
-
-      expect(
-        await screen.findByRole('heading', { level: 1, name: 'Catálogo' }),
-      ).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/');
     });
 
     it('sin sesión / sigue llevando al inicio de sesión', async function () {

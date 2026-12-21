@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { request as solicitudHttp } from 'node:http';
@@ -6,7 +7,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
+
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -103,12 +104,7 @@ describe('Subdominio obligatorio en las rutas privadas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA, 4),
       },
     });
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_A)
-      .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA })
-      .expect(200);
-    token = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    token = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
   });
 
   afterEach(async function () {

@@ -1,9 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaInicioSesion, UsuarioResumen } from '@almacenity/tipos';
+import type { UsuarioResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -30,11 +31,7 @@ describe('Cuentas de empleados comunes (e2e)', function () {
   let idEncargada: number;
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'patch', ruta: string) {
@@ -127,7 +124,7 @@ describe('Cuentas de empleados comunes (e2e)', function () {
     await request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
       .send({ telefono: comun.telefono, contrasena: CONTRASENA_PRUEBA })
-      .expect(401);
+      .expect(404);
   });
 
   it.each(['correo', 'telefono', 'rolId', 'contrasena'])(

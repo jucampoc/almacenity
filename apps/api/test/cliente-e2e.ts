@@ -1,8 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { hash } from 'bcryptjs';
-import request from 'supertest';
-import type { RespuestaInicioSesion } from '@almacenity/tipos';
 import type { PrismaClient } from './../src/generated/prisma/client';
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 
 export interface ClienteE2e {
   nombre: string;
@@ -45,10 +44,10 @@ export async function entrarComoClienteE2e(
   empresaId: number,
   cliente: ClienteE2e,
 ): Promise<string> {
-  await crearClienteConCuenta(prisma, empresaId, cliente);
-  const respuesta = await request(app.getHttpServer())
-    .post('/api/seguridad/iniciar-sesion')
-    .send({ telefono: cliente.telefono, contrasena: cliente.contrasena })
-    .expect(200);
-  return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  const { usuarioId } = await crearClienteConCuenta(prisma, empresaId, cliente);
+  const usuario = await prisma.usuario.findUniqueOrThrow({
+    where: { id: usuarioId },
+    select: { telefono: true },
+  });
+  return sesionCuentaE2e(app, usuario.telefono as string, empresaId);
 }

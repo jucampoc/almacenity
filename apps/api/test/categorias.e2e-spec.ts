@@ -1,15 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  Categoria,
-  CategoriaConConteo,
-  ErrorCategoriaConProductos,
-  ProductoResumen,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { Categoria, CategoriaConConteo, ErrorCategoriaConProductos, ProductoResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
@@ -41,11 +36,7 @@ describe('Categorías (e2e)', function () {
   let idHogar: number;
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: Metodo, ruta: string) {
@@ -414,11 +405,7 @@ describe('Categorías (e2e)', function () {
           },
         })
       ).id;
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .send({ telefono: TELEFONO_PRUEBA, contrasena: CONTRASENA_PRUEBA })
-        .expect(200);
-      tokenUsuario = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      tokenUsuario = await sesionCuentaE2e(app, TELEFONO_PRUEBA);
     });
 
     afterAll(async function () {

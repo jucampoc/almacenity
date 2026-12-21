@@ -1,9 +1,10 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { PerfilPropio, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { PerfilPropio } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -22,16 +23,12 @@ describe('Perfil propio (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
 
-  async function entrar(telefono: string, contrasena = CONTRASENA) {
-    return request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena });
+  async function entrar(telefono: string) {
+    return sesionCuentaE2e(app, telefono);
   }
 
-  async function token(telefono: string, contrasena = CONTRASENA) {
-    const respuesta = await entrar(telefono, contrasena);
-    expect(respuesta.status).toBe(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+  async function token(telefono: string) {
+    return entrar(telefono);
   }
 
   function como(tokenAcceso: string, metodo: 'get' | 'patch' | 'put', ruta: string) {

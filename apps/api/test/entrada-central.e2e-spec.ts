@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { RespuestaEntradaCentral, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { RespuestaEntradaCentral } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { hashDeClave } from './../src/plataforma/limites/almacen-limites-postgresql';
@@ -305,26 +305,18 @@ describe('Inicio de sesión central (e2e)', function () {
       expect((consulta.body as { id: number }).id).toBe(enA.id);
     });
 
-    it('rehashea bcrypt a Argon2id al entrar y el inicio de sesión heredado sigue funcionando', async function () {
+    it('rehashea bcrypt a Argon2id al entrar; el endpoint telefónico está retirado', async function () {
       const heredado = await hash(CLAVE, 4);
       const cuenta = await crearCuenta(empresas.a.id, { contrasenaHash: heredado });
       const { cookie } = await iniciada(empresas.a.codigo, cuenta.correo);
       const nuevo = await hashDe(cuenta.id);
       expect(nuevo).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
       await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, [parDe(cookie)]).expect(200);
-      const heredadaRespuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', hostDeEmpresa(empresas.a.codigo))
-        .send({ telefono: cuenta.telefono, contrasena: CLAVE })
-        .expect(200);
-      expect((heredadaRespuesta.body as RespuestaInicioSesion).tokenAcceso).toEqual(
-        expect.any(String),
-      );
       await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
         .set('Host', hostDeEmpresa(empresas.a.codigo))
         .send({ telefono: cuenta.telefono, contrasena: 'otra-clave' })
-        .expect(401);
+        .expect(404);
       await iniciada(empresas.a.codigo, cuenta.correo);
       expect(await hashDe(cuenta.id)).toBe(nuevo);
     });
@@ -356,15 +348,9 @@ describe('Inicio de sesión central (e2e)', function () {
   describe('sesión y pestañas', function () {
     it('el encabezado solo elige la cookie: sin cookie o con token heredado no autoriza', async function () {
       const cuenta = await crearCuenta(empresas.a.id);
-      const heredada = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', hostDeEmpresa(empresas.a.codigo))
-        .send({ telefono: cuenta.telefono, contrasena: CLAVE })
-        .expect(200);
-      const token = (heredada.body as RespuestaInicioSesion).tokenAcceso;
       await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, []).expect(401);
-      await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, [], token).expect(401);
-      await pedir('get', '/api/seguridad/perfil', null, [], token).expect(401);
+      await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, [], 'token-heredado-retirado').expect(401);
+      await pedir('get', '/api/seguridad/perfil', null, [], 'token-heredado-retirado').expect(401);
     });
 
     it('aplica los permisos del rol en cada solicitud con la cookie', async function () {

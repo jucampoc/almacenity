@@ -178,7 +178,7 @@ describe('Límites de intentos de plataforma (e2e)', function () {
     await iniciar(correo, FRASE, app, ip).expect(200);
   });
 
-  it('los fallos de plataforma no afectan los límites de empresa desde la misma IP, ni al revés', async function () {
+  it('el inicio telefónico retirado no afecta el contador de intentos de plataforma', async function () {
     const ip = otraIp();
     for (let intento = 0; intento < FALLOS_POR_IP; intento += 1) {
       await iniciar(`nadie.${intento}@prueba.co`, 'contraseña equivocada larga', app, ip).expect(
@@ -191,7 +191,7 @@ describe('Límites de intentos de plataforma (e2e)', function () {
       .set('Host', HOST_EMPRESA)
       .set('X-Forwarded-For', ip)
       .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(200);
+      .expect(404);
 
     const otra = otraIp();
     for (let intento = 0; intento < FALLOS_EMPRESA; intento += 1) {
@@ -200,14 +200,14 @@ describe('Límites de intentos de plataforma (e2e)', function () {
         .set('Host', HOST_EMPRESA)
         .set('X-Forwarded-For', otra)
         .send({ telefono: `${PREFIJO_TELEFONO}00${intento + 2}`, contrasena: 'equivocada' })
-        .expect(401);
+        .expect(404);
     }
     await request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
       .set('Host', HOST_EMPRESA)
       .set('X-Forwarded-For', otra)
       .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(429);
+      .expect(404);
     await iniciar(await crearOperador(), FRASE, app, otra).expect(200);
     expect(
       (await almacen.consultar([`plataforma:ip:${otra}`], VENTANA_FALLOS_PLATAFORMA_MS)).registros,

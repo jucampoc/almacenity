@@ -1,215 +1,67 @@
-import type { EstadoCompraCentral } from '@almacenity/tipos';
-import { obtenerConfiguracionPublica } from '../api/configuracion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { CODIGO_EMPRESA_SUSPENDIDA, MENSAJE_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
+import { obtenerAccesoDelHost, obtenerConfiguracionPublica } from '../api/configuracion';
 import { ErrorApi } from '../api/cliente';
-import { crearSesion } from '../pruebas/sesion';
-import type { EstadoInicioSesion } from '../rutas/navegacion';
-import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
+import { obtenerSesionOperador } from '../api/soporte';
 import { PaginaIniciarSesion } from './PaginaIniciarSesion';
 
 vi.mock('../api/configuracion', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/configuracion')>();
-  return { ...original, obtenerConfiguracionPublica: vi.fn() };
+  return { ...original, obtenerAccesoDelHost: vi.fn() };
 });
 
-function renderizar(
-  sesion: ValorSesion,
-  estado: EstadoInicioSesion | null = { origen: '/inventario' },
-) {
-  const enrutador = createMemoryRouter(
-    [
-      { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
-      {
-        path: '/registro',
-        Component: function () {
-          return <p>Registro</p>;
-        },
-      },
-      {
-        path: '/inventario',
-        Component: function () {
-          return <p>Inventario</p>;
-        },
-      },
-      {
-        path: '/',
-        Component: function () {
-          return <p>Inicio</p>;
-        },
-      },
-    ],
-    { initialEntries: [{ pathname: '/iniciar-sesion', state: estado }] },
+vi.mock('../api/soporte', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../api/soporte')>();
+  return { ...original, obtenerSesionOperador: vi.fn() };
+});
+
+function renderizar() {
+  const router = createMemoryRouter(
+    [{ path: '/iniciar-sesion', Component: PaginaIniciarSesion }],
+    { initialEntries: ['/iniciar-sesion?destino=%2Fplataforma'] },
   );
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <ContextoSesion value={sesion}>
-        <RouterProvider router={enrutador} />
-      </ContextoSesion>
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return enrutador;
+  return router;
 }
-
-async function completarYEnviar() {
-  const usuario = userEvent.setup();
-  await usuario.type(screen.getByLabelText('Teléfono'), '3000000001');
-  await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
-  await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
-}
-
-function configurarCompra(compraCentral: EstadoCompraCentral) {
-  vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
-    whatsappBodega: null,
-    comprasDisponibles: true,
-    compraCentral,
-  });
-}
-
-beforeEach(function () {
-  configurarCompra('no_configurada');
-});
 
 describe('PaginaIniciarSesion', function () {
-  it('navega a la ruta de origen al iniciar sesión', async function () {
-    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
-    renderizar(crearSesion({ iniciarSesion }));
+  it('muestra el acceso de cuentas de empresa en el host central', async function () {
+    vi.mocked(obtenerAccesoDelHost).mockResolvedValue({ ambito: 'central' });
+    vi.mocked(obtenerConfiguracionPublica).mockResolvedValue({
+      whatsappBodega: null,
+      comprasDisponibles: true,
+      compraCentral: 'no_configurada',
+    });
+    renderizar();
 
-    await completarYEnviar();
-
-    expect(await screen.findByText('Inventario')).toBeInTheDocument();
-    expect(iniciarSesion).toHaveBeenCalledWith('3000000001', 'clave');
+    expect(await screen.findByLabelText('Código de empresa')).toBeInTheDocument();
+    expect(screen.getByLabelText('Correo')).toBeInTheDocument();
   });
 
-  it('muestra y oculta la contraseña sin iniciar sesión', async function () {
-    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
-    const usuario = userEvent.setup();
-    renderizar(crearSesion({ iniciarSesion }));
-    const campo = screen.getByLabelText('Contraseña');
-    await usuario.type(campo, 'clave');
-    expect(campo).toHaveAttribute('type', 'password');
+  it('muestra el acceso de operador en el host de plataforma', async function () {
+    vi.mocked(obtenerAccesoDelHost).mockResolvedValue({ ambito: 'plataforma' });
+    vi.mocked(obtenerSesionOperador).mockRejectedValue(new ErrorApi(401, ['Sin sesión']));
+    renderizar();
 
-    await usuario.click(screen.getByRole('button', { name: 'Mostrar contraseña' }));
-    expect(campo).toHaveAttribute('type', 'text');
-    expect(campo).toHaveValue('clave');
-
-    await usuario.click(screen.getByRole('button', { name: 'Ocultar contraseña' }));
-    expect(campo).toHaveAttribute('type', 'password');
-    expect(iniciarSesion).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText('Correo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
   });
 
-  it('muestra los mensajes de un ErrorApi', async function () {
-    const iniciarSesion = vi
-      .fn()
-      .mockRejectedValue(new ErrorApi(400, ['El teléfono es obligatorio', 'Otro mensaje']));
-    renderizar(crearSesion({ iniciarSesion }));
+  it('no ofrece formulario de inicio en un host sin ámbito de acceso', async function () {
+    vi.mocked(obtenerAccesoDelHost).mockResolvedValue({ ambito: 'otro' });
+    renderizar();
 
-    await completarYEnviar();
-
-    const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('El teléfono es obligatorio');
-    expect(alerta).toHaveTextContent('Otro mensaje');
-    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
+    expect(await screen.findByText(/no se puede iniciar sesión/i)).toBeInTheDocument();
   });
 
-  it('muestra el mensaje de empresa suspendida cuando la API lo rechaza (15k)', async function () {
-    const iniciarSesion = vi.fn().mockRejectedValue(
-      new ErrorApi(403, [MENSAJE_EMPRESA_SUSPENDIDA], {
-        statusCode: 403,
-        message: MENSAJE_EMPRESA_SUSPENDIDA,
-        codigo: CODIGO_EMPRESA_SUSPENDIDA,
-      }),
-    );
-    renderizar(crearSesion({ iniciarSesion }));
-
-    await completarYEnviar();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAJE_EMPRESA_SUSPENDIDA);
-    expect(screen.getByRole('button', { name: 'Ingresar' })).toBeEnabled();
-  });
-
-  it('muestra el mensaje de conexión ante un error de red', async function () {
-    const iniciarSesion = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-    renderizar(crearSesion({ iniciarSesion }));
-
-    await completarYEnviar();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No se pudo conectar con el servidor',
-    );
-  });
-
-  it('deshabilita el botón y muestra "Ingresando…" mientras espera', async function () {
-    let resolver: () => void = function () {};
-    const iniciarSesion = vi.fn().mockReturnValue(
-      new Promise<void>(function (resolverPromesa) {
-        resolver = resolverPromesa;
-      }),
-    );
-    renderizar(crearSesion({ iniciarSesion }));
-
-    await completarYEnviar();
-
-    const boton = screen.getByRole('button', { name: 'Ingresando…' });
-    expect(boton).toBeDisabled();
-    resolver();
-    expect(await screen.findByText('Inventario')).toBeInTheDocument();
-  });
-
-  it('redirige a "/" si ya hay sesión', async function () {
-    renderizar(crearSesion({ usuario: { id: 1, nombre: 'Dueño', rolPredeterminado: 'dueno' } }));
-
-    expect(await screen.findByText('Inicio')).toBeInTheDocument();
-  });
-
-  it('"Créala" lleva al registro conservando el origen', async function () {
-    const usuario = userEvent.setup();
-    const enrutador = renderizar(crearSesion());
-
-    await usuario.click(await screen.findByRole('link', { name: 'Créala' }));
-
-    expect(await screen.findByText('Registro')).toBeInTheDocument();
-    expect(enrutador.state.location.state).toEqual({ origen: '/inventario' });
-  });
-
-  it('"Créala" sin origen lleva al registro sin estado', async function () {
-    const usuario = userEvent.setup();
-    const enrutador = renderizar(crearSesion(), null);
-
-    await usuario.click(await screen.findByRole('link', { name: 'Créala' }));
-
-    expect(enrutador.state.location.pathname).toBe('/registro');
-    expect(enrutador.state.location.state).toBeNull();
-  });
-
-  it.each(['disponible', 'no_disponible'] as const)(
-    'con la compra central %s no ofrece el registro heredado (D169)',
-    async function (estado) {
-      configurarCompra(estado);
-      renderizar(crearSesion());
-
-      await waitFor(function () {
-        expect(obtenerConfiguracionPublica).toHaveBeenCalled();
-      });
-      expect(screen.queryByRole('link', { name: 'Créala' })).not.toBeInTheDocument();
-    },
-  );
-
-  it('precarga el teléfono recibido en el estado de navegación', async function () {
-    const iniciarSesion = vi.fn().mockResolvedValue(undefined);
-    renderizar(crearSesion({ iniciarSesion }), { origen: '/inventario', telefono: '3101234567' });
-
-    expect(screen.getByLabelText('Teléfono')).toHaveValue('3101234567');
-    const usuario = userEvent.setup();
-    await usuario.type(screen.getByLabelText('Contraseña'), 'clave');
-    await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
-
-    expect(iniciarSesion).toHaveBeenCalledWith('3101234567', 'clave');
-    expect(await screen.findByText('Inventario')).toBeInTheDocument();
+  afterEach(function () {
+    vi.mocked(obtenerAccesoDelHost).mockReset();
+    vi.mocked(obtenerConfiguracionPublica).mockReset();
+    vi.mocked(obtenerSesionOperador).mockReset();
   });
 });

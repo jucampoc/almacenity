@@ -1,15 +1,11 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  PaginaSolicitudesInvitacion,
-  RespuestaInicioSesion,
-  SolicitudInvitacionResumen,
-  UsuarioResumen,
-} from '@almacenity/tipos';
+import type { PaginaSolicitudesInvitacion, SolicitudInvitacionResumen, UsuarioResumen } from '@almacenity/tipos';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
@@ -80,12 +76,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
   let telefonos = 0;
 
   async function entrar(telefono: string, contrasena = CONTRASENA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_PRINCIPAL)
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post' | 'patch' | 'put', ruta: string) {
@@ -1032,7 +1023,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
         .post('/api/seguridad/iniciar-sesion')
         .set('Host', HOST_PRINCIPAL)
         .send({ telefono: objetivo.telefono, contrasena: CONTRASENA })
-        .expect(401);
+        .expect(404);
       await entrar(objetivo.telefono, ganadora);
       await completarRestablecimiento(enlace.token).expect(400);
     });
@@ -1239,10 +1230,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       } finally {
         reactivarMfaAutomatico();
       }
-      expect(ingreso.status).toBe(200);
-      expect(ingreso.body as object).toHaveProperty('mfa');
-      expect(ingreso.body as object).not.toHaveProperty('tokenAcceso');
-      expect((ingreso.body as { usuario?: UsuarioResumen }).usuario).toBeUndefined();
+      expect(ingreso.status).toBe(404);
     });
   });
 });

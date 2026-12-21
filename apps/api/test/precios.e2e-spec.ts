@@ -1,13 +1,9 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  PrecioHistorial,
-  ProductoDetalle,
-  ProductoResumen,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { PrecioHistorial, ProductoDetalle, ProductoResumen } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';
@@ -35,11 +31,7 @@ describe('Precios (e2e)', function () {
   const idsPrecios: number[] = [];
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return respuesta.body as RespuestaInicioSesion;
+    return respuestaSesionCuentaE2e(app, telefono);
   }
 
   function ruta(productoId: number, precioId?: number) {

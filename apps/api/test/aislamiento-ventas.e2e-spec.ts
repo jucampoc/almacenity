@@ -1,10 +1,12 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { EstadoPedido, RespuestaInicioSesion } from '@almacenity/tipos';
+import type { EstadoPedido } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -536,11 +538,8 @@ describe('Aislamiento de ventas, empaque, entregas y devoluciones entre empresas
     });
 
     for (const rol of Object.keys(TELEFONOS_A) as Rol[]) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .send({ telefono: TELEFONOS_A[rol], contrasena: CONTRASENA_A })
-        .expect(200);
-      tokens[rol] = (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+      const respuesta = await respuestaSesionCuentaE2e(app, TELEFONOS_A[rol]);
+      tokens[rol] = (respuesta.body as RespuestaSesionCuentaE2e).tokenAcceso;
     }
     huellaInicial = await huellaB();
   });

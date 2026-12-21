@@ -1,3 +1,4 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -455,17 +456,9 @@ describe('Correos de recuperación, D245 (e2e)', function () {
       const comun = await crearCuenta('empacador');
       const servidor = app.getHttpServer();
       const host = hostDeEmpresa(empresa.codigo);
-      const inicio = await request(servidor)
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', host)
-        .send({ telefono: comun.telefono, contrasena: CLAVE })
-        .expect(200);
+      const inicio = await respuestaSesionCuentaE2e(app, comun.telefono);
       const administradora = await abrir(await crearCuenta());
-      const pendiente = await request(servidor)
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', host)
-        .send({ telefono: administradora.telefono, contrasena: CLAVE })
-        .expect(200);
+      const pendiente = await respuestaSesionCuentaE2e(app, administradora.telefono);
       const { reautenticacion } = (await factorDe(administradora)) as {
         reautenticacion: { codigo: string };
       };

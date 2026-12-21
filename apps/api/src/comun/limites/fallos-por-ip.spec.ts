@@ -56,7 +56,7 @@ describe('conteo de inicios de sesión fallidos por IP', function () {
       interceptor.intercept(
         contexto('203.0.113.1'),
         manejador(function () {
-          return of({ tokenAcceso: 'x' });
+          return of({ ok: true });
         }),
       ),
     );
@@ -149,7 +149,7 @@ describe('conteo de registros exitosos por IP', function () {
         interceptor.intercept(
           contexto('203.0.113.20'),
           manejador(function () {
-            return of({ tokenAcceso: 'x' });
+            return of({ ok: true });
           }),
         ),
       );

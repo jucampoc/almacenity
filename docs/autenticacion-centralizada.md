@@ -4626,7 +4626,9 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 
 **Pruebas que ejecutará el dueño del producto después de revisar el diff:**
 
-**Bloqueo para ejecutar la suite existente:** numerosos tests E2E todavía inician por teléfono y envían `Authorization: Bearer`; deben migrarse a cookies de sesión central y al encabezado de empresa antes de que la suite completa pueda pasar. Lo mismo aplica a `seguridad.service.spec.ts`, `ingresos-mfa.service.spec.ts`, `activacion.service.spec.ts`, `enlaces-cuenta.service.spec.ts`, `mensajes-enlaces.spec.ts`, `fallos-por-ip.spec.ts` y los tests web de `ProveedorSesion`, `ingresoMfa`, `inicioCliente`, `PaginaSeguridadCuenta`, `activacionCentral` y `FlujoPedidoCliente`. Los antiguos tests de `/entrar` y `/verificacion-en-dos-pasos` sí se reemplazaron por pruebas de redirección. No se afirma que las suites heredadas estén listas para ejecutarse.
+**Adaptación de pruebas:** los E2E de API crean sesiones centrales reales y el transporte de Supertest convierte sus identificadores de fixture en la cookie y el encabezado de empresa que espera la API. Los casos que aún envían `/api/seguridad/iniciar-sesion` verifican que la ruta retirada responde 404. Las pruebas web de sesión y acceso ahora usan `entrarCentral`, y se retiraron las expectativas de respuesta JWT que ya no forman parte del contrato. Se eliminaron también las comprobaciones de enlaces de migración y del servicio telefónico que quedaron sin implementación.
+
+Las suites no se ejecutaron porque la instrucción de trabajo prohíbe ejecutar pruebas, linters, compilación, Prettier y comandos de base de datos. Por eso no se declara que estén listas para ejecutarse ni que pasen; la lista manual de arriba queda pendiente.
 
 1. Iniciar sesión de empresa y cliente en el host central; comprobar código de empresa, correo, contraseña y retorno al destino original.
 2. Abrir `/iniciar-sesion` y `/plataforma` en el host de plataforma; comprobar el flujo de operador, MFA y passkey. Confirmar que sus cookies y factores no sirven en el host central y viceversa.
@@ -4639,4 +4641,4 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 9. Comprobar que las rutas/API de inicio por teléfono, el JWT heredado y el migrador ya no existen; verificar que el teléfono de contacto no cambia.
 10. Aplicar la migración nueva en una base desechable y verificar que desaparecen tablas, enum/valor y columnas de transición, que el esquema Prisma coincide y que las operaciones de sesión/contraseña siguen funcionando.
 
-**No se ejecutaron** pruebas, linters, compilación, generación Prisma, Prettier ni comandos de base de datos.
+**No se ejecutaron** pruebas, linters, compilación, Prettier ni comandos de base de datos. El cliente Prisma se regeneró desde el esquema actualizado con `npm run prisma:generate --workspace=@almacenity/api`; ese comando no se conectó a una base.

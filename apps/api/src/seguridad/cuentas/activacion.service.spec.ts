@@ -213,7 +213,7 @@ describe('ActivacionService', function () {
       expect(enlaces.consumir).toHaveBeenCalledWith(
         {
           empresaId: 4,
-          proposito: ['invitacion_primer_administrador', 'invitacion_empleado', 'migracion_cuenta'],
+          proposito: ['invitacion_primer_administrador', 'invitacion_empleado'],
           token,
         },
         TX,
@@ -263,32 +263,6 @@ describe('ActivacionService', function () {
       expect(realizada.respuesta).toMatchObject({ codigoEmpresa: 'bodega', mfa: { token: '4.t' } });
     });
 
-    it.each([
-      ['una cuenta sin MFA abre la sesión', requisitos({ activo: true, activadaEn: VENCE }), 1],
-      [
-        'un Administrador sigue con el MFA',
-        requisitos({ clase: 'dueno', permisos: [], activo: true, activadaEn: VENCE }),
-        0,
-      ],
-    ])(
-      'al confirmar una cuenta que ya existía (D147), %s y la cuenta no se activa otra vez',
-      async function (_caso, cuenta, sesionesAbiertas) {
-        enlaces.consumir.mockResolvedValue({
-          usuarioId: 9,
-          proposito: 'migracion_cuenta',
-          correo: 'ana@bodega.test',
-        });
-        repositorio.requisitos.mockResolvedValue(cuenta);
-
-        await servicio.aceptar(solicitud(), CONTEXTO);
-
-        expect((repositorio.fijarDatosActivacion.mock.calls[0] as unknown[])[5]).toBe(true);
-        expect(repositorio.registrarAceptaciones).toHaveBeenCalledTimes(1);
-        expect(repositorio.activar).not.toHaveBeenCalled();
-        expect(sesiones.crear).toHaveBeenCalledTimes(sesionesAbiertas);
-        expect(ingresosMfa.crear).toHaveBeenCalledTimes(1 - sesionesAbiertas);
-      },
-    );
   });
 
   describe('resolverPendiente', function () {

@@ -1,3 +1,4 @@
+import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -115,10 +116,7 @@ describe('Acceso por rol (e2e)', function () {
     await app.init();
 
     for (const rol of ROLES) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .send({ telefono: TELEFONOS[rol], contrasena: CONTRASENA })
-        .expect(200);
+      const respuesta = await respuestaSesionCuentaE2e(app, TELEFONOS[rol]);
       const cuerpo = respuesta.body as { tokenAcceso: string; usuario: UsuarioSesion };
       tokens[rol] = cuerpo.tokenAcceso;
       usuarios[rol] = cuerpo.usuario;

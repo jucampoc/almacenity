@@ -1,12 +1,9 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type {
-  AlertaStock,
-  ProductoDetalleConCostos,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { AlertaStock, ProductoDetalleConCostos } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { MovimientosService } from './../src/inventario/movimientos/movimientos.service';
@@ -27,11 +24,7 @@ describe('Stock inicial al crear productos (e2e)', function () {
   let secuencia = 0;
 
   async function entrar(telefono: string) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena: CONTRASENA_SEMILLA })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function codigo(): string {

@@ -133,13 +133,13 @@ describe('Registro heredado de clientes retirado (e2e, D249)', function () {
     expect(await prisma.usuario.findUniqueOrThrow({ where: { id: idOcupado } })).toEqual(antes);
   });
 
-  it('el teléfono no abre ninguna vía de registro: el inicio de sesión heredado no conoce un teléfono nuevo', async function () {
+  it('la ruta de inicio heredada no existe para teléfonos nuevos', async function () {
     await registrar('203.0.113.72', solicitud(`${PREFIJO_TELEFONOS}0006`)).expect(404);
 
     await request(app.getHttpServer())
       .post('/api/seguridad/iniciar-sesion')
       .set('X-Forwarded-For', '203.0.113.72')
       .send({ telefono: `${PREFIJO_TELEFONOS}0006`, contrasena: CONTRASENA })
-      .expect(401);
+      .expect(404);
   });
 });

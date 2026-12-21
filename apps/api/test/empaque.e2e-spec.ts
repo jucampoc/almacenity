@@ -1,3 +1,4 @@
+import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
@@ -5,14 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type {
-  DetallePedidoEmpleado,
-  PaginaPedidosPorEmpacar,
-  PedidoPorEmpacar,
-  PedidoEmpacado,
-  PedidoCliente,
-  RespuestaInicioSesion,
-} from '@almacenity/tipos';
+import type { DetallePedidoEmpleado, PaginaPedidosPorEmpacar, PedidoPorEmpacar, PedidoEmpacado, PedidoCliente } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves } from './detector-claves';
@@ -64,11 +58,7 @@ describe('Pedidos por empacar (e2e)', function () {
   const idsPedidos = new Set<number>();
 
   async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    const respuesta = await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .send({ telefono, contrasena })
-      .expect(200);
-    return (respuesta.body as RespuestaInicioSesion).tokenAcceso;
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post' | 'put', ruta: string) {
