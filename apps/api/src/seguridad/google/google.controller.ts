@@ -92,16 +92,33 @@ export class GoogleController {
 
   @Publico()
   @LimiteOperacion('inicio_sesion')
+  @Post('registro')
+  @HttpCode(200)
+  async iniciarRegistro(
+    @Req() peticion: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<InicioGoogle> {
+    return responderInicio(
+      respuesta,
+      await this.servicio.iniciarRegistro(contextoCentralDe(peticion)),
+    );
+  }
+
+  @Publico()
+  @LimiteOperacion('inicio_sesion')
   @Get('retorno')
   async retorno(@Req() peticion: Request, @Res() respuesta: Response): Promise<void> {
     const inicio = peticion.originalUrl.indexOf('?');
-    const destino = await this.servicio.recibir({
+    const retorno = await this.servicio.recibir({
       hostname: peticion.hostname,
       consulta: inicio < 0 ? '' : peticion.originalUrl.slice(inicio + 1),
       cookies: peticion.headers.cookie,
     });
     respuesta.setHeader('Cache-Control', 'no-store');
-    respuesta.redirect(303, destino);
+    if (retorno.cookie) {
+      respuesta.setHeader('Set-Cookie', retorno.cookie);
+    }
+    respuesta.redirect(303, retorno.destino);
   }
 
   @Publico()

@@ -22,6 +22,7 @@ vi.mock('../../api/google', async function (importarOriginal) {
     ...(await importarOriginal<typeof google>()),
     consultarDisponibilidadGoogle: vi.fn(),
     iniciarEntradaGoogle: vi.fn(),
+    iniciarRegistroGoogle: vi.fn(),
     completarEntradaGoogle: vi.fn(),
     obtenerVinculoGoogle: vi.fn(),
     iniciarVinculoGoogle: vi.fn(),
@@ -113,6 +114,20 @@ describe('Google en las cuentas', function () {
       await usuario.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
       expect(screen.getByText(MENSAJE_FALTA_CODIGO)).toBeVisible();
       expect(google.iniciarEntradaGoogle).not.toHaveBeenCalled();
+    });
+
+    it('inicia el registro Google sin pedir empresa', async function () {
+      vi.mocked(google.iniciarRegistroGoogle).mockResolvedValue(INICIO);
+      const usuario = boton('');
+      await usuario.click(await screen.findByRole('button', { name: 'Registrarme con Google' }));
+      expect(google.iniciarRegistroGoogle).toHaveBeenCalledExactlyOnceWith();
+      expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);
+      expect(leerIntentoGoogle()).toEqual({
+        ...ENTRADA,
+        codigoEmpresa: '',
+        origen: '/pedidos',
+        regreso: '/iniciar-sesion',
+      });
     });
 
     it.each([

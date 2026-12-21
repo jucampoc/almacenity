@@ -1,6 +1,7 @@
 import {
   cookieDeIntento,
   generarSecretosIntento,
+  generarSecretosRegistroGoogle,
   hashDeEstado,
   leerCredencialesGoogle,
   leerNavegador,
@@ -53,6 +54,15 @@ describe('reglas de Google', function () {
     expect(hashDeEstado(estado)).toMatch(/^[0-9a-f]{64}$/);
     expect(hashDeEstado('otro')).toBeNull();
     expect(hashDeEstado([estado])).toBeNull();
+  });
+
+  it('genera un navegador de registro Google sin empresa y lo distingue de un intento de cuenta', function () {
+    const secretos = generarSecretosRegistroGoogle();
+    expect(leerNavegador(secretos.navegador)).toMatchObject({
+      empresaId: null,
+      secreto: secretos.navegador,
+      registro: true,
+    });
   });
 
   it('la cookie es __Host-, HttpOnly, Secure y Lax, y se puede cerrar', function () {

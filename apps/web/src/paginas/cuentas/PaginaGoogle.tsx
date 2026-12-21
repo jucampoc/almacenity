@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
 import { completarEntradaGoogle, completarVinculoGoogle } from '../../api/google';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -19,6 +19,8 @@ export function PaginaGoogle() {
   useTituloDocumento('Google');
   const { cargando, aplicarResultadoCentral } = useSesion();
   const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const empresaDelRetorno = new URLSearchParams(ubicacion.search).get('empresa');
   const [intento] = useState(leerIntentoGoogle);
   const empezado = useRef(false);
   const [enviando, asignarEnviando] = useState(intento !== null);
@@ -44,7 +46,7 @@ export function PaginaGoogle() {
         const resultado = await aplicarResultadoCentral(
           await completarEntradaGoogle({
             intento: intento.intento,
-            codigoEmpresa: intento.codigoEmpresa,
+            codigoEmpresa: empresaDelRetorno || intento.codigoEmpresa,
             ...(aceptaciones && { aceptaciones }),
           }),
         );

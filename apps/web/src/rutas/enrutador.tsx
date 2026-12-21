@@ -68,6 +68,7 @@ import { PaginaPerfil } from '../paginas/PaginaPerfil';
 import { PaginaCambiarContrasena } from '../paginas/cuentas/PaginaCambiarContrasena';
 import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
+import { PaginaRegistroGoogle } from '../paginas/PaginaRegistroGoogle';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_INICIAR_SESION, RUTA_SEGURIDAD_CUENTA } from '../sesion/almacenamiento';
 import { RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
@@ -105,6 +106,7 @@ export const rutas: RouteObject[] = [
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },
   { path: '/registro', Component: PaginaRegistro },
+  { path: '/registro-google', Component: PaginaRegistroGoogle },
   { path: RUTA_ACTIVAR_CUENTA, Component: PaginaActivarCuenta },
   { path: RUTA_RESTABLECER_CONTRASENA, Component: PaginaRestablecerContrasena },
   { path: RUTA_CONFIRMAR_CORREO, Component: PaginaConfirmarCorreo },

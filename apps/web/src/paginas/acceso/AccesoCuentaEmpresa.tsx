@@ -26,6 +26,7 @@ export function AccesoCuentaEmpresa() {
   const estado = ubicacion.state as EstadoInicioSesion | null;
   const origen = estado?.origen ?? '/';
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
+  const googleVariasEmpresas = parametros.get('google') === 'empresa';
   const [identificador, asignarIdentificador] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
@@ -103,6 +104,12 @@ export function AccesoCuentaEmpresa() {
           <div className="mb-4">
             <AvisoExito mensaje={estado.aviso} />
           </div>
+        )}
+        {googleVariasEmpresas && (
+          <p role="status" className="mb-4 text-cuerpo-pequeno text-texto-suave">
+            Esta cuenta de Google está vinculada a varias empresas. Escribe usuario@empresa para
+            elegir con cuál iniciar sesión.
+          </p>
         )}
         <form
           className="flex flex-col gap-4"

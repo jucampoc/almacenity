@@ -22,6 +22,11 @@ export interface CuentaVinculada {
   correo: string;
 }
 
+export interface EmpresaVinculadaGoogle {
+  empresaId: number;
+  codigoEmpresa: string | null;
+}
+
 @Injectable()
 export class GoogleRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -41,6 +46,18 @@ export class GoogleRepository {
         VALUES (${datos.empresaId}, ${datos.proposito}::proposito_intento_google, ${datos.estadoHash},
           ${datos.navegadorHash}, ${datos.cuenta?.usuarioId ?? null}::int,
           ${datos.cuenta?.version ?? null}::int, CURRENT_TIMESTAMP + interval '10 minutes')`;
+    });
+  }
+
+  async empresasVinculadas(sujeto: string): Promise<EmpresaVinculadaGoogle[]> {
+    return this.prisma.fueraDeEmpresa('resolucion-de-empresa', async function (tx) {
+      await tx.$queryRaw`SELECT set_config('app.google_consulta_sujeto', ${sujeto}, true)`;
+      return tx.$queryRaw<EmpresaVinculadaGoogle[]>`
+        SELECT e.id AS "empresaId", e.codigo_empresa AS "codigoEmpresa"
+        FROM vinculos_google_cuenta v
+        JOIN empresas e ON e.id = v.empresa_id
+        WHERE v.sujeto = ${sujeto}
+        ORDER BY e.id`;
     });
   }
 

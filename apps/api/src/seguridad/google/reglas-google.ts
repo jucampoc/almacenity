@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   calcularHashToken,
   esFormatoDeToken,
@@ -23,7 +23,7 @@ const PREFIJO_COOKIE_LOCAL = 'almacenity_google_';
 export const MENSAJE_GOOGLE_NO_DISPONIBLE =
   'Google no está disponible en este momento. Usa tu correo y tu contraseña.';
 export const MENSAJE_ENTRADA_GOOGLE_INVALIDA =
-  'No se pudo entrar con Google. Revisa el código de empresa o entra con tu correo y tu contraseña.';
+  'No se pudo entrar con Google. Revisa el usuario de empresa vinculado o inténtalo de nuevo.';
 export const MENSAJE_VINCULO_GOOGLE_INVALIDO =
   'No se pudo vincular esa cuenta de Google. Inténtalo de nuevo o usa otra.';
 export const MENSAJE_GOOGLE_SIN_VINCULO = 'Tu cuenta no tiene Google vinculado.';
@@ -51,9 +51,10 @@ export interface SecretosIntento {
 }
 
 export interface NavegadorDelIntento {
-  empresaId: number;
+  empresaId: number | null;
   secreto: string;
   hash: string;
+  registro: boolean;
 }
 
 export function leerCredencialesGoogle(
@@ -75,6 +76,13 @@ export function generarSecretosIntento(empresaId: number): SecretosIntento {
   return { estado: generarTokenVerificacion(), navegador: generarTokenIngreso(empresaId) };
 }
 
+export function generarSecretosRegistroGoogle(): SecretosIntento {
+  return {
+    estado: generarTokenVerificacion(),
+    navegador: `registro.${randomBytes(32).toString('base64url')}`,
+  };
+}
+
 export function hashDeEstado(estado: unknown): string | null {
   return typeof estado === 'string' && esFormatoDeToken(estado) ? calcularHashToken(estado) : null;
 }
@@ -84,8 +92,11 @@ export function referenciaDeIntento(estadoHash: string): string {
 }
 
 export function leerNavegador(valor: string | null): NavegadorDelIntento | null {
+  if (valor && /^registro\.[A-Za-z0-9_-]{43}$/.test(valor)) {
+    return { empresaId: null, secreto: valor, hash: calcularHashToken(valor), registro: true };
+  }
   const leido = leerTokenIngreso(valor);
-  return leido && valor ? { ...leido, secreto: valor } : null;
+  return leido && valor ? { ...leido, secreto: valor, registro: false } : null;
 }
 
 function derivar(navegador: string, uso: string): string {

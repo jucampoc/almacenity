@@ -9,6 +9,7 @@ const PREFIJOS_RUTAS_PUBLICAS = [
   '/plataforma/',
   '/seguridad/google/disponibilidad',
   '/seguridad/google/entrada',
+  '/seguridad/google/registro',
   '/seguridad/mfa/ingreso',
   '/seguridad/registro-cliente',
   '/ventas/compra/traspasos',

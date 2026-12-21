@@ -4,6 +4,7 @@ import {
   clavesGoogle,
   consultarDisponibilidadGoogle,
   iniciarEntradaGoogle,
+  iniciarRegistroGoogle,
 } from '../../api/google';
 import { ErrorApi } from '../../api/cliente';
 import { irAGoogle } from '../../sesion/intentoGoogle';
@@ -49,6 +50,18 @@ export function EntrarConGoogle({
     }
   }
 
+  async function registrarse() {
+    asignarError(null);
+    asignarEnviando(true);
+    try {
+      const { url, intento } = await iniciarRegistroGoogle();
+      irAGoogle(url, { proposito: 'entrada', intento, codigoEmpresa: '', origen });
+    } catch (motivo) {
+      asignarError(motivo);
+      asignarEnviando(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2 border-t border-borde pt-4">
       <button
@@ -61,8 +74,19 @@ export function EntrarConGoogle({
       >
         {enviando ? 'Abriendo Google…' : 'Entrar con Google'}
       </button>
+      <button
+        type="button"
+        disabled={deshabilitado || enviando || isPending || !disponible}
+        className={CLASES_BOTON_SECUNDARIO}
+        onClick={function () {
+          void registrarse();
+        }}
+      >
+        {enviando ? 'Abriendo Google…' : 'Registrarme con Google'}
+      </button>
       <p className="text-cuerpo-pequeno text-texto-suave">
-        Solo funciona si ya vinculaste Google desde tu cuenta.
+        Para entrar, Google debe estar vinculado a tu cuenta. Si aún no tienes empresa, puedes
+        iniciar el registro para suscribirte.
       </p>
       {isPending && (
         <p role="status" className="text-cuerpo-pequeno text-texto-suave">

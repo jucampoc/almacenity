@@ -39,7 +39,7 @@ import { SeguridadService } from '../seguridad.service';
 import { OrigenCentralService } from '../sesiones/origen-central.service';
 import { cookieDeSesionCuenta, nombreCookieSesionCuenta } from '../sesiones/reglas-sesiones';
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
-import { hashSha256 } from '../mfa/reglas-mfa';
+import { generarTokenIngreso, hashSha256 } from '../mfa/reglas-mfa';
 import {
   GoogleRepository,
   type DatosNuevoIntento,
@@ -49,6 +49,7 @@ import { ProveedorGoogleService } from './proveedor-google.service';
 import {
   cookieDeIntento,
   generarSecretosIntento,
+  generarSecretosRegistroGoogle,
   hashDeEstado,
   leerNavegador,
   MENSAJE_DESVINCULO_GOOGLE_INVALIDO,
@@ -72,6 +73,13 @@ export interface RetornoGoogle {
   consulta: string;
   cookies: string | undefined;
 }
+
+export interface RetornoGoogleResuelto {
+  destino: string;
+  cookie?: string;
+}
+
+const RUTA_REGISTRO_GOOGLE_WEB = '/registro-google';
 
 export interface EntradaGoogleRealizada {
   respuesta: ResultadoEntradaCentral;
@@ -125,7 +133,9 @@ export class GoogleService {
   ): IntentoDelNavegador | null {
     const navegador = leerNavegador(leerCookie(cookies, nombreCookieGoogle(referencia, seguro)));
     return navegador
-      ? { empresaId: navegador.empresaId, navegadorHash: navegador.hash, referencia }
+      ? navegador.empresaId === null
+        ? null
+        : { empresaId: navegador.empresaId, navegadorHash: navegador.hash, referencia }
       : null;
   }
 
@@ -175,25 +185,95 @@ export class GoogleService {
     return this.empezar({ empresaId: empresa.id, proposito: 'entrada' }, seguro);
   }
 
-  async recibir(retorno: RetornoGoogle): Promise<string> {
+  async iniciarRegistro(contexto: ContextoCentral): Promise<InicioRealizado> {
+    const seguro = this.central.exigir(contexto);
+    this.proveedor.exigir();
+    await this.limites.exigir({
+      operacion: 'inicio_sesion',
+      ip: contexto.ip,
+      empresa: 'registro_google',
+      correo: null,
+    });
+    const secretos = generarSecretosRegistroGoogle();
+    const url = await this.proveedor.urlDeAutorizacion(secretos);
+    const estadoHash = hashSha256(secretos.estado);
+    const referencia = referenciaDeIntento(estadoHash);
+    return {
+      respuesta: { url, intento: referencia },
+      cookie: cookieDeIntento(referencia, seguro, secretos.navegador),
+    };
+  }
+
+  async recibir(retorno: RetornoGoogle): Promise<RetornoGoogleResuelto> {
     const { origen, seguro } = this.exigirHost(retorno.hostname);
     const destino = `${origen}${RUTA_RETORNO_GOOGLE_WEB}`;
     const parametros = new URLSearchParams(retorno.consulta);
     const estado = parametros.get('state');
     const estadoHash = hashDeEstado(estado);
     if (!this.proveedor.disponible() || !estado || !estadoHash) {
-      return destino;
+      return { destino };
     }
     const navegador = leerNavegador(
       leerCookie(retorno.cookies, nombreCookieGoogle(referenciaDeIntento(estadoHash), seguro)),
     );
     if (!navegador) {
-      return destino;
+      return { destino };
+    }
+    if (navegador.registro) {
+      const cookieCerrada = cookieDeIntento(referenciaDeIntento(estadoHash), seguro, '');
+      if (parametros.has('error')) {
+        return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
+      }
+      const sujeto = await this.proveedor.sujetoDe(parametros, {
+        estado,
+        navegador: navegador.secreto,
+      });
+      if (!sujeto) {
+        return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
+      }
+      const empresas = await this.repositorio.empresasVinculadas(sujeto);
+      if (empresas.length === 0) {
+        return { destino: `${origen}${RUTA_REGISTRO_GOOGLE_WEB}`, cookie: cookieCerrada };
+      }
+      if (empresas.length > 1) {
+        return { destino: `${origen}/iniciar-sesion?google=empresa`, cookie: cookieCerrada };
+      }
+      const empresa = empresas[0];
+      if (!empresa) {
+        return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
+      }
+      if (!empresa.codigoEmpresa) {
+        return { destino: `${origen}/iniciar-sesion?google=empresa`, cookie: cookieCerrada };
+      }
+      const navegadorNuevo = generarTokenIngreso(empresa.empresaId);
+      const navegadorHash = hashSha256(navegadorNuevo);
+      await this.repositorio.crearIntento({
+        empresaId: empresa.empresaId,
+        proposito: 'entrada',
+        estadoHash,
+        navegadorHash,
+      });
+      const intentoId = await this.repositorio.recibir(
+        empresa.empresaId,
+        estadoHash,
+        navegadorHash,
+      );
+      if (intentoId === null) {
+        return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
+      }
+      await this.repositorio.guardarSujeto(empresa.empresaId, intentoId, sujeto);
+      return {
+        destino: `${destino}?empresa=${encodeURIComponent(empresa.codigoEmpresa)}`,
+        cookie: cookieDeIntento(referenciaDeIntento(estadoHash), seguro, navegadorNuevo),
+      };
+    }
+    if (navegador.empresaId === null) {
+      return { destino };
     }
     const { empresaId } = navegador;
     const intentoId = await this.repositorio.recibir(empresaId, estadoHash, navegador.hash);
     if (intentoId === null || parametros.has('error')) {
-      return destino;
+      return { destino };
     }
     const sujeto = await this.proveedor.sujetoDe(parametros, {
       estado,
@@ -202,7 +282,7 @@ export class GoogleService {
     if (sujeto) {
       await this.repositorio.guardarSujeto(empresaId, intentoId, sujeto);
     }
-    return destino;
+    return { destino };
   }
 
   async completarEntrada(

@@ -28,6 +28,13 @@ export function iniciarEntradaGoogle(codigoEmpresa: string): Promise<InicioGoogl
   });
 }
 
+export function iniciarRegistroGoogle(): Promise<InicioGoogle> {
+  return solicitar<InicioGoogle>(`${RUTA_GOOGLE}/registro`, {
+    metodo: 'POST',
+    sinSesion: true,
+  });
+}
+
 export function completarEntradaGoogle(
   solicitud: SolicitudCompletarEntradaGoogle,
 ): Promise<ResultadoEntradaCentral> {
