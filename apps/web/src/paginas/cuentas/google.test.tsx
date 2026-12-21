@@ -118,7 +118,7 @@ describe('Google en las cuentas', function () {
     it.each([
       ['no está configurado', { disponible: false }],
       ['falla la consulta', new ErrorApi(404, ['No existe'])],
-    ])('no aparece si Google %s', async function (_caso, resultado) {
+    ])('muestra el botón deshabilitado si Google %s', async function (_caso, resultado) {
       vi.mocked(google.consultarDisponibilidadGoogle).mockImplementation(async function () {
         if (resultado instanceof Error) {
           throw resultado;
@@ -129,7 +129,8 @@ describe('Google en las cuentas', function () {
       await waitFor(function () {
         expect(google.consultarDisponibilidadGoogle).toHaveBeenCalled();
       });
-      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Entrar con Google' })).toBeDisabled();
+      expect(screen.getByText('Google aún no está configurado en esta instalación.')).toBeVisible();
     });
   });
 

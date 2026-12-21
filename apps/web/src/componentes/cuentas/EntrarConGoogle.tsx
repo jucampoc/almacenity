@@ -25,14 +25,12 @@ export function EntrarConGoogle({
 }: PropiedadesEntrarConGoogle) {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const { data } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: clavesGoogle.disponibilidad,
     queryFn: consultarDisponibilidadGoogle,
     retry: false,
   });
-  if (!data?.disponible) {
-    return null;
-  }
+  const disponible = data?.disponible === true;
 
   async function empezar() {
     const codigo = codigoEmpresa.trim();
@@ -55,7 +53,7 @@ export function EntrarConGoogle({
     <div className="flex flex-col gap-2 border-t border-borde pt-4">
       <button
         type="button"
-        disabled={deshabilitado || enviando}
+        disabled={deshabilitado || enviando || isPending || !disponible}
         className={CLASES_BOTON_SECUNDARIO}
         onClick={function () {
           void empezar();
@@ -66,6 +64,16 @@ export function EntrarConGoogle({
       <p className="text-cuerpo-pequeno text-texto-suave">
         Solo funciona si ya vinculaste Google desde tu cuenta.
       </p>
+      {isPending && (
+        <p role="status" className="text-cuerpo-pequeno text-texto-suave">
+          Comprobando disponibilidad de Google…
+        </p>
+      )}
+      {!isPending && (isError || !disponible) && (
+        <p role="status" className="text-cuerpo-pequeno text-texto-suave">
+          Google aún no está configurado en esta instalación.
+        </p>
+      )}
       <ErroresApi error={error} />
     </div>
   );
