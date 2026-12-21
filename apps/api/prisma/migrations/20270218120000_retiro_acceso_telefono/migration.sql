@@ -22,8 +22,10 @@ DROP TYPE IF EXISTS "estado_migracion_cuentas";
 
 -- Quita solo enlaces que ya no tienen un propósito válido en el producto.
 DELETE FROM "enlaces_cuenta" WHERE "proposito"::text = 'migracion_cuenta';
+ALTER TABLE "enlaces_cuenta" DROP CONSTRAINT IF EXISTS "enlaces_cuenta_vigencia_check";
+DROP FUNCTION IF EXISTS "vigencia_enlace_cuenta"("proposito_enlace_cuenta");
 ALTER TABLE "enlaces_cuenta" ALTER COLUMN "proposito" TYPE TEXT USING "proposito"::text;
-DROP TYPE "proposito_enlace_cuenta";
+DROP TYPE IF EXISTS "proposito_enlace_cuenta";
 CREATE TYPE "proposito_enlace_cuenta" AS ENUM (
   'invitacion_primer_administrador',
   'invitacion_empleado',
@@ -32,5 +34,18 @@ CREATE TYPE "proposito_enlace_cuenta" AS ENUM (
   'registro_cliente',
   'recuperacion_cuenta'
 );
+CREATE FUNCTION "vigencia_enlace_cuenta"("proposito" "proposito_enlace_cuenta") RETURNS interval
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE "proposito"
+    WHEN 'invitacion_primer_administrador' THEN interval '24 hours'
+    WHEN 'invitacion_empleado' THEN interval '72 hours'
+    WHEN 'restablecimiento_contrasena' THEN interval '1 hour'
+    WHEN 'cambio_correo' THEN interval '1 hour'
+    WHEN 'registro_cliente' THEN interval '30 minutes'
+    WHEN 'recuperacion_cuenta' THEN interval '1 hour'
+  END
+$$;
 ALTER TABLE "enlaces_cuenta" ALTER COLUMN "proposito"
   TYPE "proposito_enlace_cuenta" USING "proposito"::"proposito_enlace_cuenta";
+ALTER TABLE "enlaces_cuenta" ADD CONSTRAINT "enlaces_cuenta_vigencia_check"
+  CHECK ("vence_en" = "creado_en" + "vigencia_enlace_cuenta"("proposito"));
