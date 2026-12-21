@@ -1,7 +1,7 @@
 import type { AceptacionesAcceso } from './cuentas.js';
 export const CODIGO_EMPRESA_SUSPENDIDA = 'EMPRESA_SUSPENDIDA';
 export const MENSAJE_EMPRESA_SUSPENDIDA =
-  'La empresa está suspendida. Solo el dueño puede consultar la información, sin hacer cambios.';
+  'La empresa está suspendida. Solo el Administrador de la empresa puede consultar la información, sin hacer cambios.';
 
 export const CLASES_USUARIO = ['desarrollador', 'dueno', 'empleado', 'cliente'] as const;
 

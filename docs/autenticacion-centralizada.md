@@ -4531,6 +4531,7 @@ Para entrar, el sistema sí guarda lo imprescindible: la sesión, las aceptacion
   El 403 revela que la contraseña era correcta y que la empresa está suspendida, pero solo a quien ya la conoce, como prevé D18. El límite general por IP e identificador (`@LimiteOperacion`) cuenta todas las peticiones, también esta, porque mide peticiones, no fallos.
 - **Administrador invitado sin activar.** Con la contraseña correcta recibe el 401 genérico y cuenta como fallo, como antes. D18 y D293 no prevén que active su cuenta con la empresa suspendida. Este caso no cambió.
 - **Google.** Con la empresa suspendida, toda entrada con Google sigue respondiendo el 401 genérico, también para las demás cuentas. D18 habla de credenciales, y esta corrección no tocó Google.
+- **Mensaje del 403 (D118, 2026-12-20).** `MENSAJE_EMPRESA_SUSPENDIDA` (`@almacenity/tipos`) dice «La empresa está suspendida. Solo el Administrador de la empresa puede consultar la información, sin hacer cambios.». Antes decía «el dueño». Lo comparten el guard, la entrada central, el ingreso de MFA, el inicio por teléfono y la web, que muestra el mensaje de la API. El código `EMPRESA_SUSPENDIDA`, el estado 403 y el comportamiento no cambiaron.
 - **Migración.** `cuentas:migrar` sigue rechazando a una empresa suspendida.
 
 #### Cierre del teléfono en el primer acceso central (D294)
@@ -4593,7 +4594,7 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
    - `POST /api/seguridad/sesiones/cerrar-otras`.
 7. Intenta entrar por `/entrar` con las otras tres cuentas:
    - con una contraseña incorrecta, el 401 genérico, el mismo que con la empresa activa;
-   - con la contraseña correcta, `403 EMPRESA_SUSPENDIDA` y el mensaje de la empresa suspendida, sin cookie de sesión y sin pasar a la verificación en dos pasos;
+   - con la contraseña correcta, `403 EMPRESA_SUSPENDIDA` y el mensaje «La empresa está suspendida. Solo el Administrador de la empresa puede consultar la información, sin hacer cambios.», sin cookie de sesión y sin pasar a la verificación en dos pasos;
    - repite seis veces el intento correcto de la misma cuenta, dentro de 15 minutos, y comprueba que la cuenta no queda bloqueada por fallos: si aparece un 429, debe venir del límite general de peticiones (`LIMITE_OPERACION_INICIO_SESION_…`), no del de cinco fallos. Después, reactiva la empresa y comprueba que entra al primer intento;
    - con el Administrador de tienda, empieza a entrar con la empresa activa y detente en la verificación en dos pasos. Suspende la empresa y completa el factor: `403 EMPRESA_SUSPENDIDA`.
 
