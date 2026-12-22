@@ -1603,7 +1603,7 @@ Decisiones:
 - Fotos de productos: públicas, servidas solo en el subdominio de su empresa (fase 13, sección 6.1).
 - Fotos de devoluciones: privadas, por ruta con guard o URL firmada.
 - Los archivos existentes se copian al prefijo de la primera empresa y se actualizan sus URLs en `producto_fotos.url` y `devolucion_fotos.url` (ninguna de las dos tablas tiene trigger de inmutabilidad). Las rutas antiguas se sirven durante una ventana de transición y después se retiran.
-- El adaptador futuro de R2 usa las mismas claves.
+- El adaptador de R2 usa las mismas claves (`almacenamiento-r2.md`; sin probar ni desplegar).
 
 ### 9.1 Implementación (fase 12)
 
@@ -1612,7 +1612,7 @@ Decisiones:
   - `analizarClave` acepta solo `empresas/{id}/{productos|devoluciones}/{id}/{uuid}[-miniatura].webp` y las claves antiguas `{productos|devoluciones}/{id}/{uuid}[-miniatura].webp`.
   - Los ids van de 1 a 2147483647, sin ceros a la izquierda. El uuid está en minúsculas y las devoluciones no tienen miniatura.
   - Cualquier otro texto se rechaza: `..`, `%2e`, `%2F`, barras invertidas, rutas absolutas, otras extensiones o segmentos de más.
-  - El adaptador local valida la clave al guardar (además, `wx` impide sobrescribir) y al borrar (una clave inválida no borra nada). `claveDesdeUrl` devuelve `null` si la URL no es suya o no es válida. El adaptador R2 futuro usará las mismas claves como llaves de objeto.
+  - El adaptador local valida la clave al guardar (además, `wx` impide sobrescribir) y al borrar (una clave inválida no borra nada). `claveDesdeUrl` devuelve `null` si la URL no es suya o no es válida. El adaptador R2 usa las mismas claves como llaves de objeto, pero rechaza las antiguas.
 - **Subida y borrado.**
   - Los servicios de fotos toman la empresa de `empresaExigida()`, nunca del cliente.
   - Al borrar, solo se elimina el archivo si su clave es de la misma empresa y del mismo producto o devolución.
@@ -2835,7 +2835,7 @@ Implementado sobre la fase 15, sin decisiones nuevas, sin migración y sin permi
 
 **Web.** `/plataforma/empresas` (tarjetas con búsqueda, filtro y 24 por página), `/plataforma/empresas/:id` y `/plataforma/empresas/nueva`. Cada acción aparece solo con su permiso; la autorización la decide la API. La empresa interna no ofrece suspensión ni invitación. Un cambio de estado exige motivo y usa versión e idempotencia: un reintento tras un fallo de red conserva la clave, y un 409 recarga el estado y borra el motivo. El encabezado y el acceso de `/plataforma` pasan de «Soporte central» a «Plataforma de Almacenity», porque ya no son solo del soporte.
 
-**Bloqueado: datos internos de una empresa.** El panel no muestra pedidos, clientes, productos, facturas, usuarios ni totales. D6 solo los permite con un acceso de soporte temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño y auditado en `accesos_soporte`, y nada de eso existe (fase 16). Antes de implementarlo falta decidir la duración de esas sesiones (pendiente en la sección 14) y diseñar cómo aprueba el Administrador de la empresa, qué datos abarca cada acceso y el acceso de emergencia.
+**Bloqueado: datos internos de una empresa.** El panel no muestra pedidos, clientes, productos, facturas, usuarios ni totales, con una excepción que pidió el propietario: el espacio y el número de fotos de cada empresa (`/plataforma/almacenamiento`, `almacenamiento-r2.md`), sin acceso a las fotos. D6 solo los permite con un acceso de soporte temporal, vinculado a un caso, de solo lectura por defecto, aprobado por el dueño y auditado en `accesos_soporte`, y nada de eso existe (fase 16). Antes de implementarlo falta decidir la duración de esas sesiones (pendiente en la sección 14) y diseñar cómo aprueba el Administrador de la empresa, qué datos abarca cada acceso y el acceso de emergencia.
 
 **Límites.**
 - Muestra todas las empresas registradas. La sección 10.3 agrega la suscripción y su filtro; no hay filtro por pago, porque no se registran pagos.

@@ -1,4 +1,5 @@
 import type {
+  ConsumoAlmacenamientoEmpresa,
   EmpresaCreadaPlataforma,
   EmpresaPlataforma,
   EstadoCorreoCobros,
@@ -42,6 +43,7 @@ export const clavesEmpresas = {
   todas: ['plataforma', 'empresas'] as const,
   planes: ['plataforma', 'planes'] as const,
   correo: ['plataforma', 'correo-cobros'] as const,
+  almacenamiento: ['plataforma', 'almacenamiento'] as const,
   lista: function (
     nombre: string,
     estado: EstadoOperativoEmpresa | '',
@@ -85,6 +87,10 @@ export function listarEmpresas(
 
 export function obtenerEmpresa(id: number): Promise<EmpresaPlataforma> {
   return solicitar(`${RUTA}/${id}`, { sinSesion: true });
+}
+
+export function listarConsumoAlmacenamiento(): Promise<ConsumoAlmacenamientoEmpresa[]> {
+  return solicitar('/plataforma/almacenamiento', { sinSesion: true });
 }
 
 export function listarPlanes(): Promise<PlanPlataforma[]> {

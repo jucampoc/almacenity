@@ -13,3 +13,4 @@ export * from './soporte.js';
 export * from './salud.js';
 export * from './google.js';
 export * from './plataforma.js';
+export * from './almacenamiento.js';

@@ -29,6 +29,7 @@ export const MOTIVOS_SIN_EMPRESA = [
   'empresas-con-avisos-pendientes',
   'plazo-del-correo',
   'avisos-de-suscripcion',
+  'archivos-por-eliminar',
 ] as const;
 
 export type MotivoSinEmpresa = (typeof MOTIVOS_SIN_EMPRESA)[number];

@@ -52,6 +52,7 @@ export const FUNCIONES_APP = [
   'perfil_para_recuperar(integer)',
   'completar_recuperacion_cuenta(integer)',
   'condicion_correo_recuperacion(integer, text)',
+  'empresas_con_archivos_por_eliminar()',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = [
   'empresas',
@@ -160,6 +161,7 @@ export const FUNCIONES_PLATAFORMA = [
   'metricas_auditoria_soporte(text, integer)',
   'sumar_deteccion_acceso(text, text)',
   'metricas_detecciones_acceso(text, integer)',
+  'consumo_almacenamiento_operador(text)',
 ];
 export const PRIVILEGIOS_OPERADORES_ADMIN = {
   operadores_plataforma:

@@ -11,6 +11,10 @@ async function principal(): Promise<number> {
     console.error(AYUDA_MEDICION);
     return 1;
   }
+  if ((process.env.ALMACENAMIENTO || 'local') !== 'local') {
+    console.error('Esta medición solo lee fotos guardadas en disco (ALMACENAMIENTO="local").');
+    return 1;
+  }
   const url = process.env.DATABASE_URL_MIGRACIONES;
   if (!url) {
     console.error('Define DATABASE_URL_MIGRACIONES con el rol propietario de la base.');

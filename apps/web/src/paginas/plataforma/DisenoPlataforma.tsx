@@ -19,6 +19,7 @@ import {
   PERMISO_RECUPERACIONES_VER,
   PERMISO_VER,
   RUTA_PLATAFORMA,
+  RUTA_ALMACENAMIENTO,
   RUTA_AVISOS_REVISION,
   RUTA_CORRECCIONES,
   RUTA_DOMINIOS,
@@ -31,6 +32,7 @@ import {
 
 const ENLACES = [
   { ruta: RUTA_EMPRESAS, texto: 'Empresas', permiso: PERMISO_EMPRESAS_VER },
+  { ruta: RUTA_ALMACENAMIENTO, texto: 'Almacenamiento', permiso: PERMISO_EMPRESAS_VER },
   { ruta: RUTA_RECLAMOS, texto: 'Reclamos', permiso: PERMISO_VER },
   { ruta: RUTA_RECUPERACIONES, texto: 'Recuperaciones', permiso: PERMISO_RECUPERACIONES_VER },
   { ruta: RUTA_CORRECCIONES, texto: 'Correcciones', permiso: PERMISO_VER },

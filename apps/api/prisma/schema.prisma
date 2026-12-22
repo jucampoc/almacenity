@@ -2520,6 +2520,18 @@ model AvisoSuscripcion {
   @@map("avisos_suscripcion")
 }
 
+model ArchivoPorEliminar {
+  clave            String   @id
+  empresaId        Int      @map("empresa_id")
+  origen           String
+  intentos         Int      @default(0)
+  proximoIntentoEn DateTime @map("proximo_intento_en") @db.Timestamptz(3)
+  creadoEn         DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+
+  @@index([empresaId, proximoIntentoEn])
+  @@map("archivos_por_eliminar")
+}
+
 model LimitePlataforma {
   claveHash     String   @id @map("clave_hash")
   claveId       String?  @map("clave_id")

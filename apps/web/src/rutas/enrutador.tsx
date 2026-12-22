@@ -33,6 +33,7 @@ import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablece
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
 import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
 import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
+import { PaginaAlmacenamiento } from '../paginas/plataforma/PaginaAlmacenamiento';
 import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision';
 import { PaginaCorreccion } from '../paginas/plataforma/PaginaCorreccion';
 import { PaginaCorrecciones } from '../paginas/plataforma/PaginaCorrecciones';
@@ -51,6 +52,7 @@ import { PaginaRevincular } from '../paginas/plataforma/PaginaRevincular';
 import { PaginaSolicitud } from '../paginas/plataforma/PaginaSolicitud';
 import { PaginaSolicitudes } from '../paginas/plataforma/PaginaSolicitudes';
 import {
+  RUTA_ALMACENAMIENTO,
   RUTA_CORRECCIONES,
   RUTA_EMPRESAS,
   RUTA_NUEVA_EMPRESA,
@@ -137,6 +139,7 @@ export const rutas: RouteObject[] = [
     children: [
       { index: true, Component: PaginaInicioPlataforma },
       { path: RUTA_EMPRESAS, Component: PaginaEmpresas },
+      { path: RUTA_ALMACENAMIENTO, Component: PaginaAlmacenamiento },
       { path: RUTA_NUEVA_EMPRESA, Component: PaginaNuevaEmpresa },
       { path: `${RUTA_EMPRESAS}/:id`, Component: PaginaEmpresa },
       { path: RUTA_RECLAMOS, Component: PaginaReclamos },

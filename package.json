@@ -12,7 +12,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dev:api": "npm run start:dev -w @almacenity/api",
+    "dev:api": "npm run build -w @almacenity/tipos && npm run start:dev -w @almacenity/api",
     "dev:web": "npm run dev -w @almacenity/web",
     "build": "npm run build -w @almacenity/tipos && npm run build -w @almacenity/api -w @almacenity/web",
     "lint": "npm run lint --workspaces --if-present",

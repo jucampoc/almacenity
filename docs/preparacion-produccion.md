@@ -115,6 +115,7 @@ La api no arranca con `NODE_ENV=production` si falta alguno:
 
 - [ ] `LIMITES_CLAVE`: 32 bytes aleatorios en base64 (`openssl rand -base64 32`), igual en todas las instancias y distinta de las demás claves. Definir quién la custodia y cada cuánto se rota, con los tres pasos de la sección 8.23. Los contadores del excedente duran 24 horas: la clave anterior se conserva al menos ese tiempo. Las claves en rotación van en `LIMITES_CLAVES_ANTERIORES`.
 - [ ] `CONFIAR_PROXY`: las direcciones del proxy, como `loopback` si está en el mismo servidor, o `0` si no hay. Comprobar desde fuera que un `X-Forwarded-For` falso no cambia la IP.
+- [ ] `ALMACENAMIENTO`: `r2` o `local`. Con `r2` son obligatorias además `R2_CUENTA_ID`, `R2_BUCKET`, `R2_CLAVE_ACCESO_ID` y `R2_CLAVE_ACCESO_SECRETA` (secciones 4 y 6 de [almacenamiento-r2.md](almacenamiento-r2.md)). Con `local`, el disco del servidor debe ser persistente.
 - [ ] Tiempos de PostgreSQL, de 100 a 60000 milisegundos. Los de desarrollo son técnicos, **sin aprobar ni calibrar**:
 
   | Variable | En desarrollo | Cómo calibrarla |
@@ -294,7 +295,7 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 1. Cumplir D162: comprobar el historial de migraciones del entorno. Detenerse si aplicó la versión editada de `20270107120000_roles_administrador_tienda`.
 2. **Si el entorno tiene datos reales**, contar con una copia y haberla restaurado con éxito en otro servidor (D214). Las bases locales actuales solo tienen datos ficticios o de migraciones, según informó el dueño del proyecto, y no la necesitan.
-3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, los dos de capacidad de correos, los cinco de detección, la clave, el proxy y los cuatro tiempos de PostgreSQL.
+3. Definir las variables. En producción son obligatorias las de la sección 2: diecinueve límites, los dos de capacidad de correos, los cinco de detección, la clave, el proxy, el almacenamiento y los cuatro tiempos de PostgreSQL. Instalar con `npm ci --include=dev` y compilar con `npm run build`: Prisma y TypeScript hacen falta para compilar y migrar. Conservar `node_modules` junto a lo compilado.
 4. Detener la api anterior de forma ordenada, para que termine los envíos en curso.
 5. Ejecutar `npm run db:deploy`, que aplica en orden las migraciones de «Migraciones pendientes», más abajo.
 6. Ejecutar **después** `npm run db:roles`. Sin este paso fallan los límites compartidos y, en producción, toda la api responde 503.
@@ -305,10 +306,11 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
    - [ ] en un navegador real, al abrir un enlace de registro la barra queda sin el token, la consola no muestra errores de la política de contenido y las peticiones no llevan `Referer`.
 8. Asignar los permisos de la sección 5.
 9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
+10. Con `ALMACENAMIENTO=r2`, completar la comprobación manual de la sección 6.4 de [almacenamiento-r2.md](almacenamiento-r2.md) antes de admitir fotos reales. Que la API arranque no prueba el acceso al bucket.
 
 ### Migraciones pendientes
 
-Son 46, desde `20270107120000_roles_administrador_tienda` hasta `20270218120000_retiro_acceso_telefono`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; hay que confirmarlo, sobre todo para las posteriores a esa fecha.
+Son 51, desde `20270107120000_roles_administrador_tienda` hasta `20270223120000_archivos_por_eliminar_y_consumo`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; hay que confirmarlo, sobre todo para las posteriores a esa fecha.
 
 - Van todas juntas, en orden y seguidas de `npm run db:roles`, **antes** de iniciar esta versión de la API. Sin ellas falla todo inicio de sesión.
 - Hacen falta aunque no se use la función. Por ejemplo, las de Google y las de planes.
@@ -332,8 +334,12 @@ Son 46, desde `20270107120000_roles_administrador_tienda` hasta `20270218120000_
 | [ ] | `20270216120000_dominios_corporativos` | Dominios verificados | — | Sí, sin dominios ni operadores con su permiso |
 | [ ] | `20270217120000_cierre_telefono_primer_acceso` | Cierre del teléfono en el primer acceso central (D294) | — | Sí, si ninguna cuenta se cerró así |
 | [ ] | `20270218120000_retiro_acceso_telefono` | D296: retira tablas/columnas/enlace de migración y cierre gradual del teléfono | Confirmar que el entorno no contiene datos reales de migración; aplicar primero en una base desechable | No, es una contracción irreversible |
+| [ ] | `20270219120000_nombre_usuario_empresa` | Nombre de usuario opcional, único por empresa | — | No |
+| [ ] | `20270220120000_google_registro_suscripcion` | D300: lectura de los vínculos del sujeto de Google verificado | — | No |
+| [ ] | `20270221120000_permiso_desarrollador_plataforma`, `20270222120000_permiso_desarrollador_en_funciones_plataforma` | D302: permiso de desarrollador de la plataforma, sin asignarlo a nadie | — | No |
+| [ ] | `20270223120000_archivos_por_eliminar_y_consumo` | Archivos por borrar y consumo de fotos. Sin ella falla la subida de fotos, también en disco | — | Sí |
 
-**Reversión.** Trece de las 45 tienen un archivo en `apps/api/prisma/reversiones/`. Casi todos se detienen si ya hay datos, y hay que ejecutarlos en orden inverso, con el procedimiento que explica cada archivo. Las otras 32 no tienen. Por eso, **con datos reales, volver atrás es restaurar la copia** (D214). La carpeta tiene además dos reversiones de migraciones anteriores (`20261209120000_roles_contraccion` y `20270104120000_varias_empresas`).
+**Reversión.** Catorce de las 51 tienen un archivo en `apps/api/prisma/reversiones/`. Casi todos se detienen si ya hay datos, y hay que ejecutarlos en orden inverso, con el procedimiento que explica cada archivo. Las otras 37 no tienen. Por eso, **con datos reales, volver atrás es restaurar la copia** (D214). La carpeta tiene además dos reversiones de migraciones anteriores (`20261209120000_roles_contraccion` y `20270104120000_varias_empresas`).
 
 ### Google (D109, D252 y D253)
 
@@ -440,7 +446,7 @@ Resultado de la auditoría del 2026-12-19, en el orden recomendado. El detalle y
 |---|---|---|---|---|
 | 6 | D162: revisar el historial de migraciones de cada entorno | Operativa. **Bloquea** | — | Hay un resultado escrito por entorno. Si alguno aplicó la versión editada, el despliegue se detiene |
 | 7 | Copia restaurada con éxito, si hay datos reales (D214) | Operativa. **Bloquea** | — | Restauración probada en otro servidor |
-| 8 | Aplicar las 45 migraciones y `db:roles` (sección 7) | Migración. **Bloquea** | 2, 6, 7 | `GET /api/salud/disponibilidad` correcto e inicio de sesión comprobado |
+| 8 | Aplicar las 51 migraciones y `db:roles` (sección 7) | Migración. **Bloquea** | 2, 6, 7 | `GET /api/salud/disponibilidad` correcto e inicio de sesión comprobado |
 
 ### C. Decisiones abiertas
 
@@ -464,7 +470,7 @@ Resultado de la auditoría del 2026-12-19, en el orden recomendado. El detalle y
 | 19 | Textos legales (D140, D150, sección 4). Sin ellos el acceso central responde 503 | Operativa. **Bloquea** | Revisión jurídica | Versión y dirección aprobadas y configuradas |
 | 20 | Adaptador del proveedor de correo | Código. **Bloquea** | 11 | Pasa la sección 6 |
 | 21 | Adaptador del destino de alertas | Código. **Bloquea** | 11 | Pasa la sección 3 y una persona recibe la alerta de ensayo |
-| 22 | Almacenamiento de fotos en Cloudflare R2. Hoy el código solo admite `local` | Código | Alojamiento elegido | Subir, leer y borrar, separado por empresa |
+| 22 | Almacenamiento de fotos en Cloudflare R2. Adaptador escrito y sin probar; faltan bucket, credenciales y las decisiones de `almacenamiento-r2.md` | Operativa | Alojamiento elegido | Comprobación manual de la sección 6.4 y restauración ensayada (6.5) de ese documento, con las decisiones que bloquean resueltas |
 | 23 | Entorno de despliegue. No hay configuración en el repositorio | Operativa. **Bloquea** | — | Ensayo con HTTPS, proxy y monitores (sección 2) |
 | 24 | Personas y permisos de soporte, y una cuenta exclusiva para dominios (sección 5) | Operativa. **Bloquea** | 8 | Permisos asignados a mano, con MFA |
 | 25 | Calibrar límites, capacidad, detección y tiempos, y definir claves y proxy (sección 2) | Operativa. **Bloquea** | 23 | Valores aprobados por escrito y la API arranca en producción |

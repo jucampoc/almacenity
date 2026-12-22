@@ -38,6 +38,7 @@ export function siONo(valor: boolean): string {
 export const RUTA_PLATAFORMA = '/plataforma';
 export const TITULO_PLATAFORMA = 'Plataforma de Almacenity';
 export const RUTA_EMPRESAS = '/plataforma/empresas';
+export const RUTA_ALMACENAMIENTO = '/plataforma/almacenamiento';
 export const RUTA_NUEVA_EMPRESA = '/plataforma/empresas/nueva';
 export const RUTA_RECLAMOS = '/plataforma/reclamos';
 export const RUTA_RECUPERACIONES = '/plataforma/recuperaciones';
@@ -117,6 +118,25 @@ export const TEXTO_ESTADO_AVISO_SUSCRIPCION: Record<EstadoAvisoSuscripcion, stri
 };
 
 const FORMATO_MEGABYTES = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
+
+const UNIDADES_TAMANO = [
+  { bytes: 1_000_000_000, nombre: 'GB' },
+  { bytes: 1_000_000, nombre: 'MB' },
+  { bytes: 1_000, nombre: 'kB' },
+];
+
+export function formatearTamano(bytes: number): string {
+  const unidad = UNIDADES_TAMANO.find(function (opcion) {
+    return bytes >= opcion.bytes;
+  });
+  return unidad
+    ? `${FORMATO_MEGABYTES.format(bytes / unidad.bytes)} ${unidad.nombre}`
+    : `${bytes} B`;
+}
+
+export function formatearFotos(cantidad: number): string {
+  return cantidad === 1 ? '1 foto' : `${cantidad} fotos`;
+}
 
 export function formatearLimites(limites: LimitesContratados): string {
   return `${limites.limiteUsuarios} usuarios del personal, ${limites.limiteProductosActivos} productos activos y ${FORMATO_MEGABYTES.format(limites.limiteAlmacenamientoBytes / 1_000_000)} MB de fotos (este último todavía no se exige)`;

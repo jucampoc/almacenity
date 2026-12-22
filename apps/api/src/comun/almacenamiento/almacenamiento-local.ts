@@ -6,6 +6,15 @@ import { analizarClave } from './claves-archivos';
 export const RUTA_PUBLICA_ARCHIVOS = '/api/archivos';
 export const MENSAJE_CLAVE_INVALIDA = 'La clave del archivo no es válida';
 
+export function claveDesdeUrlPublica(url: string): string | null {
+  const prefijo = `${RUTA_PUBLICA_ARCHIVOS}/`;
+  if (!url.startsWith(prefijo)) {
+    return null;
+  }
+  const clave = url.slice(prefijo.length);
+  return analizarClave(clave) ? clave : null;
+}
+
 export class AlmacenamientoLocal implements AlmacenamientoArchivos {
   constructor(private readonly directorio: string) {}
 
@@ -27,11 +36,6 @@ export class AlmacenamientoLocal implements AlmacenamientoArchivos {
   }
 
   claveDesdeUrl(url: string): string | null {
-    const prefijo = `${RUTA_PUBLICA_ARCHIVOS}/`;
-    if (!url.startsWith(prefijo)) {
-      return null;
-    }
-    const clave = url.slice(prefijo.length);
-    return analizarClave(clave) ? clave : null;
+    return claveDesdeUrlPublica(url);
   }
 }

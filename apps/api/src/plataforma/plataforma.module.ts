@@ -11,6 +11,9 @@ import { AutenticacionPlataformaRepository } from './autenticacion/autenticacion
 import { AutenticacionPlataformaService } from './autenticacion/autenticacion-plataforma.service';
 import { OrigenPlataformaService } from './autenticacion/origen-plataforma.service';
 import { PlataformaGuard } from './autenticacion/plataforma.guard';
+import { AlmacenamientoPlataformaController } from './almacenamiento/almacenamiento-plataforma.controller';
+import { AlmacenamientoPlataformaRepository } from './almacenamiento/almacenamiento-plataforma.repository';
+import { AlmacenamientoPlataformaService } from './almacenamiento/almacenamiento-plataforma.service';
 import { EmpresasPlataformaController } from './empresas/empresas-plataforma.controller';
 import { PlanesPlataformaController } from './empresas/planes-plataforma.controller';
 import { EmpresasPlataformaRepository } from './empresas/empresas-plataforma.repository';
@@ -84,6 +87,7 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     AvisosPlataformaController,
     ColaCorreoController,
     MetricasAuditoriaController,
+    AlmacenamientoPlataformaController,
   ],
   providers: [
     OrigenPlataformaService,
@@ -118,6 +122,8 @@ import { VerificacionCorreoService } from './verificacion-correo/verificacion-co
     RechazosSoporteService,
     MetricasAuditoriaRepository,
     MetricasAuditoriaService,
+    AlmacenamientoPlataformaRepository,
+    AlmacenamientoPlataformaService,
     WebauthnPlataformaRepository,
     VerificacionCorreoService,
     EnvioEnlacesService,

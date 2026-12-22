@@ -25,6 +25,9 @@ function leerModo(argumentos: string[]): ModoCopia {
 
 async function principal(): Promise<void> {
   const modo = leerModo(process.argv.slice(2));
+  if ((process.env.ALMACENAMIENTO || 'local') !== 'local') {
+    throw new Error('Esta copia solo sirve con las fotos en disco (ALMACENAMIENTO="local").');
+  }
   const url = process.env.DATABASE_URL_MIGRACIONES;
   if (!url) {
     throw new Error(MENSAJE_SIN_URL);
