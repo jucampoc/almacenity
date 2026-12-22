@@ -10,7 +10,7 @@ import {
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import * as google from '../../api/google';
-import { EntrarConGoogle, MENSAJE_FALTA_CODIGO } from '../../componentes/cuentas/EntrarConGoogle';
+import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
 import { TarjetaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
@@ -94,32 +94,14 @@ describe('Google en las cuentas', function () {
   });
 
   describe('botón de entrada', function () {
-    function boton(codigoEmpresa: string) {
-      return renderizar(
-        <EntrarConGoogle codigoEmpresa={codigoEmpresa} origen="/pedidos" deshabilitado={false} />,
-      );
+    function boton() {
+      return renderizar(<EntrarConGoogle origen="/pedidos" deshabilitado={false} />);
     }
 
-    it('guarda el intento en la pestaña y va a Google con el identificador de empresa', async function () {
-      vi.mocked(google.iniciarEntradaGoogle).mockResolvedValue(INICIO);
-      const usuario = boton(' bodega ');
-      await usuario.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
-      expect(google.iniciarEntradaGoogle).toHaveBeenCalledExactlyOnceWith('bodega');
-      expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);
-      expect(leerIntentoGoogle()).toEqual(ENTRADA);
-    });
-
-    it('sin identificador compuesto de empresa no pide nada', async function () {
-      const usuario = boton('  ');
-      await usuario.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
-      expect(screen.getByText(MENSAJE_FALTA_CODIGO)).toBeVisible();
-      expect(google.iniciarEntradaGoogle).not.toHaveBeenCalled();
-    });
-
-    it('inicia el registro Google sin pedir empresa', async function () {
+    it('inicia el acceso sin pedir identificador y guarda el intento en la pestaña', async function () {
       vi.mocked(google.iniciarRegistroGoogle).mockResolvedValue(INICIO);
-      const usuario = boton('');
-      await usuario.click(await screen.findByRole('button', { name: 'Registrarme con Google' }));
+      const usuario = boton();
+      await usuario.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
       expect(google.iniciarRegistroGoogle).toHaveBeenCalledExactlyOnceWith();
       expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);
       expect(leerIntentoGoogle()).toEqual({
@@ -140,11 +122,11 @@ describe('Google en las cuentas', function () {
         }
         return resultado;
       });
-      boton('bodega');
+      boton();
       await waitFor(function () {
         expect(google.consultarDisponibilidadGoogle).toHaveBeenCalled();
       });
-      expect(await screen.findByRole('button', { name: 'Entrar con Google' })).toBeDisabled();
+      expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeDisabled();
       expect(screen.getByText('Google aún no está configurado en esta instalación.')).toBeVisible();
     });
   });

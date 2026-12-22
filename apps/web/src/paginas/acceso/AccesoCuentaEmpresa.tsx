@@ -172,10 +172,6 @@ export function AccesoCuentaEmpresa() {
         {!esCorreoDeOperador(identificador) && (
           <div className="mt-4">
             <EntrarConGoogle
-              codigoEmpresa={
-                empresaPedida ||
-                (identificador.includes('@') ? identificador.trim().split('@').at(-1) ?? '' : '')
-              }
               origen={origen}
               deshabilitado={enviando}
             />
