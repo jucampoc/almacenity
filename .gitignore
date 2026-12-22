@@ -30,3 +30,6 @@ apps/api/almacenamiento
 
 .claude/settings.local.json
 .claude/hooks/
+
+
+.codex
