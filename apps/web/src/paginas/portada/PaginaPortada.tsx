@@ -5,6 +5,7 @@ import {
   CLASES_BOTON_SECUNDARIO,
 } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
+import { useInicioDePagina } from '../../utilidades/useInicioDePagina';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import {
   AREAS_FUNCIONES,
@@ -14,6 +15,7 @@ import {
 } from './contenido';
 import { EncabezadoPortada } from './EncabezadoPortada';
 import { IlustracionBodega } from './IlustracionBodega';
+import { PiePortada } from './PiePortada';
 import { SeccionContratar } from './SeccionContratar';
 import { SeccionRecorrido } from './SeccionRecorrido';
 import { useAnimacionesPortada } from './useAnimacionesPortada';
@@ -178,6 +180,7 @@ function Roles() {
 export function PaginaPortada() {
   const contenedor = useRef<HTMLDivElement>(null);
   useTituloDocumento('Sistema para bodegas');
+  useInicioDePagina();
   useAnimacionesPortada(contenedor);
 
   return (
@@ -192,12 +195,7 @@ export function PaginaPortada() {
         <Roles />
         <SeccionContratar />
       </main>
-      <footer className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-8 md:px-6">
-        <p className="text-cuerpo font-semibold text-texto">Almacenity</p>
-        <p className="text-cuerpo-pequeno text-texto-suave">
-          Sistema web de inventario, pedidos y cobros para bodegas.
-        </p>
-      </footer>
+      <PiePortada />
     </div>
   );
 }

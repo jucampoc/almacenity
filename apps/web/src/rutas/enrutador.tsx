@@ -63,7 +63,7 @@ import {
   RUTA_REVINCULAR,
   RUTA_SOLICITUDES,
 } from '../paginas/plataforma/textos';
-import { RUTA_PORTADA } from '../paginas/portada/sitio';
+import { RUTA_PLANES, RUTA_PORTADA } from '../paginas/portada/sitio';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
@@ -109,9 +109,15 @@ async function cargarPortada() {
   return { Component: PaginaPortada };
 }
 
+async function cargarPlanes() {
+  const { PaginaPlanes } = await import('../paginas/planes/PaginaPlanes');
+  return { Component: PaginaPlanes };
+}
+
 export const rutas: RouteObject[] = [
   { path: '/', Component: RaizPublica },
   { path: RUTA_PORTADA, lazy: cargarPortada, HydrateFallback: IndicadorCarga },
+  { path: RUTA_PLANES, lazy: cargarPlanes, HydrateFallback: IndicadorCarga },
   { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },

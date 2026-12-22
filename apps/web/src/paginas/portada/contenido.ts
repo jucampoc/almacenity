@@ -1,9 +1,10 @@
 import type { EstadoPedido } from '@almacenity/tipos';
 import { ClipboardList, Store, Tag, Wallet, type LucideIcon } from 'lucide-react';
+import { RUTA_PLANES } from './sitio';
 
 export interface ContactoComercial {
-  etiqueta: string;
-  enlace: string;
+  canal: 'whatsapp' | 'correo';
+  destino: string;
 }
 
 export const CONTACTO_COMERCIAL: ContactoComercial | null = null;
@@ -12,15 +13,16 @@ export const DESCRIPCION_PORTADA =
   'Almacenity es un sistema web para bodegas: inventario, catálogo, pedidos, facturación interna, entregas y cobros en un solo lugar.';
 
 export interface EnlaceSeccion {
-  ancla: string;
+  destino: string;
   etiqueta: string;
 }
 
 export const ENLACES_SECCIONES: EnlaceSeccion[] = [
-  { ancla: '#que-es', etiqueta: 'Qué es' },
-  { ancla: '#recorrido', etiqueta: 'Cómo funciona' },
-  { ancla: '#funciones', etiqueta: 'Funciones' },
-  { ancla: '#contratar', etiqueta: 'Cómo contratar' },
+  { destino: '#que-es', etiqueta: 'Qué es' },
+  { destino: '#recorrido', etiqueta: 'Cómo funciona' },
+  { destino: '#funciones', etiqueta: 'Funciones' },
+  { destino: '#contratar', etiqueta: 'Cómo contratar' },
+  { destino: RUTA_PLANES, etiqueta: 'Planes' },
 ];
 
 export interface CambioDeTrabajo {

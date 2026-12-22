@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
+import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../componentes/formulario/estilos';
 import { borrarIntentoGoogle } from '../sesion/intentoGoogle';
 import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
+import { RUTA_PLANES } from './portada/sitio';
 
 export function PaginaRegistroGoogle() {
   useTituloDocumento('Suscripción');
@@ -32,6 +33,9 @@ export function PaginaRegistroGoogle() {
           className={`${CLASES_BOTON_PRINCIPAL} flex items-center justify-center`}
         >
           Volver al inicio de sesión
+        </Link>
+        <Link to={RUTA_PLANES} className={CLASES_BOTON_SECUNDARIO}>
+          Ver planes
         </Link>
       </section>
     </main>

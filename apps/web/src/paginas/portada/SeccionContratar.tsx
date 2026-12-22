@@ -1,27 +1,7 @@
+import { Link } from 'react-router';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { CONTACTO_COMERCIAL, PASOS_INICIO, type ContactoComercial } from './contenido';
-
-interface PropiedadesContacto {
-  contacto: ContactoComercial | null;
-}
-
-function Contacto({ contacto }: PropiedadesContacto) {
-  if (!contacto) {
-    return (
-      <p className="text-cuerpo">
-        Aún no hemos publicado un canal de contacto para solicitar el servicio.
-      </p>
-    );
-  }
-  return (
-    <a
-      href={contacto.enlace}
-      className={`${CLASES_BOTON_SECUNDARIO} self-start focus-visible:outline-superficie`}
-    >
-      {contacto.etiqueta}
-    </a>
-  );
-}
+import { PASOS_INICIO } from './contenido';
+import { RUTA_PLANES } from './sitio';
 
 export function SeccionContratar() {
   return (
@@ -39,7 +19,12 @@ export function SeccionContratar() {
             La contratación todavía no se hace en línea. Almacenity registra cada empresa y acuerda
             las condiciones del servicio directamente con ella.
           </p>
-          <Contacto contacto={CONTACTO_COMERCIAL} />
+          <Link
+            to={RUTA_PLANES}
+            className={`${CLASES_BOTON_SECUNDARIO} self-start focus-visible:outline-superficie`}
+          >
+            Ver planes y pedir información
+          </Link>
         </div>
         <ol data-entrada className="flex flex-col gap-6">
           {PASOS_INICIO.map(function (paso, indice) {

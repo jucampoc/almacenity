@@ -355,7 +355,7 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto se ha hecho en un entorno real.
 
 1. Aplicar las migraciones pendientes, antes de desplegar esta versión de la API.
-2. Aprobar por escrito nombres, precios, límites e impuestos, y cargarlos con una migración propia. Hasta entonces los planes siguen vacíos y no hay límites ni suspensión automática.
+2. Aprobar por escrito nombres, precios, límites e impuestos, y cargarlos con una migración propia. Hasta entonces los planes siguen vacíos y no hay límites ni suspensión automática. La propuesta de valores, sin aprobar, y lo que falta para la modalidad anual están en [propuesta-planes.md](propuesta-planes.md). La página pública `/planes` los muestra como ejemplo: no la publiques en producción antes de aprobarlos.
 3. Medir las fotos reales con `npm run fotos:medir -- --base <nombre>` antes de decidir el límite de almacenamiento (D271). Hasta entonces no se exige; exigirlo necesita aprobar el valor (D280) y una migración nueva.
 4. Antes de registrar la primera suscripción, acordar quién registra los cobros y en qué plazo. Un cobro sin registrar suspende a la empresa a los 7 días del vencimiento real, aunque la suscripción se haya registrado tarde (D273).
 5. Conceder `plataforma.empresas.suscripcion` a quien corresponda; ninguna migración lo concede.
