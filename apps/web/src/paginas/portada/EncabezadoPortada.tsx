@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { RUTA_LOGO_MARCA } from '../../componentes/navegacion/MarcaAplicacion';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
 import { ENLACES_SECCIONES } from './contenido';
 import { enlaceDeAcceso } from './sitio';
@@ -11,7 +12,7 @@ function AccesoPortada() {
   const { usuario } = useSesion();
   if (usuario) {
     return (
-      <Link to="/" className={CLASES_BOTON_SECUNDARIO}>
+      <Link to={RUTA_INICIO} className={CLASES_BOTON_SECUNDARIO}>
         Ir a mi panel
       </Link>
     );

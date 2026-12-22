@@ -1,7 +1,7 @@
 import { ShoppingCart } from 'lucide-react';
 import { Link, Outlet, useMatch } from 'react-router';
 import { useCarrito } from '../../carrito/useCarrito';
-import type { EstadoInicioSesion } from '../../rutas/navegacion';
+import { RUTA_INICIO, type EstadoInicioSesion } from '../../rutas/navegacion';
 import { AvisoNotificacionesPush } from '../../notificaciones/AvisoNotificacionesPush';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
@@ -20,7 +20,7 @@ function AccesoSesion() {
         <span className="hidden text-cuerpo-pequeno font-medium text-texto sm:inline">
           {usuario.nombre}
         </span>
-        <Link to="/" className={`${CLASES_BOTON_SECUNDARIO} px-3`}>
+        <Link to={RUTA_INICIO} className={`${CLASES_BOTON_SECUNDARIO} px-3`}>
           Mi panel
         </Link>
       </div>
@@ -71,7 +71,7 @@ export function DisenoCatalogo() {
   const { usuario } = useSesion();
   const esCliente = usuario?.clase === 'cliente';
   const enCatalogo = useMatch({ path: '/catalogo', end: true }) !== null;
-  const enInicio = useMatch({ path: '/', end: true }) !== null;
+  const enInicio = useMatch({ path: RUTA_INICIO, end: true }) !== null;
   const esListado = enCatalogo || (esCliente && enInicio);
   return (
     <div className="min-h-dvh bg-fondo">

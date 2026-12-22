@@ -306,7 +306,7 @@ describe('Contador de pedidos pendientes en el menú', function () {
         );
       });
 
-      expect(enrutador.state.location.pathname).toBe('/');
+      expect(enrutador.state.location.pathname).toBe('/inicio');
     });
   });
 });

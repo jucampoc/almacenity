@@ -8,7 +8,11 @@ import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { RUTA_OLVIDE_CONTRASENA, type EstadoInicioSesion } from '../../rutas/navegacion';
+import {
+  RUTA_INICIO,
+  RUTA_OLVIDE_CONTRASENA,
+  type EstadoInicioSesion,
+} from '../../rutas/navegacion';
 import { textosPendientesDe } from '../../sesion/aceptaciones';
 import { leerEmpresaPestana } from '../../sesion/almacenamiento';
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
@@ -30,7 +34,7 @@ export function AccesoCuentaEmpresa() {
   const ubicacion = useLocation();
   const [parametros] = useSearchParams();
   const estado = ubicacion.state as EstadoInicioSesion | null;
-  const origen = estado?.origen ?? '/';
+  const origen = estado?.origen ?? RUTA_INICIO;
   const origenDePlataforma = origen === '/plataforma' || origen.startsWith('/plataforma/');
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
   const googleVariasEmpresas = parametros.get('google') === 'empresa';

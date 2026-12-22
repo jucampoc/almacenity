@@ -10,6 +10,7 @@ import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -41,7 +42,7 @@ export function PaginaRestablecerContrasena() {
       const { codigoEmpresa, mfa } = await completarRestablecimiento({ ...enlace, contrasena });
       if (mfa) {
         await aplicarResultadoCentral({ codigoEmpresa, mfa });
-        navegar(RUTA_INICIAR_SESION, { replace: true, state: { origen: '/' } });
+        navegar(RUTA_INICIAR_SESION, { replace: true, state: { origen: RUTA_INICIO } });
         return;
       }
       asignarCompletado(true);

@@ -27,6 +27,10 @@ import {
   type RolDePrueba,
 } from '../pruebas/sesion';
 
+vi.mock('../paginas/portada/useAnimacionesPortada', function () {
+  return { useAnimacionesPortada: vi.fn() };
+});
+
 vi.mock('../api/configuracion', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/configuracion')>();
   return { ...original, obtenerConfiguracionPublica: vi.fn() };
@@ -99,14 +103,14 @@ describe('inicio y navegación del cliente', function () {
   });
 
   describe('inicio', function () {
-    it('el cliente ve el catálogo en / y no el dashboard', async function () {
+    it('el cliente ve el catálogo en /inicio y no el dashboard', async function () {
       const enrutador = renderizarComo(CLIENTE, '/');
 
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Catálogo' }),
       ).toBeInTheDocument();
       expect(await screen.findByRole('list', { name: 'Productos' })).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/');
+      expect(enrutador.state.location.pathname).toBe('/inicio');
       expect(screen.queryByRole('heading', { name: /^Hola/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Secciones' })).not.toBeInTheDocument();
       expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
@@ -114,11 +118,13 @@ describe('inicio y navegación del cliente', function () {
       expect(listarCatalogo).toHaveBeenCalledTimes(1);
     });
 
-    it('sin sesión / sigue llevando al inicio de sesión', async function () {
+    it('sin sesión / muestra la portada pública y no lleva al inicio de sesión', async function () {
       const enrutador = renderizarComo(null, '/');
 
-      await screen.findByRole('button', { name: 'Ingresar' });
-      expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /Tu bodega en orden/ }),
+      ).toBeInTheDocument();
+      expect(enrutador.state.location.pathname).toBe('/');
     });
   });
 
@@ -134,7 +140,7 @@ describe('inicio y navegación del cliente', function () {
           return [enlace.textContent, enlace.getAttribute('href')];
         }),
       ).toEqual([
-        ['Catálogo', '/'],
+        ['Catálogo', '/inicio'],
         ['Mis pedidos', '/mis-pedidos'],
         ['Perfil', '/perfil'],
       ]);
@@ -151,7 +157,7 @@ describe('inicio y navegación del cliente', function () {
       expect(screen.queryByRole('link', { name: 'Mi panel' })).not.toBeInTheDocument();
       expect(
         within(encabezado).getByRole('link', { name: 'Almacenity, ir al inicio' }),
-      ).toHaveAttribute('href', '/');
+      ).toHaveAttribute('href', '/inicio');
     });
 
     it('la navegación de escritorio se oculta en móvil y el menú solo aparece en móvil', async function () {
@@ -216,7 +222,7 @@ describe('inicio y navegación del cliente', function () {
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Catálogo' }),
       ).toBeInTheDocument();
-      expect(enrutador.state.location.pathname).toBe('/');
+      expect(enrutador.state.location.pathname).toBe('/inicio');
       expect(
         screen.queryByRole('navigation', { name: 'Menú del cliente' }),
       ).not.toBeInTheDocument();
@@ -350,7 +356,7 @@ describe('inicio y navegación del cliente', function () {
       await act(async function () {
         await Promise.resolve();
       });
-      expect(enrutador.state.location.pathname).toBe('/');
+      expect(enrutador.state.location.pathname).toBe('/inicio');
     });
   });
 
@@ -370,12 +376,12 @@ describe('inicio y navegación del cliente', function () {
     });
 
     it.each(['dueno', 'encargada', 'desarrollador', 'empacador', 'distribuidor'] as RolDePrueba[])(
-      'el %s conserva su dashboard y su navegación en /',
+      'el %s conserva su dashboard y su navegación en /inicio',
       async function (rol) {
         const enrutador = renderizarComo({ id: 2, nombre: 'Persona', rolPredeterminado: rol }, '/');
 
         expect(await screen.findByRole('heading', { name: 'Hola, Persona' })).toBeInTheDocument();
-        expect(enrutador.state.location.pathname).toBe('/');
+        expect(enrutador.state.location.pathname).toBe('/inicio');
         expect(screen.getAllByRole('navigation', { name: 'Secciones' }).length).toBeGreaterThan(0);
         expect(screen.getByRole('complementary')).toBeInTheDocument();
         expect(
@@ -402,7 +408,7 @@ describe('inicio y navegación del cliente', function () {
       renderizarComo({ id: 2, nombre: 'Persona', rolPredeterminado: 'encargada' }, '/catalogo');
       await screen.findByRole('heading', { level: 1, name: 'Catálogo' });
 
-      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/inicio');
       expect(
         screen.queryByRole('navigation', { name: 'Navegación del cliente' }),
       ).not.toBeInTheDocument();

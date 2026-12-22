@@ -64,7 +64,7 @@ function renderizar(
     [
       { path: ruta, Component: Pagina },
       {
-        path: '/',
+        path: '/inicio',
         Component: function () {
           return <p>Inicio</p>;
         },

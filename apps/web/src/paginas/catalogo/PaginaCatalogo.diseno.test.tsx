@@ -109,7 +109,7 @@ describe('PaginaCatalogo: diseño', function () {
 
       await usuario.click(marca());
 
-      expect(enrutador.state.location.pathname).toBe('/');
+      expect(enrutador.state.location.pathname).toBe('/inicio');
       expect(
         await screen.findByRole('heading', { level: 1, name: 'Hola, Marta' }),
       ).toBeInTheDocument();

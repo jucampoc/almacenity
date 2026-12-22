@@ -15,6 +15,7 @@ import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -126,10 +127,10 @@ export function PaginaActivarCuenta() {
       });
       const acceso = await aplicarResultadoCentral(resultado);
       if (acceso === 'mfa') {
-        navegar(RUTA_INICIAR_SESION, { replace: true, state: { origen: '/' } });
+        navegar(RUTA_INICIAR_SESION, { replace: true, state: { origen: RUTA_INICIO } });
         return;
       }
-      navegar('/', { replace: true });
+      navegar(RUTA_INICIO, { replace: true });
     } catch (motivo) {
       asignarError(motivo);
       asignarContrasena('');

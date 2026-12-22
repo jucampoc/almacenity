@@ -5,6 +5,7 @@ import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { AvisoCompraNoDisponible } from '../componentes/catalogo/AvisoCompraNoDisponible';
 import { AvisoComprasSuspendidas } from '../componentes/catalogo/AvisoComprasSuspendidas';
 import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
+import { RUTA_INICIO } from '../rutas/navegacion';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 
@@ -40,7 +41,7 @@ export function PaginaRegistro() {
     return <IndicadorCarga />;
   }
   if (usuario) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={RUTA_INICIO} replace />;
   }
   const alCarrito = comprasDisponibles && compraCentral === 'disponible';
   return (

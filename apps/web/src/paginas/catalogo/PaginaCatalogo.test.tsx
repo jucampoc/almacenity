@@ -91,7 +91,7 @@ describe('PaginaCatalogo', function () {
       renderizarConProveedor('/catalogo');
 
       expect(await screen.findByText('Encargada Uno')).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: 'Mi panel' })).toHaveAttribute('href', '/inicio');
       expect(screen.queryByRole('link', { name: 'Iniciar sesión' })).not.toBeInTheDocument();
     });
 

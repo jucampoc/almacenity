@@ -73,7 +73,8 @@ import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaRegistroGoogle } from '../paginas/PaginaRegistroGoogle';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
 import { RUTA_INICIAR_SESION, RUTA_SEGURIDAD_CUENTA } from '../sesion/almacenamiento';
-import { RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
+import { RUTA_INICIO, RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
+import { RaizPublica } from './RaizPublica';
 import { RutaProtegida } from './RutaProtegida';
 import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
@@ -109,6 +110,7 @@ async function cargarPortada() {
 }
 
 export const rutas: RouteObject[] = [
+  { path: '/', Component: RaizPublica },
   { path: RUTA_PORTADA, lazy: cargarPortada, HydrateFallback: IndicadorCarga },
   { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
@@ -163,7 +165,7 @@ export const rutas: RouteObject[] = [
       {
         Component: DisenoSegunRol,
         children: [
-          { path: '/', Component: PaginaInicioSegunRol },
+          { path: RUTA_INICIO, Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
           { path: '/mis-sesiones', Component: PaginaMisSesiones },
           { path: RUTA_SEGURIDAD_CUENTA, Component: PaginaSeguridadCuenta },

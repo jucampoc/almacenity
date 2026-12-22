@@ -23,7 +23,7 @@ function renderizar(sesion: ValorSesion) {
   const enrutador = createMemoryRouter(
     [
       { path: '/registro', Component: PaginaRegistro },
-      { path: '/', Component: paginaSimple('Inicio') },
+      { path: '/inicio', Component: paginaSimple('Inicio') },
     ],
     { initialEntries: ['/registro'] },
   );
@@ -121,6 +121,6 @@ describe('PaginaRegistro (D249)', function () {
     );
 
     expect(await screen.findByText('Inicio')).toBeInTheDocument();
-    expect(enrutador.state.location.pathname).toBe('/');
+    expect(enrutador.state.location.pathname).toBe('/inicio');
   });
 });

@@ -34,6 +34,7 @@ import { VistaPreviaDescuento } from '../../componentes/precios/VistaPreviaDescu
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { clavesCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
 import { AvisoExito } from '../../componentes/AvisoExito';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { ListaSubidas } from './ListaSubidas';
 import { clasificarArchivos, MAXIMO_FOTOS, type Subida } from './reglasFotos';
@@ -668,7 +669,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
           <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
             {mutacion.isPending ? 'Guardando…' : 'Crear producto'}
           </button>
-          <Link to={puedeVerProductos ? '/productos' : '/'} className={CLASES_BOTON_SECUNDARIO}>
+          <Link to={puedeVerProductos ? '/productos' : RUTA_INICIO} className={CLASES_BOTON_SECUNDARIO}>
             Cancelar
           </Link>
         </div>

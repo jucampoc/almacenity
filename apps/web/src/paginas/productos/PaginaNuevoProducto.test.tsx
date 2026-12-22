@@ -60,7 +60,7 @@ function renderizar(sesion: ValorSesion = SESION_ENCARGADA) {
       { path: '/productos/nuevo', Component: PaginaNuevoProducto },
       { path: '/productos/:id', Component: FichaPrueba },
       {
-        path: '/',
+        path: '/inicio',
         Component: function () {
           return <p>Inicio</p>;
         },
@@ -253,7 +253,7 @@ describe('PaginaNuevoProducto', function () {
         screen.getByText('Solo aparecen las categorías que ya tienen productos en el catálogo.'),
       ).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/');
+      expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute('href', '/inicio');
     });
 
     it('con solo productos.gestionar, al crear se queda en un formulario limpio con el aviso', async function () {

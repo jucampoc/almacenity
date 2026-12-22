@@ -231,12 +231,12 @@ describe('DisenoAplicacion', function () {
     }
 
     it.each(['escritorio', 'movil'] as const)(
-      'en %s es un enlace a / con el logo existente y el nombre visible',
+      'en %s es un enlace a /inicio con el logo existente y el nombre visible',
       function (vista) {
         renderizar(crearSesion({ usuario: ENCARGADA }));
 
         const marca = marcas()[vista];
-        expect(marca).toHaveAttribute('href', '/');
+        expect(marca).toHaveAttribute('href', '/inicio');
         expect(marca).toHaveTextContent('Almacenity');
         const logo = within(marca).getByRole('presentation');
         expect(logo).toHaveAttribute('src', RUTA_LOGO_MARCA);
@@ -276,7 +276,7 @@ describe('DisenoAplicacion', function () {
 
         await usuario.click(marcas()[vista]);
 
-        expect(enrutador.state.location.pathname).toBe('/');
+        expect(enrutador.state.location.pathname).toBe('/inicio');
         expect(
           await screen.findByRole('heading', { level: 1, name: 'Hola, Marta' }),
         ).toBeInTheDocument();

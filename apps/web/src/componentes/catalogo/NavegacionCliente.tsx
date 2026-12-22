@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../formulario/estilos';
@@ -26,12 +27,13 @@ interface OpcionCliente {
 
 const OPCIONES_CLIENTE: OpcionCliente[] = [
   {
-    ruta: '/',
+    ruta: RUTA_INICIO,
     etiqueta: 'Catálogo',
     icono: Store,
     activa: function (ruta) {
       return (
-        ruta === '/' || (ruta.startsWith('/catalogo') && !ruta.startsWith('/catalogo/carrito'))
+        ruta === RUTA_INICIO ||
+        (ruta.startsWith('/catalogo') && !ruta.startsWith('/catalogo/carrito'))
       );
     },
   },

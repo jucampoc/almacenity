@@ -1,4 +1,5 @@
 import { FormularioContrasena } from '../../componentes/cuentas/FormularioContrasena';
+import { RUTA_INICIO } from '../../rutas/navegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 const CLASES_TARJETA =
@@ -9,7 +10,7 @@ export function PaginaCambiarContrasena() {
   return (
     <div className="flex w-full max-w-xl flex-col gap-4 md:gap-6">
       <h1 className="text-titulo font-bold text-texto">Contraseña</h1>
-      <FormularioContrasena origen="/" className={CLASES_TARJETA} />
+      <FormularioContrasena origen={RUTA_INICIO} className={CLASES_TARJETA} />
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { Link } from 'react-router';
+import { RUTA_INICIO } from '../../rutas/navegacion';
+import { useSesion } from '../../sesion/useSesion';
 
 export const RUTA_LOGO_MARCA = '/pwa-64x64.png';
 const TAMANO_LOGO = 32;
@@ -9,9 +11,10 @@ interface PropiedadesMarcaAplicacion {
 }
 
 export function MarcaAplicacion({ className = '', compacta = false }: PropiedadesMarcaAplicacion) {
+  const { usuario } = useSesion();
   return (
     <Link
-      to="/"
+      to={usuario ? RUTA_INICIO : '/'}
       aria-label="Almacenity, ir al inicio"
       className={`inline-flex min-h-12 items-center gap-2 rounded-sm text-subtitulo text-texto ${className}`}
     >
