@@ -29,6 +29,9 @@ export function AccesoPlataforma({ destinoFijo }: { destinoFijo?: string } = {})
     queryKey: clavesSoporte.sesion,
     queryFn: obtenerSesionOperador,
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
   });
 
   function refrescar() {

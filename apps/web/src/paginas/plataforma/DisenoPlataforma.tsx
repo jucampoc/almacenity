@@ -18,6 +18,7 @@ import {
   PERMISO_RECHAZOS,
   PERMISO_RECUPERACIONES_VER,
   PERMISO_VER,
+  RUTA_PLATAFORMA,
   RUTA_AVISOS_REVISION,
   RUTA_CORRECCIONES,
   RUTA_DOMINIOS,
@@ -39,7 +40,7 @@ const ENLACES = [
 ];
 
 function claseEnlace({ isActive }: { isActive: boolean }): string {
-  return `flex min-h-12 items-center rounded-sm px-3 text-boton ${
+  return `flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-boton ${
     isActive ? 'bg-primario-suave text-texto-primario' : 'text-texto hover:bg-primario-suave'
   }`;
 }
@@ -51,6 +52,9 @@ export function DisenoPlataforma() {
     queryKey: clavesSoporte.sesion,
     queryFn: obtenerSesionOperador,
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    staleTime: 30_000,
   });
   const salida = useMutation({
     mutationFn: cerrarSesionOperador,
@@ -100,9 +104,23 @@ export function DisenoPlataforma() {
   return (
     <div className="flex min-h-dvh flex-col bg-fondo">
       <header className="border-b border-borde bg-superficie">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
-          <p className="text-cuerpo-destacado font-semibold text-texto">{TITULO_PLATAFORMA}</p>
-          <nav aria-label={TITULO_PLATAFORMA} className="flex flex-wrap gap-1">
+        <div className="grid w-full grid-cols-1 items-center gap-x-4 gap-y-2 px-4 py-2 md:grid-cols-[auto_minmax(0,1fr)_auto]">
+          <NavLink
+            to={RUTA_PLATAFORMA}
+            aria-label="Almacenity, inicio de la plataforma"
+            className="flex min-h-12 items-center gap-2 rounded-sm px-2 text-cuerpo-destacado font-semibold text-texto hover:bg-primario-suave focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+          >
+            <img
+              src="/logo-completo.webp"
+              alt=""
+              aria-hidden="true"
+              width={40}
+              height={32}
+              className="h-8 w-10 object-contain"
+            />
+            <span>Almacenity</span>
+          </NavLink>
+          <nav aria-label={TITULO_PLATAFORMA} className="flex min-w-0 flex-wrap gap-1">
             {ENLACES.filter(function (enlace) {
               return sesion.permisos.includes(enlace.permiso);
             }).map(function (enlace) {
