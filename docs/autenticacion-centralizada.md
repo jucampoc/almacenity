@@ -1,20 +1,22 @@
 # Autenticación centralizada
 
-Estado: diseño aprobado e implementado en el código, sin desplegar. D296 y D297 añaden la retirada global del acceso telefónico y el inicio de empleados por nombre de usuario; la validación de estas modificaciones queda pendiente. Las suites no se ejecutaron durante este trabajo. Los pasos operativos y verificaciones pendientes están en `preparacion-produccion.md`.
+Estado: diseño aprobado e implementado en el código, sin desplegar. D296 a D303 retiran el acceso telefónico y dejan una sola entrada, `/iniciar-sesion`, para empresas y operadores; la validación queda pendiente. **El estado actual del acceso, con sus defectos conocidos, está en la sección 8.41.** Las suites no se ejecutaron durante este trabajo. Los pasos operativos y verificaciones pendientes están en `preparacion-produccion.md`.
 
-El diseño vigente es el de D97 a D253 y D284 a D297: cuentas por empresa con acceso central mediante correo o nombre de usuario y código de empresa. D297 precisa y reemplaza las reglas previas incompatibles de identificador y alta. Las secciones 1 a 6 describen el diseño anterior y se conservan como historial. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md). D254 a D283 tratan de planes y cobros.
+El diseño vigente es el de D97 a D253 y D284 a D303: cuentas por empresa con acceso central mediante `usuario@empresa`, y operadores con su correo en la misma pantalla. D297 precisa y reemplaza las reglas previas incompatibles de identificador y alta. Las secciones 1 a 6 describen el diseño anterior y se conservan como historial. El texto de referencia de las decisiones también está en la sección 14 de [arquitectura-multiempresa.md](arquitectura-multiempresa.md). D254 a D283 tratan de planes y cobros.
 
 Cada decisión conserva el texto con que se aprobó, aunque otra posterior la precise. Su estado actual es el que figura en cursiva al principio de su fila en la sección 7.1.
 
 Cómo leer este documento:
 
-- **Aprobado:** D97 a D253 y D284 a D297, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
+- **Aprobado:** D97 a D253 y D284 a D303, las decisiones de D43 a D96 que siguen vigentes (sección 7.5) y lo que se deriva directamente de ellas.
 - **Diseño histórico reemplazado:** lo que describe una decisión reemplazada. Se conserva para explicar el diseño anterior y el código actual.
 - **Recomendación:** propuesta técnica sin aprobar (detalles del modelo, de los flujos, de los controles y del orden de migración). Puede cambiar.
 - **Pendiente:** decisión que necesita respuesta del dueño del producto (sección 7.2) o valor operativo por fijar antes de producción (sección 7.3).
 - **Hecho comprobado:** comportamiento del código actual revisado en la auditoría del 2026-12-02 (sección 4), con el archivo donde se comprobó.
 
-## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D297)
+## Diseño vigente: cuentas por empresa con entrada central (D97 a D253 y D284 a D303)
+
+**Cambios posteriores que prevalecen sobre las viñetas de esta parte (D296 a D303):** se entra con `usuario@empresa` y no con correo y código (D297, D299); sí hay nombre de usuario (reemplaza D99); el Administrador de la empresa puede crear empleados con una contraseña inicial (precisa D100); Google no pide la empresa (D300), y nadie entra ni conserva acceso por teléfono (D296).
 
 **Terminología (D118 y D126, aprobadas; nombre visible implementado en la interfaz, sección 8.1).** El rol antes llamado «Dueño» pasa a llamarse «Administrador» en la documentación vigente y en la interfaz, y se distingue «Administrador de la empresa» de «Administrador de tienda». Solo cambia el nombre visible: la clase `dueno`, la clave de rol predeterminado `dueno`, los permisos, las rutas y los datos existentes no cambian. Hoy la plantilla de roles de las migraciones y `roles.nombre` de cada empresa siguen guardando «Dueño». Las decisiones anteriores se conservan como se aprobaron: en ellas, «dueño» como rol o clase designa al hoy llamado Administrador. «Dueño del producto», quien aprueba las decisiones, no cambia.
 
@@ -1033,12 +1035,12 @@ D43 a D51 están en la sección 1 y en la sección 14 de `arquitectura-multiempr
 | D293 | *Precisada por D295.* *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Solo lectura central con la empresa suspendida: el Administrador de una empresa suspendida puede entrar por el acceso central con su contraseña, después de completar el MFA y aceptar los textos vigentes, y obtiene una sesión de solo lectura: la API rechaza toda escritura. Administradores de tienda, empleados y clientes siguen sin acceso, y no se reabre el teléfono de ninguna cuenta. Precisa D18, D235 y D292 |
 | D294 | *Aprobada el 2026-12-19; implementada, sin probar; migración sin aplicar (sección 8.33).* Cierre del teléfono en el primer acceso central: el primer acceso central plenamente exitoso de una cuenta cierra su inicio por teléfono, aunque no tenga enlace de migración. Es exitoso solo después de verificar el correo y la contraseña, aceptar los textos vigentes y completar el MFA que corresponda; verificar solo el correo o dejar el flujo pendiente no lo cierra. El teléfono se conserva como contacto. Precisa D292 |
 | D295 | *Aprobada el 2026-12-19; implementada, sin probar; sin migración propia (sección 8.33).* Cierre de la propia sesión con la empresa suspendida: el Administrador de una empresa suspendida puede cerrar en el servidor su propia sesión central actual. Es la única escritura permitida con esa sesión: no puede cerrar sus otras sesiones ni hacer ningún otro cambio. Los demás roles siguen sin acceso. Precisa D18 y D293 |
-| D296 | *Aprobada el 2026-12-21.* Retiro global del inicio de sesión heredado por teléfono y de la migración de cuentas. `/iniciar-sesion` es la única ruta de acceso; el host elige entre cuenta de empresa y operador de plataforma, con cookies, passkeys y factores aislados. `PLATAFORMA_ORIGEN` se conserva. `/plataforma` sin sesión lleva a `/iniciar-sesion` en el mismo host. Se retiran formularios, rutas, API, JWT y configuración que solo servían al acceso telefónico, además del migrador y sus artefactos; se preservan el teléfono como dato de contacto, el flujo Google de empresa con vínculo explícito y el acceso Google de operadores fuera de esta unificación. Tiempo real y push deben usar sesión central antes de retirar el JWT heredado. D237 y D239 ya no permiten que una cuenta conserve el acceso telefónico mientras espera recuperación ni que una llamada al teléfono autentique; D287 sigue sin vía excepcional de recuperación; D292 queda reemplazada por el retiro global. La entrega 9 queda retirada porque no hay usuarios ni datos reales que migrar. Se agregan migraciones nuevas de contracción; las existentes son inmutables. |
-| D297 | *Aprobada el 2026-12-21; implementada, sin ejecutar pruebas ni desplegar.* Acceso de cuentas de empresa por correo y código de empresa, o por usuario compuesto `nombreUsuario@identificadorEmpresa` (por ejemplo, `sofia@supertoys`). El servidor resuelve el identificador estable de empresa y busca el nombre de usuario dentro de ella; las respuestas de credenciales son genéricas. El nombre de usuario se normaliza en minúsculas, admite 3–40 caracteres (`a-z`, números, `.`, `_`, `-`) y es único por empresa. El Administrador de la empresa puede crear empleados activos con nombre de usuario y contraseña inicial, sin exigir correo; el empleado puede cambiar la contraseña. El correo opcional se usa para avisos y recuperación al verificarlo. Google sigue disponible para cualquier clase de cuenta de empresa mediante vínculo explícito desde una cuenta autenticada; nunca se vincula por coincidencia de correo. Los operadores de plataforma conservan un flujo y factores separados. Precisa D97, D98, D99, D100, D103, D109 y D252; para la retirada heredada, complementa D296. |
-| D298 | *Aprobada el 2026-12-21; implementada, sin probar.* En desarrollo, el único origen central de acceso es `http://localhost:5173` y la única ruta es `/iniciar-sesion`. Se eliminan los alias `/entrar` y `/verificacion-en-dos-pasos`; MFA permanece dentro de esa pantalla. Los enlaces y retornos usan la ruta canónica. El host de plataforma conserva el mismo pathname con el flujo de operador y factores aislados. Precisa D296. |
-| D299 | *Aprobada el 2026-12-21; implementada, sin probar.* El formulario central de cuentas de empresa muestra un único campo de identificador y contraseña. El empleado usa `nombreUsuario@identificadorEmpresa` (por ejemplo, `sofia@supertoys`), que permite resolver la empresa sin solicitar su código. El mismo identificador compuesto permite elegir la empresa antes de iniciar Google; Google solo autentica si el sujeto ya está vinculado explícitamente a una cuenta de esa empresa. No se deduce el vínculo por correo. El operador de plataforma conserva su formulario separado. Precisa D297 y D298. |
-| D300 | *Aprobada el 2026-12-21; implementada, sin probar ni aplicar migración.* Cualquier persona puede iniciar registro con Google sin indicar empresa. El servidor valida OIDC y busca el `sub` exacto entre los vínculos explícitos existentes: un vínculo único inicia sesión en esa cuenta; más de uno solicita elegir la empresa; ninguno dirige a la página provisional de suscripción. No se crea cuenta, empresa ni vínculo hasta definir y habilitar el flujo de suscripción. Nunca se vincula por coincidencia de correo. Google continúa disponible para cualquier cuenta de empresa. |
-| D301 | *Aprobada el 2026-12-21; implementada, sin ejecutar pruebas ni desplegar.* Toda identidad inicia sesión desde el mismo origen central y la ruta `/iniciar-sesion`. La aplicación identifica las cuentas de empresa por el identificador compuesto `usuario@empresa` y los operadores por su correo electrónico; el servidor conserva autenticación, almacenamiento de factores y cookies separados para ambos tipos. La ruta ya no selecciona el formulario según el host y las rutas `/plataforma` se sirven desde el origen central tras autenticar al operador y completar su MFA. `CENTRAL_ORIGEN` es el origen canónico de sesión y passkeys; `PLATAFORMA_ORIGEN` se conserva por compatibilidad de configuración, pero ya no crea un segundo origen de acceso. Google permanece disponible para cuentas de empresa y no inicia sesión de operador. Precisa D296, D298 y D299. |
+| D296 | *Precisada por D298 y D301: el host ya no elige el tipo de cuenta.* *Aprobada el 2026-12-21.* Retiro global del inicio de sesión heredado por teléfono y de la migración de cuentas. `/iniciar-sesion` es la única ruta de acceso; el host elige entre cuenta de empresa y operador de plataforma, con cookies, passkeys y factores aislados. `PLATAFORMA_ORIGEN` se conserva. `/plataforma` sin sesión lleva a `/iniciar-sesion` en el mismo host. Se retiran formularios, rutas, API, JWT y configuración que solo servían al acceso telefónico, además del migrador y sus artefactos; se preservan el teléfono como dato de contacto, el flujo Google de empresa con vínculo explícito y el acceso Google de operadores fuera de esta unificación. Tiempo real y push deben usar sesión central antes de retirar el JWT heredado. D237 y D239 ya no permiten que una cuenta conserve el acceso telefónico mientras espera recuperación ni que una llamada al teléfono autentique; D287 sigue sin vía excepcional de recuperación; D292 queda reemplazada por el retiro global. La entrega 9 queda retirada porque no hay usuarios ni datos reales que migrar. Se agregan migraciones nuevas de contracción; las existentes son inmutables. |
+| D297 | *Precisada por D299 y D301.* *Aprobada el 2026-12-21; implementada, sin ejecutar pruebas ni desplegar.* Acceso de cuentas de empresa por correo y código de empresa, o por usuario compuesto `nombreUsuario@identificadorEmpresa` (por ejemplo, `sofia@supertoys`). El servidor resuelve el identificador estable de empresa y busca el nombre de usuario dentro de ella; las respuestas de credenciales son genéricas. El nombre de usuario se normaliza en minúsculas, admite 3–40 caracteres (`a-z`, números, `.`, `_`, `-`) y es único por empresa. El Administrador de la empresa puede crear empleados activos con nombre de usuario y contraseña inicial, sin exigir correo; el empleado puede cambiar la contraseña. El correo opcional se usa para avisos y recuperación al verificarlo. Google sigue disponible para cualquier clase de cuenta de empresa mediante vínculo explícito desde una cuenta autenticada; nunca se vincula por coincidencia de correo. Los operadores de plataforma conservan un flujo y factores separados. Precisa D97, D98, D99, D100, D103, D109 y D252; para la retirada heredada, complementa D296. |
+| D298 | *Precisada por D301: la plataforma usa el mismo origen.* *Aprobada el 2026-12-21; implementada, sin probar.* En desarrollo, el único origen central de acceso es `http://localhost:5173` y la única ruta es `/iniciar-sesion`. Se eliminan los alias `/entrar` y `/verificacion-en-dos-pasos`; MFA permanece dentro de esa pantalla. Los enlaces y retornos usan la ruta canónica. El host de plataforma conserva el mismo pathname con el flujo de operador y factores aislados. Precisa D296. |
+| D299 | *Precisada por D300 (Google ya no pide el identificador) y D301.* *Aprobada el 2026-12-21; implementada, sin probar.* El formulario central de cuentas de empresa muestra un único campo de identificador y contraseña. El empleado usa `nombreUsuario@identificadorEmpresa` (por ejemplo, `sofia@supertoys`), que permite resolver la empresa sin solicitar su código. El mismo identificador compuesto permite elegir la empresa antes de iniciar Google; Google solo autentica si el sujeto ya está vinculado explícitamente a una cuenta de esa empresa. No se deduce el vínculo por correo. El operador de plataforma conserva su formulario separado. Precisa D297 y D298. |
+| D300 | *Precisada por D303.* *Aprobada el 2026-12-21; implementada, sin probar ni aplicar migración.* Cualquier persona puede iniciar registro con Google sin indicar empresa. El servidor valida OIDC y busca el `sub` exacto entre los vínculos explícitos existentes: un vínculo único inicia sesión en esa cuenta; más de uno solicita elegir la empresa; ninguno dirige a la página provisional de suscripción. No se crea cuenta, empresa ni vínculo hasta definir y habilitar el flujo de suscripción. Nunca se vincula por coincidencia de correo. Google continúa disponible para cualquier cuenta de empresa. |
+| D301 | *Reemplazada en parte por D303: el operador desarrollador sí puede entrar con Google.* *Aprobada el 2026-12-21; implementada, sin ejecutar pruebas ni desplegar.* Toda identidad inicia sesión desde el mismo origen central y la ruta `/iniciar-sesion`. La aplicación identifica las cuentas de empresa por el identificador compuesto `usuario@empresa` y los operadores por su correo electrónico; el servidor conserva autenticación, almacenamiento de factores y cookies separados para ambos tipos. La ruta ya no selecciona el formulario según el host y las rutas `/plataforma` se sirven desde el origen central tras autenticar al operador y completar su MFA. `CENTRAL_ORIGEN` es el origen canónico de sesión y passkeys; `PLATAFORMA_ORIGEN` se conserva por compatibilidad de configuración, pero ya no crea un segundo origen de acceso. Google permanece disponible para cuentas de empresa y no inicia sesión de operador. Precisa D296, D298 y D299. |
 | D302 | *Aprobada el 2026-12-21; implementación ampliada, migración pendiente de aplicar y pruebas pendientes.* Se agrega `plataforma.desarrollador`, un permiso exclusivo que concede todos los permisos de plataforma presentes y futuros del catálogo. No se asigna por correo ni por defecto: se concede manualmente a un operador mediante el aprovisionador administrativo. La sesión expone los permisos efectivos del catálogo para que API y navegación web tengan el mismo alcance. Las funciones SQL que vuelven a comprobar el permiso reconocen también la marca `plataforma.desarrollador`; antes solo la reconocía la API. Las demás cuentas mantienen las separaciones existentes entre dominios, empresas y soporte. |
 | D303 | *Aprobada el 2026-12-22; implementada, configuración local y pruebas pendientes.* El operador desarrollador puede iniciar sesión con Google desde el acceso central. Esta decisión reemplaza la parte de D301 que excluía el inicio Google para operadores. La API solo acepta la dirección de Google si está verificada y coincide exactamente con `OPERADOR_DESARROLLADOR_GOOGLE_CORREO`, y solo crea una sesión si el operador existente está activo, verificado y tiene `plataforma.desarrollador`. El correo permitido se configura en el entorno de cada despliegue, no se incluye en el código. La cookie de operador y el MFA de plataforma siguen aislados de las cuentas de empresa. Esta excepción no vincula cuentas de empresa por coincidencia de correo. Precisa D296, D300 y D301. |
 
@@ -4109,6 +4111,8 @@ Cada cuenta admite una identidad de Google y cada identidad, una cuenta por empr
 
 #### Entrar
 
+**Cambiado por D300 y D303:** la web usa «Continuar con Google» sin pedir la empresa (secciones 8.39 y 8.41). Lo que sigue describe la entrada con código, que la API conserva y la web ya no usa.
+
 1. En `/iniciar-sesion` la persona escribe el código de empresa y elige «Entrar con Google». En `/comprar` el código sale del traspaso y la compra se conserva.
 2. La API busca solo un vínculo de esa empresa con ese `sub`. No usa el correo de Google para nada.
 3. Una cuenta que exige MFA recibe solo el ingreso pendiente de la sección 8.6, sin sesión ni cookie de sesión. Las demás reciben la sesión central de siempre, con su cookie por empresa (D163), el máximo de cinco (D82, D139) y las aceptaciones vigentes (D235).
@@ -4629,7 +4633,9 @@ Usa un entorno con datos ficticios. La consulta de la sección 8.32 muestra el e
 
 ### 8.34 Retiro global del acceso heredado y lista de verificación (D296)
 
-**Implementación en curso, sin ejecutar pruebas ni herramientas de validación.** La interfaz central por host, las redirecciones, el cambio de tiempo real y push a sesión central y la eliminación principal de la ruta/API heredadas están en el diff. La migración nueva elimina el propósito de enlace de migración, las tablas de migración y los campos `version_minima_token` y `acceso_heredado_cerrado_en`. El teléfono no se elimina de cuentas, clientes ni pedidos.
+**Desde D301 no hay un host de plataforma aparte.** Donde los pasos 1, 2 y 4 dicen «host de plataforma» o «mismo host», usa el origen central; lo que hay que comprobar es que las cookies y los factores de operador y de empresa no se intercambian. En el paso 1 se entra con `usuario@empresa`.
+
+**Implementada, sin ejecutar pruebas ni herramientas de validación.** La interfaz central, las redirecciones, el cambio de tiempo real y push a sesión central y la eliminación principal de la ruta/API heredadas están en el código (`a3b58f9` y siguientes). La migración nueva elimina el propósito de enlace de migración, las tablas de migración y los campos `version_minima_token` y `acceso_heredado_cerrado_en`. El teléfono no se elimina de cuentas, clientes ni pedidos.
 
 **Pruebas que ejecutará el dueño del producto después de revisar el diff:**
 
@@ -4650,6 +4656,8 @@ Las suites no se ejecutaron porque la instrucción de trabajo prohíbe ejecutar 
 
 ### 8.35 Acceso de empresa por nombre de usuario y Google explícito (D297)
 
+*La pantalla solo ofrece `usuario@empresa` desde D299; el correo con código de empresa solo lo admite la API.*
+
 El identificador puede ser el correo con el código de empresa o el nombre de usuario compuesto `nombreUsuario@identificadorEmpresa`, por ejemplo `sofia@supertoys`, con la contraseña. El sufijo es el identificador estable de empresa (`empresas.identificador`), no su nombre visible ni el código público de sesión. La API resuelve el sufijo a la empresa y obtiene de ella el código interno necesario para crear la sesión. El nombre de usuario se normaliza a minúsculas, admite de 3 a 40 caracteres (`a-z`, números, punto, guion y guion bajo) y es único dentro de la empresa. No requiere correo. El Administrador de la empresa crea empleados activos con rol de empleado, nombre de usuario y contraseña inicial; conserva la autorización por rol y permisos. El empleado cambia su contraseña desde su perfil. Un correo es opcional y queda disponible para avisos o recuperación cuando se verifique.
 
 Google se mantiene como método opcional para cualquier clase de cuenta de empresa. El titular debe iniciar una vinculación autenticada y completar el consentimiento del proveedor; la coincidencia entre correo de Google y correo de Almacenity no crea vínculos ni permite entrar a una cuenta sin vínculo previo. El flujo de operador de plataforma conserva su contexto y factores separados; D297 no mezcla identidades de empresa y plataforma.
@@ -4658,7 +4666,7 @@ Google se mantiene como método opcional para cualquier clase de cuenta de empre
 
 ### 8.36 URL canónica de acceso local (D298)
 
-En desarrollo la API fuerza `CENTRAL_ORIGEN=http://localhost:5173`, aunque `.env` conserve un valor anterior. La URL de acceso de empresa es `http://localhost:5173/iniciar-sesion`. En la web solo se registra `/iniciar-sesion`; `/entrar` y `/verificacion-en-dos-pasos` quedan sin ruta y MFA ocurre como parte del flujo de esa página. Las acciones de salir, cambiar contraseña, Google y retorno a una cuenta usan la ruta canónica. El host de plataforma independiente conserva `/iniciar-sesion` con el flujo de operador.
+En desarrollo la API fuerza `CENTRAL_ORIGEN=http://localhost:5173`, aunque `.env` conserve un valor anterior. La URL de acceso de empresa es `http://localhost:5173/iniciar-sesion`. En la web solo se registra `/iniciar-sesion`; `/entrar` y `/verificacion-en-dos-pasos` quedan sin ruta y MFA ocurre como parte del flujo de esa página. Las acciones de salir, cambiar contraseña, Google y retorno a una cuenta usan la ruta canónica. *(Reemplazado por D301: la plataforma usa el mismo origen.)*
 
 Reinicia la API y abre la URL canónica. No se ejecutaron pruebas.
 
@@ -4666,7 +4674,7 @@ Reinicia la API y abre la URL canónica. No se ejecutaron pruebas.
 
 ### 8.37 Identificador compuesto en un solo campo (D299)
 
-El acceso de empresa pide el identificador compuesto `nombreUsuario@identificadorEmpresa` y la contraseña; no pide un código de empresa aparte. El sufijo resuelve la empresa tanto para el inicio con contraseña como para preparar el flujo Google. La persona que usa Google escribe un identificador con el sufijo de su empresa y luego elige «Entrar con Google». El servidor sigue exigiendo el vínculo explícito preexistente de la cuenta; no crea un vínculo por coincidencia de correo. El host de plataforma conserva su formulario de operador y no comparte factores.
+El acceso de empresa pide el identificador compuesto `nombreUsuario@identificadorEmpresa` y la contraseña; no pide un código de empresa aparte. El sufijo resuelve la empresa tanto para el inicio con contraseña como para preparar el flujo Google. *(Reemplazado por D300: «Continuar con Google» no usa el identificador.)* La persona que usa Google escribía un identificador con el sufijo de su empresa y luego elegía «Entrar con Google». El servidor sigue exigiendo el vínculo explícito preexistente de la cuenta; no crea un vínculo por coincidencia de correo. El operador entra en la misma pantalla con su correo (D301) y no comparte factores.
 
 **Pendiente de ejecutar:** comprobar inicio con `sofia@supertoys`, inicio Google de administrador usando un identificador compuesto de `supertoys`, vínculo explícito y error genérico para un identificador o contraseña no válido. No se ejecutaron pruebas ni compilación.
 
@@ -4681,3 +4689,80 @@ El flujo OIDC ya está implementado. Para activarlo localmente hay que crear un 
 ### 8.40 Permiso de desarrollador dentro de las funciones SQL (D302)
 
 La API ya expandía `plataforma.desarrollador` al catálogo completo de permisos, pero la función SQL `operador_con_permiso` solo aceptaba permisos explícitos. Las operaciones respaldadas por funciones `SECURITY DEFINER`, como cambiar el subdominio, seguían denegadas. La migración nueva `20270222120000_permiso_desarrollador_en_funciones_plataforma` hace que esa comprobación SQL reconozca la marca de desarrollador. Se añadió un caso e2e para el cambio de subdominio. La migración y las pruebas están pendientes; no se ejecutó ninguna prueba ni comando de base de datos.
+
+### 8.41 Estado actual de la entrada única (D296 a D303)
+
+Registrado el 2026-12-22 a partir del informe del propietario y contrastado con el código por lectura, sin ejecutar pruebas, compilar, abrir el navegador ni consultar ninguna base.
+
+#### Quién entra y cómo
+
+Todos usan `/iniciar-sesion` en el origen central. La pantalla distingue el tipo de cuenta por lo que se escribe.
+
+| Quién | Qué escribe | Ruta de la API | Después |
+|---|---|---|---|
+| Cuenta de empresa | `usuario@empresa` y contraseña | `POST /api/seguridad/entrada` | MFA si la cuenta lo exige, textos pendientes y sesión con cookie de su empresa |
+| Operador de plataforma | Su correo completo y contraseña | `POST /api/plataforma/sesion/iniciar` | MFA de operador y `/plataforma` |
+| Cualquiera con Google | Nada: «Continuar con Google» | `POST /api/seguridad/google/registro` | Según el resultado de la tabla siguiente |
+
+- El sufijo de `usuario@empresa` es `empresas.identificador`. No es el código de empresa ni el subdominio, aunque a menudo coincidan. La empresa necesita además un código asignado (D153); sin él, la entrada responde 401.
+- `/plataforma` sin sesión lleva a `/iniciar-sesion` y vuelve a la ruta pedida.
+- Las cookies, las sesiones, los factores y las passkeys de operador y de empresa están separados.
+
+| Resultado de Google | Destino |
+|---|---|
+| El `sub` está vinculado a una empresa | `/google?empresa=<código>`, que completa la entrada |
+| Está vinculado a varias | `/iniciar-sesion?google=empresa` |
+| No está vinculado y cumple D303 | Sesión de operador e `/iniciar-sesion?operador=google`, donde completa su MFA |
+| No está vinculado | `/registro-google`, provisional: no crea cuenta, empresa ni vínculo |
+
+Un vínculo de empresa tiene prioridad: si el Google del operador desarrollador se vincula a una cuenta de empresa, deja de abrir la sesión de operador.
+
+#### Operador desarrollador (D302, D303)
+
+- `plataforma.desarrollador` se asigna solo, sin otros permisos, con `npm run operadores:aprovisionar -- permisos`. Ninguna migración lo concede.
+- El propietario informó que su operador ya está creado, con el correo verificado y el permiso asignado en su base local. No se comprobó.
+- Para entrar con Google hace falta `OPERADOR_DESARROLLADOR_GOOGLE_CORREO` en el entorno de la API y reiniciarla. El correo no se escribe en el código ni en esta documentación.
+- Reúne permisos que D195, D206 y D290 mantienen separados en las demás cuentas. Las aprobaciones que exigen dos personas distintas siguen exigiéndolas.
+
+#### Origen
+
+| Commit | Qué hizo |
+|---|---|
+| `a3b58f9` | Retiró el acceso por teléfono y el migrador, con `20270218120000_retiro_acceso_telefono` |
+| `e203c75` | Nombre de usuario por empresa y alta con credenciales |
+| `7182da4`, `0e34c17`, `2f69da3` y `fe18e52` | Origen local único, un solo campo y un solo origen para empresas y operadores |
+| `014adbd` y `9019bdb` | Google sin empresa y página provisional de suscripción |
+| `80c8695` y `f78b7e9` | Permiso de desarrollador, en la API y en las funciones de la base |
+| `654e56a` | Google para el operador desarrollador |
+| `78869dc` y `b3d7e8e` | Consultas repetidas y bucle al entrar en el panel |
+| `4ced024` | Pruebas de la web adaptadas al acceso central |
+
+Se retiraron `PaginaEntrar.tsx`, `PaginaVerificacionMfa.tsx`, `RedireccionInicioSesion.tsx` y `prisma/migrar-cuentas.ts`. La pantalla está en `paginas/acceso/AccesoCuentaEmpresa.tsx`, el MFA de empresa en `paginas/acceso/PasoVerificacionMfa.tsx` y el del operador en `paginas/plataforma/AccesoPlataforma.tsx`.
+
+#### Defectos conocidos
+
+Encontrados al leer el código. Ninguno está corregido.
+
+1. **Las cuentas sin nombre de usuario no pueden volver a entrar con contraseña desde la web.** La pantalla trata todo correo completo como operador y no envía el código de empresa. Afecta a los clientes que se registran al comprar, al primer Administrador de cada empresa, a los empleados que invita el Administrador de tienda y a las cuentas anteriores a `20270219120000_nombre_usuario_empresa`, que no lo rellena. Entran al activarse, pero después solo con Google, si lo vincularon. No hay ruta ni pantalla para asignar un nombre de usuario. **Bloquea la publicación.** Falta decidir si se asigna uno en cada alta o si la pantalla vuelve a admitir el correo.
+2. **Un Google vinculado a varias empresas no sirve para entrar.** La pantalla pide escribir `usuario@empresa` para elegir, pero el botón siempre inicia el flujo sin empresa y vuelve al mismo aviso. La API conserva la ruta con código (`POST …/google/entrada`), que la web ya no llama.
+3. **La web ya no crea ni invita a otro Administrador de la empresa.** `/usuarios/nuevo` solo ofrece roles de empleado. La API sí lo permite con `POST /api/seguridad/usuarios/invitaciones`.
+4. **Ninguna pantalla de la empresa muestra su identificador**, necesario para escribir `usuario@empresa`. Solo aparece en el panel de la plataforma.
+5. Si el correo de Google coincide con el configurado, pero el operador no está activo, verificado o autorizado, el retorno responde el error 401 de la API en lugar de volver a la pantalla de acceso.
+6. En desarrollo no se puede entrar desde otro equipo por la dirección IP de la red local: el origen central es siempre `http://localhost:5173`.
+
+#### Pruebas
+
+Las de la web se adaptaron en `4ced024`, sin constancia de que pasen. En la API, por lectura, siguen desactualizadas:
+
+- `test/aislamiento/inventario-rutas.ts`: conserva `POST /api/seguridad/iniciar-sesion` y no incluye `google/registro`, `usuarios/credenciales` ni `plataforma/almacenamiento`.
+- `aislamiento-restricciones`, `aislamiento-semilla`, `aislamiento-usuarios-negocio`, `aislamiento/semilla-empresa-b.ts` y `aislamiento/sql-revertido.ts`: usan las tablas de migración de cuentas, ya retiradas.
+- `contexto-empresa.e2e-spec.ts`, `autenticacion.guard.spec.ts` y las `seguridad.service.*.spec.ts` que construyen el servicio con `JwtService`: ese proveedor ya no existe. `@nestjs/jwt` queda en `package.json` sin uso fuera de las pruebas.
+
+#### Comprobación manual
+
+1. Entrar con `usuario@empresa` como Administrador, Administrador de tienda, empleado y cliente de la semilla de demostración (`semilla-demo.md`). Los dos primeros deben pasar por el MFA.
+2. Entrar como operador con correo y contraseña, y volver a la ruta de `/plataforma` pedida.
+3. Con Google: una cuenta vinculada, una sin vínculo, una cancelación y el operador desarrollador. Comprobar que coincidir en el correo no abre ninguna cuenta de empresa.
+4. Crear un empleado con credenciales, entrar con él y cambiar su contraseña.
+5. Reproducir los defectos 1 y 2 y volver a probarlos después de corregirlos.
+6. Abrir `/entrar` y `/verificacion-en-dos-pasos`: deben mostrar la página no encontrada. `POST /api/seguridad/iniciar-sesion` debe responder 404.

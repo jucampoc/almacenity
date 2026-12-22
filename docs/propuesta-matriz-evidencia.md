@@ -6,7 +6,7 @@
 > - **Administradores de tienda, de la empresa y únicos:** P3, P5 o P7 y, además, un código de recuperación guardado, con las mismas dos aprobaciones.
 > - **P2, P4, P6 y P8:** solo corroboran.
 > - **Administrador único:** D289 y D290 exigen que su correo sea de un dominio distinto de los verificados de la empresa (sección 8.31). Sin ninguno verificado, su recuperación está bloqueada.
-> - **Sin un contacto verificado previamente:** no hay vía excepcional (D287), tampoco con un documento, una llamada o la aprobación del soporte. La cuenta conserva temporalmente el acceso por teléfono.
+> - **Sin un contacto verificado previamente:** no hay vía excepcional (D287), tampoco con un documento, una llamada o la aprobación del soporte. Desde D296 la cuenta tampoco conserva el acceso por teléfono.
 > - **Clientes y clase `desarrollador`:** fuera de alcance (D288).
 >
 > Lo que sigue es la propuesta original y se conserva como historial. Sus estados «pendiente» y «sin implementar» ya no rigen.

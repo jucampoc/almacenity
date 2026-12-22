@@ -6,9 +6,11 @@
 
 **Actualización D298 (2026-12-21):** el único acceso local central es `http://localhost:5173/iniciar-sesion`, configurado con `CENTRAL_ORIGEN=http://localhost:5173`. Los alias `/entrar` y `/verificacion-en-dos-pasos` se retiraron; la MFA ocurre dentro del flujo canónico. La configuración `.env` local se debe ajustar manualmente y reiniciar la API.
 
-**Lista de comprobaciones de D296 y D297, pendiente de ejecución:** acceso central de empresa y cliente por correo y de empleado por nombre de usuario; unicidad y normalización por empresa; alta de empleado sin correo y cambio de contraseña; Google vinculado explícitamente para distintos roles de empresa; acceso de operador y MFA/passkeys en host plataforma; separación de cookies, passkeys y factores; destinos en redirecciones; `/plataforma` sin sesión en el mismo host; sesiones, tiempo real y push bajo sesión central; ausencia del acceso telefónico heredado; conservación de teléfonos de contacto; aplicación de las migraciones nuevas en base desechable y correspondencia del esquema Prisma. El detalle está en las secciones 8.34 y 8.35 de `autenticacion-centralizada.md`.
+**Actualización D299 a D303 (2026-12-22):** empresas y operadores entran en la misma pantalla y el mismo origen: `usuario@empresa` o el correo del operador. Google no pide la empresa y, sin vínculo, lleva a una página provisional. El operador desarrollador tiene un permiso total y puede entrar con Google si se configura `OPERADOR_DESARROLLADOR_GOOGLE_CORREO`. **Hay defectos conocidos que bloquean la publicación:** sección 8.41 de `autenticacion-centralizada.md`.
 
-Lista de lo que falta para usar el sistema con datos reales, a partir de D97 a D295. Estados contrastados con el código el 2026-12-19, sin ejecutar pruebas ni consultar ninguna base. El detalle técnico está en las secciones 8.1 a 8.33 de `autenticacion-centralizada.md` y 10.3 a 10.7 de `arquitectura-multiempresa.md`. **El orden de trabajo está en la sección 8.**
+**Lista de comprobaciones de D296 y D297, pendiente de ejecución** (desde D301, «host de plataforma» es el origen central): acceso central de empresa y cliente por correo y de empleado por nombre de usuario; unicidad y normalización por empresa; alta de empleado sin correo y cambio de contraseña; Google vinculado explícitamente para distintos roles de empresa; acceso de operador y MFA/passkeys en host plataforma; separación de cookies, passkeys y factores; destinos en redirecciones; `/plataforma` sin sesión en el mismo host; sesiones, tiempo real y push bajo sesión central; ausencia del acceso telefónico heredado; conservación de teléfonos de contacto; aplicación de las migraciones nuevas en base desechable y correspondencia del esquema Prisma. El detalle está en las secciones 8.34 y 8.35 de `autenticacion-centralizada.md`.
+
+Lista de lo que falta para usar el sistema con datos reales, a partir de D97 a D303. Estados contrastados con el código el 2026-12-19, y los del acceso el 2026-12-22, sin ejecutar pruebas ni consultar ninguna base. El detalle técnico está en las secciones 8.1 a 8.41 de `autenticacion-centralizada.md` y 10.3 a 10.7 de `arquitectura-multiempresa.md`. **El orden de trabajo está en la sección 8.**
 
 **Cuándo se marca una casilla.** Solo cuando la tarea terminó y hay evidencia. Que esté documentada aquí no basta:
 
@@ -32,8 +34,8 @@ Las casillas marcadas hoy son decisiones registradas y código probado en una ba
 - [ ] Capacidad de correos y umbrales de detección calibrados (D229, D230, sección 2).
 - [ ] Destino externo para las alertas, configurado y probado (sección 3). Hoy las alertas se generan, pero no salen de la api.
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
-- [ ] Cuentas actuales migradas por empresa (D134, D147) (sección 8.27 de `autenticacion-centralizada.md`). Sin correo verificado nadie entra por el acceso central.
-- [ ] D284 a D295 probadas y recorridas a mano: recuperación central, dominios, cierre del teléfono por cuenta y empresa suspendida (secciones 8.30 a 8.33 de `autenticacion-centralizada.md`). Están implementadas, **sin probar**.
+- [ ] **Las cuentas sin nombre de usuario pueden volver a entrar** (defecto 1 de la sección 8.41 de `autenticacion-centralizada.md`). Hoy un cliente que se registra o el primer Administrador de una empresa no pueden entrar con contraseña desde la web después de su primera sesión. **Sin corregir.**
+- [ ] D284 a D303 probadas y recorridas a mano: recuperación central, dominios, empresa suspendida y entrada única (secciones 8.30 a 8.41 de `autenticacion-centralizada.md`). Están implementadas, **sin probar**.
 
 ## 2. Límites de tráfico (D210, D215 a D217)
 
@@ -229,9 +231,8 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 - los intentos de Google vencidos, al crear otro;
 - lo que se quita o se reemplaza por su uso: factores de MFA, vínculos de Google y suscripciones push.
 
-**Dos límites para cualquier purga futura:**
+**Un límite para cualquier purga futura:**
 
-- Borrar un enlace `migracion_cuenta` usado reabriría el acceso por teléfono de esa cuenta (D292). La base no lo impide.
 - Los datos de negocio de una empresa (clientes, pedidos, facturas, pagos, devoluciones y fotos) no están en esta tabla. Su conservación y su cierre son de D7 y D9, en la fase 21, también sin plazos.
 
 1. [ ] Contratar o designar la asesoría jurídica. **Sin designar.**
@@ -265,6 +266,7 @@ Esta sección reúne información para la revisión. **No es asesoría legal y l
 | Revisar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.revisar` |
 | Aprobar recuperaciones de cuentas | `plataforma.recuperaciones.ver`, `plataforma.recuperaciones.aprobar` |
 | Administrar dominios corporativos | `plataforma.dominios.gestionar` |
+| Desarrollador de la plataforma (D302) | `plataforma.desarrollador`, solo. Incluye todos los demás |
 
 - Una persona puede tener varias funciones. Aunque tenga las de revisar y aprobar, la base no le deja aprobar lo que ella misma revisó o propuso.
 - Ninguno de estos permisos de reclamos, recuperaciones, avisos y colas se combina con los de administración de empresas: hace falta otra cuenta de operador.
@@ -310,7 +312,7 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 
 ### Migraciones pendientes
 
-Son 51, desde `20270107120000_roles_administrador_tienda` hasta `20270223120000_archivos_por_eliminar_y_consumo`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; hay que confirmarlo, sobre todo para las posteriores a esa fecha.
+Son 51, desde `20270107120000_roles_administrador_tienda` hasta `20270223120000_archivos_por_eliminar_y_consumo`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; y el propietario ejecutó allí `db:deploy` y `db:roles` el 2026-12-22, sin que se haya comprobado el resultado.
 
 - Van todas juntas, en orden y seguidas de `npm run db:roles`, **antes** de iniciar esta versión de la API. Sin ellas falla todo inicio de sesión.
 - Hacen falta aunque no se use la función. Por ejemplo, las de Google y las de planes.
@@ -349,6 +351,9 @@ Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en l
 - [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva. El personal la cambia en «Contraseña» y los clientes en «Perfil».
 - [ ] Comprobar, antes de desplegar, qué cuentas no tienen un correo verificado: cambiar la contraseña exige la sesión central, así que no podrán hacerlo ni usar «Olvidé mi contraseña» hasta verificarlo. **Sin comprobar.**
 - [ ] Decidir si hace falta un historial de vínculos y desvínculos. **Sin decidir.** Hoy solo quedan los avisos por correo.
+- [ ] Definir el registro y la suscripción que reemplazarán la página provisional `/registro-google` (D300). **Sin definir.**
+- [ ] Permitir entrar con un Google vinculado a varias empresas (defecto 2 de la sección 8.41). **Sin corregir.**
+- [ ] Configurar `OPERADOR_DESARROLLADOR_GOOGLE_CORREO` donde el operador desarrollador deba entrar con Google (D303). **Sin comprobar.**
 - [ ] Crear en Google Cloud un cliente OAuth de aplicación web y su pantalla de consentimiento, con los alcances `openid` y `email`. Registrar como única dirección de retorno `<CENTRAL_ORIGEN>/api/seguridad/google/retorno`. **Sin hacer.**
 - [ ] Definir quién custodia `GOOGLE_CLIENTE_SECRETO`, cómo se rota y cómo se revoca. Nunca en el repositorio. **Sin definir.**
 - [ ] Configurar el proxy para que no guarde la consulta de esa dirección: lleva el código de Google. **Sin comprobar.**
@@ -376,11 +381,13 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 
 ### Migración de las cuentas actuales (D134, D147)
 
+**Retirada por D296:** no hay cuentas reales que migrar, y el migrador y sus tablas ya no existen. Las casillas sobre invitar, comprobar, revertir o conservar el acceso por teléfono quedan como historial. Siguen vigentes las de textos legales, recuperación central, dominios, empresa suspendida, invitaciones y retención.
+
 Órdenes, situaciones y reversión en la sección 8.27 de `autenticacion-centralizada.md`. Las migraciones de la base están en la tabla de «Migraciones pendientes».
 
 - [ ] Revisión jurídica de los textos que se aceptan en el primer acceso central (D235, D140, D150). **Pendiente.** El control ya está implementado y probado en una base desechable; sin los textos configurados, el acceso central responde 503.
 - [ ] Avisar antes de publicar una versión nueva de un texto: cierra las sesiones centrales abiertas hasta que cada persona la acepte (D235).
-- [ ] Informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
+- *Historial, reemplazado por D296:* informar a cada empresa qué hace la reversión (D236): cancela las invitaciones pendientes, pero quien ya aceptó conserva su correo verificado y su contraseña nueva.
 - [x] Aprobar la matriz de evidencia por perfil que exige D240. **Resuelto por D284 y D285** (sección 8.30 de `autenticacion-centralizada.md`).
 - [x] Decidir los detalles del contacto de recuperación que D242 dejó abiertos. **Resuelto por D245:** correo secundario, sesión central, MFA en las cuentas administrativas, espera de 24 horas y avisos a las direcciones verificadas.
 - [x] Decidir si una dirección de recuperación puede pertenecer a más de una cuenta. **Resuelto por D246:** una sola cuenta por empresa, sin coincidir con ningún correo de acceso de ella; entre empresas puede repetirse. Implementado y probado en una base desechable.
@@ -396,7 +403,7 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [x] Comprobar los códigos de recuperación guardados frente a NIST y corregir el almacenamiento, el reemplazo, el consumo y el aviso (D243). **Implementado y probado en una base desechable** (sección 8.27).
 - [x] Limitar a 100 los fallos consecutivos de los códigos guardados (D244). **Implementado y probado en una base desechable** (sección 8.27).
 - [ ] Decidir si los avisos de seguridad se reintentan y qué contacto de soporte llevan. **Sin decidir.** Ya llegan a todas las direcciones verificadas de la cuenta (D245).
-- [x] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Resuelto por D284 y D287:** no se recupera por el soporte y conserva temporalmente el acceso por teléfono.
+- [x] Decidir qué pasa con una cuenta administrativa que perdió el código guardado, tiene sus códigos deshabilitados por D244 sin otro factor o no tiene contacto de recuperación. **Resuelto por D284 y D287:** no se recupera por el soporte, y desde D296 tampoco conserva el acceso por teléfono.
 - [x] Implementar el registro, la verificación y el cambio de los correos de recuperación (D242, D245). **Implementado y probado en una base desechable** (sección 8.27). Sin revisión visual.
 - [ ] Antes de aplicar `20270206120000_unicidad_correos_recuperacion`, buscar direcciones en conflicto con la consulta de la sección 8.27. **Sin ejecutar.** Con algún conflicto, la migración se detiene sin cambios. Cada titular cambia su propia dirección con su sesión; ni el Administrador, ni el soporte, ni un script lo hacen por otra persona (D247). Quien no pueda autenticarse solo tiene la recuperación central, sin probar y con las pruebas de D284; sin ellas, la migración sigue detenida.
 - [ ] Definir cómo se avisa a cada titular de que su dirección está en conflicto. **Sin definir.** Aplicar juntas las migraciones de D245 y D246 evita los conflictos, porque la tabla está vacía.
@@ -407,14 +414,14 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Quitar `@LimitarAltas` y su configuración, sin uso desde que D249 retiró el registro heredado de clientes. **Sin hacer.**
 - [ ] Con el registro solo por correo (D249), configurar `CENTRAL_ORIGEN` antes de que los clientes puedan crear su cuenta. **Sin configurar.** Sin él, nadie se registra solo y la compra va por WhatsApp.
 - [ ] Probar la recuperación central antes de habilitarla: funciones de la base, permisos, las dos personas distintas, enlaces, concurrencia y pantallas. **Sin probar.** También hay que actualizar las pruebas que enumeran tablas, rutas, permisos y propósitos.
-- [x] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos (D241). **Resuelto por D287: no hay ninguna.** Siguen bloqueadas para el acceso central y conservan el acceso por teléfono.
+- [x] Definir la vía excepcional para las cuentas sin factores ni contactos de recuperación previos (D241). **Resuelto por D287: no hay ninguna.** Siguen sin acceso, también por teléfono desde D296.
 - [ ] Decidir qué criterios se aplican a las cuentas de clientes y de la clase `desarrollador`, que D240 no incluye. **Sin decidir.** D288 las deja fuera de la recuperación central.
-- [ ] Recuperación central de D237 a D243, con la matriz de D284 a D291. **Implementada, sin probar ni desplegar** (secciones 8.30 y 8.31 de `autenticacion-centralizada.md`). Cubre a empleados y cuentas administrativas con las pruebas exigidas, y al Administrador único solo si su empresa tiene un dominio verificado. Para las demás **no hay vía excepcional** (D287): conservan el acceso por teléfono.
+- [ ] Recuperación central de D237 a D243, con la matriz de D284 a D291. **Implementada, sin probar ni desplegar** (secciones 8.30 y 8.31 de `autenticacion-centralizada.md`). Cubre a empleados y cuentas administrativas con las pruebas exigidas, y al Administrador único solo si su empresa tiene un dominio verificado. Para las demás **no hay vía excepcional** (D287).
 - [ ] Designar el equipo de soporte central de Almacenity, separado de los Administradores de las empresas, con al menos dos personas autorizadas distintas (D237, D239). **Sin designar.**
 - [ ] Asignar los permisos de ese equipo y comprobar que no ve datos comerciales (D239). Los permisos existen en el código (sección 5) y ninguna migración los concede. **Sin asignar.**
 - [ ] Definir la retención de los registros de esas revisiones, con revisión jurídica (D213, D239). **Sin definir.**
-- [ ] Resolver todas esas cuentas antes de retirar el acceso por teléfono de forma global. D239 no autoriza retirarlo antes: una cuenta cuya identidad no se pudo comprobar conserva su acceso heredado y no pierde el teléfono hasta resolver su caso.
-- [ ] Comprobar el cierre del acceso por teléfono por cuenta (D292) con el procedimiento de la sección 8.32 de `autenticacion-centralizada.md`. **Implementado, sin probar.** El retiro global sigue bloqueado por las cuentas sin resolver.
+- *Historial, reemplazado por D296:* resolver todas esas cuentas antes de retirar el acceso por teléfono de forma global. D239 no autoriza retirarlo antes: una cuenta cuya identidad no se pudo comprobar conserva su acceso heredado y no pierde el teléfono hasta resolver su caso.
+- *Historial, reemplazado por D296:* comprobar el cierre del acceso por teléfono por cuenta (D292) con el procedimiento de la sección 8.32 de `autenticacion-centralizada.md`. **Implementado, sin probar.** El retiro global sigue bloqueado por las cuentas sin resolver.
 - [x] Decidir cómo entra el Administrador con la empresa suspendida (D18). **Resuelto por D293:** en solo lectura, por el acceso central.
 - [x] Decidir si también se cierra el teléfono de las cuentas sin enlace de migración. **Resuelto por D294:** sí, con su primer acceso central completo.
 - [ ] Comprobar D293 a D295 con el procedimiento de la sección 8.33 de `autenticacion-centralizada.md`. **Implementadas, sin probar.**
@@ -424,20 +431,21 @@ Detalle en `arquitectura-multiempresa.md`, secciones 10.3 a 10.7. Nada de esto s
 - [ ] Designar quién ejecuta las órdenes y quién revisa las cuentas bloqueadas. **Sin designar.**
 - [ ] Código asignado a cada empresa (D153).
 - [ ] Pedir al personal y a los clientes de cada empresa que revisen su correo antes de invitar: quien reciba una invitación en un correo mal escrito puede quedarse con la cuenta.
-- [ ] Por cada empresa, guardar la referencia de la copia y el resultado de `comprobar`.
+- *Historial, reemplazado por D296:* por cada empresa, guardar la referencia de la copia y el resultado de `comprobar`.
 
 ## 8. Lista priorizada de pendientes
 
-Resultado de la auditoría del 2026-12-19, en el orden recomendado. El detalle y las casillas están en las secciones anteriores; aquí solo van el orden, las dependencias y cómo se cierra cada punto. **Bloquea** indica que sin él no se puede pasar a producción.
+Resultado de la auditoría del 2026-12-19, actualizado el 2026-12-22 con la entrada única, en el orden recomendado. El detalle y las casillas están en las secciones anteriores; aquí solo van el orden, las dependencias y cómo se cierra cada punto. **Bloquea** indica que sin él no se puede pasar a producción.
 
 ### A. Antes de cualquier despliegue
 
 | N.º | Pendiente | Tipo | Depende de | Se cierra cuando |
 |---|---|---|---|---|
-| 1 | Actualizar las pruebas que enumeran rutas, tablas, permisos y propósitos. No incluyen las rutas de recuperación ni de dominios, así que, por lectura, `aislamiento-rutas.e2e-spec.ts` debe fallar | Código. **Bloquea** | — | Suites y CI en verde |
-| 2 | Probar D284 a D295: dos personas distintas, enlaces, concurrencia, DNS simulado, cierre del teléfono y empresa suspendida | Código. **Bloquea** | 1 | Cada regla tiene una prueba que pasó en una base desechable |
-| 3 | Recorrer las pantallas y los procedimientos de las secciones 8.32 y 8.33 de `autenticacion-centralizada.md` | Comprobación manual. **Bloquea** | 2 | Resultado escrito, en celular, tableta y escritorio |
-| 4 | Tiempo real y notificaciones push con la sesión central. El canal en tiempo real solo acepta el token heredado: quien cierra su acceso por teléfono lo pierde | Código | 1 | Los avisos llegan con una sesión central |
+| 0 | Corregir los defectos 1 a 4 de la sección 8.41 de `autenticacion-centralizada.md`. El 1 deja sin acceso a clientes y Administradores | Decisión y código. **Bloquea** | — | Cada tipo de cuenta sale y vuelve a entrar desde la web |
+| 1 | Actualizar las pruebas que enumeran rutas, tablas, permisos y propósitos, y las que aún usan el JWT o las tablas retiradas (sección 8.41). No incluyen las rutas de recuperación ni de dominios, así que, por lectura, `aislamiento-rutas.e2e-spec.ts` debe fallar | Código. **Bloquea** | — | Suites y CI en verde |
+| 2 | Probar D284 a D303: dos personas distintas, enlaces, concurrencia, DNS simulado, empresa suspendida y entrada única | Código. **Bloquea** | 1 | Cada regla tiene una prueba que pasó en una base desechable |
+| 3 | Recorrer las pantallas y los procedimientos de las secciones 8.33, 8.34 y 8.41 de `autenticacion-centralizada.md` | Comprobación manual. **Bloquea** | 2 | Resultado escrito, en celular, tableta y escritorio |
+| 4 | Comprobar el tiempo real y las notificaciones push con la sesión central. Implementados con D296, sin probar | Comprobación manual | 1 | Los avisos llegan con una sesión central |
 | 5 | Anular facturas desde la web. La API existe y la pantalla no | Código | — | Se anula con motivo desde la ficha de la factura |
 
 ### B. Migraciones
@@ -483,8 +491,8 @@ Resultado de la auditoría del 2026-12-19, en el orden recomendado. El detalle y
 | N.º | Pendiente | Tipo | Depende de | Se cierra cuando |
 |---|---|---|---|---|
 | 29 | Asignar código a las empresas que no lo tengan (D153) | Operativa | 8 | Todas tienen código |
-| 30 | Migrar las cuentas por empresa. Una empresa suspendida no se puede preparar | Operativa. **Bloquea** | 19, 20, 28, 29 | `comprobar` correcto en cada empresa |
-| 31 | Retiro global del acceso por teléfono. Quien no tiene correo puede agregarlo con su sesión; si tampoco puede entrar, no hay otra vía (D287) | Código, detenido | 30 | Ninguna cuenta depende del teléfono |
+| 30 | *Retirado por D296:* no hay cuentas reales que migrar | — | — | — |
+| 31 | *Hecho en el código por D296:* retiro global del acceso por teléfono. Falta probarlo (puntos 1 a 3) | — | — | — |
 | 32 | Cargar los planes y medir las fotos reales | Migración y operativa | 12, 20 | Planes aprobados visibles y correo de cobros probado |
 | 33 | Piloto de cobros manuales | Operativa | 13, 14, 32 | Evidencia aprobada por quien se designe |
 | 34 | Fases 16 (acceso de soporte), 17 (demo por empresa), 19 (pasarela) y 21 (exportación y cierre) | Código | La 19, del punto 33; la 21, de sus plazos (D7, D9) | Cada fase con sus pruebas |
