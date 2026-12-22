@@ -206,6 +206,8 @@ Las e2e de la api corren con `npm run test:e2e` (raíz) sobre la base `almacenit
 
 El service worker nunca guarda en caché respuestas de /api.
 
+En producción, un solo proceso sirve la API y la web: con `NODE_ENV=production`, `servirWeb` (`apps/api/src/comun/web/servir-web.ts`) entrega `apps/web/dist` en toda ruta GET o HEAD fuera de `/api`, con `index.html` para las rutas de la SPA, y la API no arranca si falta esa compilación. Un archivo inexistente responde 404 y nada bajo `/api` devuelve `index.html`. La política de contenido de la web (`POLITICA_WEB`) debe coincidir con `POLITICA_SCRIPTS` de `apps/web/src/servidor/privacidad.ts`. Se compila con `npm run build` y se inicia con `npm start`, ambos desde la raíz. En desarrollo y en las pruebas, `servirWeb` no actúa. Railway: sección 7 de `docs/preparacion-produccion.md`. Implementado sin probar ni desplegar.
+
 ### Principios
 
 1. La lógica de negocio vive en los servicios, nunca en los controladores. Esas operaciones se expondrán después como herramientas para un chatbot.

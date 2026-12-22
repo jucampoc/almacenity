@@ -310,6 +310,25 @@ No hay proveedor elegido ni configurado, y la api solo entrega a un buzón local
 9. Comprobar `GET /api/salud/disponibilidad`, un inicio de sesión y que las alertas llegan a su destino.
 10. Con `ALMACENAMIENTO=r2`, completar la comprobación manual de la sección 6.4 de [almacenamiento-r2.md](almacenamiento-r2.md) antes de admitir fotos reales. Que la API arranque no prueba el acceso al bucket.
 
+### Railway: un solo servicio
+
+Con `NODE_ENV=production`, la API sirve también la web compilada (`apps/api/src/comun/web/servir-web.ts`), con `Referrer-Policy: no-referrer`. **Sin probar ni desplegar.** Los datos de Railway salen de su documentación, consultada el 2026-12-22.
+
+| Ajuste del servicio | Valor |
+|---|---|
+| Directorio raíz | La raíz del repositorio, no `apps/api` |
+| Comando de compilación | `npm run build` |
+| Comando de inicio | `npm run start:prod -w @almacenity/api` (`npm start` hace lo mismo) |
+| Ruta de comprobación de salud | `/api/salud/vida` |
+
+- No uses `npm run build -w @almacenity/api`: no compila la web y la API no arranca.
+- No uses `/api/salud/disponibilidad` como comprobación: Railway la repite después del despliegue y reiniciaría la API por una caída de la base.
+- No actives `RAILPACK_PRUNE_DEPS`: `db:deploy` necesita Prisma, que es una dependencia de desarrollo.
+- No hay `railway.json`: Railway lo declaró obsoleto y solo lo admite hasta el 2027-01-01. Los valores se escriben en el panel.
+- [ ] `CONFIAR_PROXY`: la documentación consultada no publica las direcciones de su proxy. Averiguarlas antes de abrir el servicio. Con `0`, todas las personas compartirían la IP del proxy y, con ella, los límites por IP.
+- [ ] Con `ALMACENAMIENTO=local` hace falta un volumen persistente. Sin él, las fotos se pierden en cada despliegue.
+- [ ] Asociar al mismo servicio el dominio de `CENTRAL_ORIGEN` y los de las tiendas.
+
 ### Migraciones pendientes
 
 Son 51, desde `20270107120000_roles_administrador_tienda` hasta `20270223120000_archivos_por_eliminar_y_consumo`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; y el propietario ejecutó allí `db:deploy` y `db:roles` el 2026-12-22, sin que se haya comprobado el resultado.
@@ -479,7 +498,7 @@ Resultado de la auditoría del 2026-12-19, actualizado el 2026-12-22 con la entr
 | 20 | Adaptador del proveedor de correo | Código. **Bloquea** | 11 | Pasa la sección 6 |
 | 21 | Adaptador del destino de alertas | Código. **Bloquea** | 11 | Pasa la sección 3 y una persona recibe la alerta de ensayo |
 | 22 | Almacenamiento de fotos en Cloudflare R2. Adaptador escrito y sin probar; faltan bucket, credenciales y las decisiones de `almacenamiento-r2.md` | Operativa | Alojamiento elegido | Comprobación manual de la sección 6.4 y restauración ensayada (6.5) de ese documento, con las decisiones que bloquean resueltas |
-| 23 | Entorno de despliegue. No hay configuración en el repositorio | Operativa. **Bloquea** | — | Ensayo con HTTPS, proxy y monitores (sección 2) |
+| 23 | Entorno de despliegue. Railway como un solo servicio (sección 7), sin crear ni probar | Operativa. **Bloquea** | — | Ensayo con HTTPS, proxy y monitores (sección 2) |
 | 24 | Personas y permisos de soporte, y una cuenta exclusiva para dominios (sección 5) | Operativa. **Bloquea** | 8 | Permisos asignados a mano, con MFA |
 | 25 | Calibrar límites, capacidad, detección y tiempos, y definir claves y proxy (sección 2) | Operativa. **Bloquea** | 23 | Valores aprobados por escrito y la API arranca en producción |
 | 26 | Servidores DNS y dominios de cada empresa (D290) | Operativa | 8, 24 | Cada empresa tiene verificados sus dominios de correo |

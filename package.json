@@ -15,6 +15,7 @@
     "dev:api": "npm run build -w @almacenity/tipos && npm run start:dev -w @almacenity/api",
     "dev:web": "npm run dev -w @almacenity/web",
     "build": "npm run build -w @almacenity/tipos && npm run build -w @almacenity/api -w @almacenity/web",
+    "start": "npm run start:prod -w @almacenity/api",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:up": "docker compose up -d db",
