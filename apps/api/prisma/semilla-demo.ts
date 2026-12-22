@@ -429,8 +429,11 @@ async function sembrarProductosDemo(
   return ids;
 }
 
-function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
-  return siguienteNumeroSemilla(tx, 'facturas');
+function siguienteNumeroFactura(
+  tx: Prisma.TransactionClient,
+  empresaId: number,
+): Promise<number> {
+  return siguienteNumeroSemilla(tx, 'facturas', empresaId);
 }
 
 async function crearPedidoDemo(
@@ -538,7 +541,9 @@ export async function sembrarDemo(
       continue;
     }
     numeroPedido =
-      numeroPedido === null ? await siguienteNumeroSemilla(tx, 'pedidos') : numeroPedido + 1;
+      numeroPedido === null
+        ? await siguienteNumeroSemilla(tx, 'pedidos', empresaId)
+        : numeroPedido + 1;
     const pedidoId = await crearPedidoDemo(
       tx,
       pedido,
@@ -549,7 +554,8 @@ export async function sembrarDemo(
       empresaId,
     );
     if (pedido.factura) {
-      numeroFactura = numeroFactura === null ? await siguienteNumeroFactura(tx) : numeroFactura + 1;
+      numeroFactura =
+        numeroFactura === null ? await siguienteNumeroFactura(tx, empresaId) : numeroFactura + 1;
       await crearFacturaDemo(tx, pedido.factura, pedidoId, numeroFactura, usuarios, empresaId);
     }
   }
