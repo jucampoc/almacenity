@@ -6,7 +6,6 @@ export const DESCRIPCION_PLANES =
 
 export const ENLACES_PLANES: EnlaceSeccion[] = [
   { destino: '#planes', etiqueta: 'Planes' },
-  { destino: '#modalidades', etiqueta: 'Mensual o anual' },
   { destino: '#limites', etiqueta: 'Límites' },
   { destino: '#solicitar', etiqueta: 'Solicitar información' },
 ];

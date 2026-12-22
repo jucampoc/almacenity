@@ -1,10 +1,10 @@
 import { CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_MODALIDAD, MESES_PAGADOS_ANUAL, MODALIDADES, type Modalidad } from './calculos';
+import { ETIQUETAS_MODALIDAD, MODALIDADES, type Modalidad } from './calculos';
 import { MESES_DEL_ANIO } from './planes';
 
 const EXPLICACIONES: Record<Modalidad, string> = {
   mensual: 'Un cobro al comenzar cada mes.',
-  anual: `Un solo cobro por adelantado: pagas el valor de ${MESES_PAGADOS_ANUAL} meses y usas ${MESES_DEL_ANIO}.`,
+  anual: `Un solo cobro por adelantado, que cubre ${MESES_DEL_ANIO} meses. El valor por mes, redondeado al peso, es solo para comparar: no se cobra cada mes.`,
 };
 
 interface PropiedadesSelectorModalidad {

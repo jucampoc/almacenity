@@ -5,10 +5,9 @@ import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearPorcentaje } from '../../utilidades/porcentajes';
-import { calcularCobros, PORCENTAJE_DESCUENTO_ANUAL, type Modalidad } from './calculos';
+import { calcularCobros, type Modalidad } from './calculos';
 import {
   ALMACENAMIENTO_EXIGIDO,
-  MESES_DE_DESCUENTO_ANUAL,
   MESES_DEL_ANIO,
   TRATAMIENTO_IMPUESTOS,
   type PlanComercial,
@@ -46,24 +45,19 @@ function ReciboMensual({ plan }: { plan: PlanComercial }) {
 }
 
 function ReciboAnual({ plan }: { plan: PlanComercial }) {
-  const cobros = calcularCobros(plan);
+  const { doceMensualidades, ahorroAnual, porcentajeAhorro } = calcularCobros(plan);
   return (
-    <>
-      <dl className="flex flex-col gap-2">
-        <Renglon
-          concepto={`${MESES_DEL_ANIO} meses de ${formatearPesos(plan.precioMensual)}`}
-          monto={cobros.doceMensualidades}
-        />
-        <Renglon
-          concepto={`Descuento de ${MESES_DE_DESCUENTO_ANUAL} meses (${formatearPorcentaje(PORCENTAJE_DESCUENTO_ANUAL)})`}
-          monto={-cobros.descuentoAnual}
-        />
-        <Renglon concepto="Cobro único por adelantado" monto={cobros.totalAnual} total />
-      </dl>
-      <p className="mt-2 text-cuerpo-pequeno text-texto-suave">
-        Equivale a cerca de {formatearPesos(cobros.equivalenteMensual)} al mes.
-      </p>
-    </>
+    <dl className="flex flex-col gap-2">
+      <Renglon
+        concepto={`${MESES_DEL_ANIO} mensualidades de ${formatearPesos(plan.precioMensual)}`}
+        monto={doceMensualidades}
+      />
+      <Renglon
+        concepto={`Ahorro al año (${formatearPorcentaje(porcentajeAhorro)})`}
+        monto={-ahorroAnual}
+      />
+      <Renglon concepto="Cobro único por adelantado" monto={plan.precioAnual} total />
+    </dl>
   );
 }
 
@@ -89,6 +83,7 @@ interface PropiedadesTarjetaPlan {
 
 export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjetaPlan) {
   const esAnual = modalidad === 'anual';
+  const valorMensual = esAnual ? calcularCobros(plan).equivalenteMensual : plan.precioMensual;
   return (
     <li
       data-entrada
@@ -102,12 +97,17 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
         <div>
           <p className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-portada text-primario-presionado tabular-nums">
-              {formatearPesos(esAnual ? calcularCobros(plan).totalAnual : plan.precioMensual)}
+              {formatearPesos(valorMensual)}
             </span>
             <span className="text-cuerpo-destacado text-texto">
-              {esAnual ? 'al año' : 'al mes'}
+              {esAnual ? 'por mes, equivalente' : 'al mes'}
             </span>
           </p>
+          {esAnual && (
+            <p className="text-cuerpo-destacado font-semibold text-texto">
+              Se paga en un solo cobro anual de {formatearPesos(plan.precioAnual)}, por adelantado.
+            </p>
+          )}
           <p className="text-cuerpo text-texto-suave">{TRATAMIENTO_IMPUESTOS}</p>
         </div>
         <div className="border-y-2 border-dashed border-borde py-4">

@@ -18,18 +18,6 @@ function animarEntradas(raiz: HTMLElement) {
   });
 }
 
-function animarMeses(raiz: HTMLElement) {
-  raiz.querySelectorAll('[data-meses]').forEach(function (fila) {
-    gsap.from(fila.children, {
-      y: -12,
-      duration: 0.3,
-      ease: 'power2.out',
-      stagger: 0.03,
-      scrollTrigger: { trigger: fila, start: 'top 85%', once: true },
-    });
-  });
-}
-
 function animarCobros(raiz: HTMLElement) {
   gsap.from(raiz.querySelectorAll('[data-cobro]'), {
     y: 8,
@@ -53,7 +41,6 @@ export function useAnimacionesPlanes(
       const medios = gsap.matchMedia(raiz);
       medios.add(CON_MOVIMIENTO, function () {
         animarEntradas(raiz);
-        animarMeses(raiz);
       });
       return function () {
         medios.revert();

@@ -2,7 +2,11 @@ import { CONDICIONES } from './contenido';
 
 export function SeccionLimites() {
   return (
-    <section id="limites" aria-labelledby="titulo-limites" className="scroll-mt-16">
+    <section
+      id="limites"
+      aria-labelledby="titulo-limites"
+      className="scroll-mt-16 border-t border-borde bg-superficie"
+    >
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 md:px-6 lg:grid-cols-5 lg:gap-16 lg:py-20">
         <div data-entrada className="flex flex-col gap-4 lg:col-span-2">
           <h2 id="titulo-limites" className="text-titulo text-texto lg:text-titulo-grande">
