@@ -14,13 +14,10 @@ interface PropiedadesEntrarConGoogle {
   deshabilitado: boolean;
 }
 
-export function EntrarConGoogle({
-  origen,
-  deshabilitado,
-}: PropiedadesEntrarConGoogle) {
+export function EntrarConGoogle({ origen, deshabilitado }: PropiedadesEntrarConGoogle) {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: clavesGoogle.disponibilidad,
     queryFn: consultarDisponibilidadGoogle,
     retry: false,
@@ -52,17 +49,12 @@ export function EntrarConGoogle({
         {enviando ? 'Abriendo Google…' : 'Continuar con Google'}
       </button>
       <p className="text-cuerpo-pequeno text-texto-suave">
-        Si tu cuenta de Google ya está vinculada, entrarás a tu empresa. Si aún no tienes una cuenta,
-        podrás iniciar el registro.
+        Si tu cuenta de Google ya está vinculada, entrarás a tu empresa. Si aún no tienes una
+        cuenta, podrás iniciar el registro.
       </p>
       {isPending && (
         <p role="status" className="text-cuerpo-pequeno text-texto-suave">
           Comprobando disponibilidad de Google…
-        </p>
-      )}
-      {!isPending && (isError || !disponible) && (
-        <p role="status" className="text-cuerpo-pequeno text-texto-suave">
-          Google aún no está configurado en esta instalación.
         </p>
       )}
       <ErroresApi error={error} />

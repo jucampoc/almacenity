@@ -125,9 +125,9 @@ describe('Google en las cuentas', function () {
       boton();
       await waitFor(function () {
         expect(google.consultarDisponibilidadGoogle).toHaveBeenCalled();
+        expect(screen.queryByText('Comprobando disponibilidad de Google…')).toBeNull();
       });
-      expect(await screen.findByRole('button', { name: 'Continuar con Google' })).toBeDisabled();
-      expect(screen.getByText('Google aún no está configurado en esta instalación.')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Continuar con Google' })).toBeDisabled();
     });
   });
 
