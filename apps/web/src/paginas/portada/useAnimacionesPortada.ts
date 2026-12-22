@@ -7,22 +7,47 @@ gsap.registerPlugin(ScrollTrigger);
 const CON_MOVIMIENTO = '(prefers-reduced-motion: no-preference)';
 const EN_COLUMNAS = '(min-width: 64rem)';
 const EN_LISTA = '(max-width: 63.99rem)';
+const PARTE_VISIBLE = 0.25;
+const MARGEN_ENCABEZADO = '-64px 0px 0px 0px';
 
-function animarIlustracion(raiz: HTMLElement) {
-  gsap
-    .timeline({ defaults: { ease: 'power2.out' } })
-    .from(raiz.querySelectorAll('[data-caja]'), {
-      y: -16,
-      autoAlpha: 0,
-      duration: 0.35,
-      stagger: 0.05,
-    })
+function crearLineaIlustracion(ilustracion: SVGSVGElement) {
+  return gsap
+    .timeline({ paused: true, defaults: { ease: 'power2.out', duration: 0.35 } })
     .fromTo(
-      raiz.querySelectorAll('[data-visto]'),
+      ilustracion.querySelectorAll('[data-caja]'),
+      { y: -16, autoAlpha: 0 },
+      { y: 0, autoAlpha: 1, stagger: 0.05 },
+    )
+    .fromTo(
+      ilustracion.querySelectorAll('[data-visto]'),
       { autoAlpha: 0, strokeDasharray: 1, strokeDashoffset: 1 },
-      { autoAlpha: 1, strokeDashoffset: 0, duration: 0.35 },
+      { autoAlpha: 1, strokeDasharray: 1, strokeDashoffset: 0 },
       '-=0.1',
     );
+}
+
+function animarIlustracion(raiz: HTMLElement) {
+  const ilustracion = raiz.querySelector('[data-visto]')?.closest('svg');
+  if (!ilustracion) {
+    return undefined;
+  }
+  const linea = crearLineaIlustracion(ilustracion);
+  const observador = new IntersectionObserver(
+    function (entradas) {
+      entradas.forEach(function (entrada) {
+        if (!entrada.isIntersecting) {
+          linea.pause(0);
+        } else if (linea.paused() && entrada.intersectionRatio >= PARTE_VISIBLE) {
+          linea.restart();
+        }
+      });
+    },
+    { rootMargin: MARGEN_ENCABEZADO, threshold: [0, PARTE_VISIBLE] },
+  );
+  observador.observe(ilustracion);
+  return function () {
+    observador.disconnect();
+  };
 }
 
 function animarEntradas(raiz: HTMLElement) {
@@ -64,8 +89,8 @@ export function useAnimacionesPortada(contenedor: RefObject<HTMLElement | null>)
       }
       const medios = gsap.matchMedia(raiz);
       medios.add(CON_MOVIMIENTO, function () {
-        animarIlustracion(raiz);
         animarEntradas(raiz);
+        return animarIlustracion(raiz);
       });
       medios.add(`${CON_MOVIMIENTO} and ${EN_COLUMNAS}`, function () {
         animarRecorrido(raiz, 'scaleX');
