@@ -7,6 +7,11 @@ export interface ContactoComercial {
   destino: string;
 }
 
+export const PERFIL_PROFESIONAL = {
+  nombre: 'Julián Campo',
+  linkedin: 'https://www.linkedin.com/in/jucampoc/',
+};
+
 export const CONTACTO_COMERCIAL: ContactoComercial | null = null;
 
 export const DESCRIPCION_PORTADA =
