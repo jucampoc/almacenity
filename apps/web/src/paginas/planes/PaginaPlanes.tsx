@@ -15,7 +15,7 @@ import { useAnimacionesPlanes } from './useAnimacionesPlanes';
 
 export function PaginaPlanes() {
   const contenedor = useRef<HTMLDivElement>(null);
-  const [modalidad, asignarModalidad] = useState<Modalidad>('mensual');
+  const [modalidad, asignarModalidad] = useState<Modalidad>('anual');
   const [plan, asignarPlan] = useState<ClavePlan | ''>('');
   useTituloDocumento('Planes');
   useInicioDePagina();

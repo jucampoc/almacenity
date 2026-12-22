@@ -21,7 +21,7 @@ Los valores se cambian en un solo archivo: `apps/web/src/paginas/planes/planes.t
 
 - **Precio.** Los del plan Inicial los indicó el propietario; los de Equipo son una propuesta. El de Inicial queda en el rango de programas de gestión para pymes en Colombia. Fuentes secundarias ubican a Alegra entre unos $ 17.900 y $ 179.900 al mes, con un usuario en su plan de $ 74.900, y a Siigo entre unos $ 80.000 y $ 191.000. Son productos distintos, con facturación electrónica y contabilidad que Almacenity no tiene. No se pudieron leer sus precios en las páginas oficiales: hay que verificarlos. No se calculó el costo de operar Almacenity.
 - **Impuestos incluidos.** El sistema cobra un único monto por periodo, sin desglosar impuestos, así que el precio publicado es el que se paga. Si aplicara IVA del 19 %, la base mensual sería de unos $ 67.227 en Inicial y $ 200.000 en Equipo.
-- **Ahorro anual.** Cada plan define su propio precio anual, por eso los porcentajes difieren. Se comparan con doce mensualidades al precio que se ofrece al mismo tiempo. El equivalente mensual no es un cobro: la página dice que el año se paga completo y por adelantado.
+- **Ahorro anual.** Cada plan define su propio precio anual, por eso los porcentajes difieren. Se comparan con doce mensualidades al precio que se ofrece al mismo tiempo. El equivalente mensual no es un cobro: la página dice que el año se paga completo y por adelantado. `/planes` abre con la modalidad anual seleccionada y destaca el ahorro.
 - **Cuentas.** Cinco cubren una persona por función: Administrador, encargada, empacador, distribuidor y una más. Quince permiten varios empacadores y distribuidores.
 - **Productos activos.** D4 exige este límite y el sistema lo aplica. La bodega de referencia maneja cientos de productos; 2.000 deja margen a una mayor.
 - **Fotos.** Cálculo sin medir: unos 200 KB por foto con su miniatura. Con el máximo de 10 fotos por producto, 500 productos ocuparían 1 GB y 2.000, 4 GB.
@@ -64,7 +64,7 @@ Antes de ofrecerla hacen falta:
 
 1. Aprobar por escrito los valores y actualizar `planes.ts`.
 2. Completar `CONTACTO_COMERCIAL` con el canal real: `{ canal: 'whatsapp', destino: '57…' }` o `{ canal: 'correo', destino: '…' }`.
-3. Resolver la modalidad anual o retirarla de la página.
+3. Resolver la modalidad anual o retirarla de la página, que hoy abre con ella seleccionada.
 4. Definir la condición de terminación anticipada en `apps/web/src/paginas/planes/contenido.ts`.
 5. Cambiar `PLANES_APROBADOS` a `true`. Eso quita el aviso de precios de ejemplo y permite que los buscadores indexen la página.
 6. Cargar los mismos valores en la tabla `planes` con una migración propia, siguiendo la sección de planes de `preparacion-produccion.md`. La web no la lee ni la modifica: hay que mantener ambos iguales.

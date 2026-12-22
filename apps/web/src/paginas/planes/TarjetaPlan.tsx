@@ -4,11 +4,12 @@ import { Etiqueta } from '../../componentes/Etiqueta';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
-import { formatearPorcentaje } from '../../utilidades/porcentajes';
+import { AhorroAnual } from './AhorroAnual';
 import { calcularCobros, type Modalidad } from './calculos';
 import {
   ALMACENAMIENTO_EXIGIDO,
   MESES_DEL_ANIO,
+  PLANES_APROBADOS,
   TRATAMIENTO_IMPUESTOS,
   type PlanComercial,
 } from './planes';
@@ -44,23 +45,6 @@ function ReciboMensual({ plan }: { plan: PlanComercial }) {
   );
 }
 
-function ReciboAnual({ plan }: { plan: PlanComercial }) {
-  const { doceMensualidades, ahorroAnual, porcentajeAhorro } = calcularCobros(plan);
-  return (
-    <dl className="flex flex-col gap-2">
-      <Renglon
-        concepto={`${MESES_DEL_ANIO} mensualidades de ${formatearPesos(plan.precioMensual)}`}
-        monto={doceMensualidades}
-      />
-      <Renglon
-        concepto={`Ahorro al año (${formatearPorcentaje(porcentajeAhorro)})`}
-        monto={-ahorroAnual}
-      />
-      <Renglon concepto="Cobro único por adelantado" monto={plan.precioAnual} total />
-    </dl>
-  );
-}
-
 interface PropiedadesLimite {
   icono: LucideIcon;
   children: ReactNode;
@@ -90,7 +74,10 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
       className="flex flex-col gap-6 rounded-lg border border-borde bg-superficie p-5 lg:p-8"
     >
       <div className="flex flex-col gap-2">
-        <h3 className="text-titulo text-texto">{plan.nombre}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-titulo text-texto">{plan.nombre}</h3>
+          {!PLANES_APROBADOS && <Etiqueta variante="informacion">Precio de ejemplo</Etiqueta>}
+        </div>
         <p className="text-cuerpo text-texto-suave">{plan.paraQuien}</p>
       </div>
       <div data-cobro className="flex flex-col gap-5">
@@ -111,7 +98,7 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
           <p className="text-cuerpo text-texto-suave">{TRATAMIENTO_IMPUESTOS}</p>
         </div>
         <div className="border-y-2 border-dashed border-borde py-4">
-          {esAnual ? <ReciboAnual plan={plan} /> : <ReciboMensual plan={plan} />}
+          {esAnual ? <AhorroAnual plan={plan} /> : <ReciboMensual plan={plan} />}
         </div>
       </div>
       <ul className="flex flex-col gap-3">

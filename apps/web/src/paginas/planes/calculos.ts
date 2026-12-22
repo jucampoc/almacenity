@@ -1,4 +1,4 @@
-import { MESES_DEL_ANIO, type PlanComercial } from './planes';
+import { MESES_DEL_ANIO, PLANES, type PlanComercial } from './planes';
 
 export const MODALIDADES = ['mensual', 'anual'] as const;
 
@@ -26,3 +26,9 @@ export function calcularCobros({ precioMensual, precioAnual }: PlanComercial): C
     equivalenteMensual: Math.round(precioAnual / MESES_DEL_ANIO),
   };
 }
+
+export const PORCENTAJE_AHORRO_MAXIMO = Math.max(
+  ...PLANES.map(function (plan) {
+    return calcularCobros(plan).porcentajeAhorro;
+  }),
+);

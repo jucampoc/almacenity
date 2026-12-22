@@ -1,5 +1,12 @@
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { ETIQUETAS_MODALIDAD, MODALIDADES, type Modalidad } from './calculos';
+import { formatearPorcentaje } from '../../utilidades/porcentajes';
+import {
+  ETIQUETAS_MODALIDAD,
+  MODALIDADES,
+  PORCENTAJE_AHORRO_MAXIMO,
+  type Modalidad,
+} from './calculos';
 import { MESES_DEL_ANIO } from './planes';
 
 const EXPLICACIONES: Record<Modalidad, string> = {
@@ -17,7 +24,7 @@ export function SelectorModalidad({ modalidad, alCambiar }: PropiedadesSelectorM
     <div className="flex flex-col gap-2">
       <fieldset className="flex flex-col gap-2">
         <legend className={`${CLASES_ETIQUETA} mb-2`}>Forma de pago</legend>
-        <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+        <div className="flex flex-col gap-2 sm:flex-row">
           {MODALIDADES.map(function (opcion) {
             return (
               <label
@@ -35,6 +42,13 @@ export function SelectorModalidad({ modalidad, alCambiar }: PropiedadesSelectorM
                   className="h-5 w-5 shrink-0"
                 />
                 {ETIQUETAS_MODALIDAD[opcion]}
+                {opcion === 'anual' && (
+                  <span className="ml-auto">
+                    <Etiqueta variante="exito">
+                      Ahorra hasta {formatearPorcentaje(PORCENTAJE_AHORRO_MAXIMO)}
+                    </Etiqueta>
+                  </span>
+                )}
               </label>
             );
           })}
