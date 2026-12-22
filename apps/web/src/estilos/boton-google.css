@@ -1,0 +1,82 @@
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fuentes/google-sans-medium-latin.woff2') format('woff2');
+}
+
+.boton-google {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 400px;
+  min-height: 48px;
+  margin-inline: auto;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid #747775;
+  border-radius: var(--radius-sm);
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-family: 'Google Sans', Roboto, var(--font-sans);
+  font-size: 16.8px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color 218ms,
+    border-color 218ms,
+    box-shadow 218ms;
+}
+
+.boton-google::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: #303030;
+  opacity: 0;
+  transition: opacity 218ms;
+}
+
+.boton-google__logo {
+  position: relative;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.boton-google__texto {
+  position: relative;
+}
+
+.boton-google:hover:not(:disabled) {
+  box-shadow:
+    0 1px 2px 0 rgb(60 64 67 / 0.3),
+    0 1px 3px 1px rgb(60 64 67 / 0.15);
+}
+
+.boton-google:hover:not(:disabled)::before {
+  opacity: 0.08;
+}
+
+.boton-google:focus-visible:not(:disabled)::before,
+.boton-google:active:not(:disabled)::before {
+  opacity: 0.12;
+}
+
+.boton-google:disabled {
+  border-color: #1f1f1f1f;
+  background-color: #ffffff61;
+  cursor: not-allowed;
+}
+
+.boton-google:disabled .boton-google__logo,
+.boton-google:disabled .boton-google__texto {
+  opacity: 0.38;
+}

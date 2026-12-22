@@ -7,7 +7,7 @@ import {
 } from '../../api/google';
 import { irAGoogle } from '../../sesion/intentoGoogle';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
+import { BotonGoogle } from './BotonGoogle';
 
 interface PropiedadesEntrarConGoogle {
   origen: string;
@@ -38,16 +38,13 @@ export function EntrarConGoogle({ origen, deshabilitado }: PropiedadesEntrarConG
 
   return (
     <div className="flex flex-col gap-2 border-t border-borde pt-4">
-      <button
-        type="button"
-        disabled={deshabilitado || enviando || isPending || !disponible}
-        className={CLASES_BOTON_SECUNDARIO}
-        onClick={function () {
+      <BotonGoogle
+        texto={enviando ? 'Abriendo Google…' : 'Continuar con Google'}
+        deshabilitado={deshabilitado || enviando || isPending || !disponible}
+        alPulsar={function () {
           void continuar();
         }}
-      >
-        {enviando ? 'Abriendo Google…' : 'Continuar con Google'}
-      </button>
+      />
       <p className="text-cuerpo-pequeno text-texto-suave">
         Si tu cuenta de Google ya está vinculada, entrarás a tu empresa. Si aún no tienes una
         cuenta, podrás iniciar el registro.
