@@ -10,6 +10,7 @@ import {
 } from './cuentas-demo';
 import { sembrarDemo } from './semilla-demo';
 import { sembrarCobrosDemo } from './semilla-demo-cobros';
+import { sembrarDevolucionesDemo } from './semilla-demo-devoluciones';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
 
 const CATEGORIAS_BASE = ['Aseo', 'Cocina', 'Hogar'];
@@ -58,6 +59,7 @@ async function sembrarDatosEmpresa(
   await sembrarInventarioDemo(tx, usuarios.encargadaId, empresaId);
   await sembrarDemo(tx, usuarios, new Date(), empresaId);
   await sembrarCobrosDemo(tx, usuarios, empresaId);
+  await sembrarDevolucionesDemo(tx, usuarios, empresaId, new Date());
 }
 
 const EMPRESAS_DEMO = [

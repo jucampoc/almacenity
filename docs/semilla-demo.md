@@ -22,7 +22,7 @@ Agrega las cuentas y los datos de catálogo, inventario, pedidos, devoluciones y
 NODE_ENV=development npm run db:seed:demo:multiempresa
 ```
 
-Crea o reutiliza las empresas `supertoys` y `casahogar`, y provisiona en cada una cuentas de administrador, tienda, encargada, empacador, distribuidor, empleado y cliente. Por ejemplo, el usuario administrador de Super Toys entra como `administrador@supertoys`. Los nombres de usuario son únicos dentro de cada empresa, por lo que pueden repetirse entre empresas. También carga en cada empresa productos, categorías, ubicaciones, existencias, alertas de stock, clientes, pedidos, facturas y pagos, incluidos pedidos entregados y casos para las vistas de cobros.
+Crea o reutiliza las empresas `supertoys` y `casahogar`, y provisiona en cada una cuentas de administrador, tienda, encargada, empacador, distribuidor, empleado y cliente. Por ejemplo, el usuario administrador de Super Toys entra como `administrador@supertoys`. Los nombres de usuario son únicos dentro de cada empresa, por lo que pueden repetirse entre empresas. También carga en cada empresa productos, categorías, ubicaciones, existencias, alertas de stock, clientes, pedidos, facturas y pagos, incluidos pedidos entregados y casos para las vistas de cobros. Agrega además entregas y devoluciones recientes para que los informes de utilidad y productos entregados tengan datos dentro del período inicial.
 
 Ambas órdenes son idempotentes para las cuentas: las cuentas existentes no reciben cambios de contraseña ni de rol. Si se necesita cambiar una contraseña, hazlo desde la aplicación con la cuenta correspondiente.
 

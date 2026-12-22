@@ -65,7 +65,7 @@ async function sembrarDatos(
   await sembrarBase(tx);
   await sembrarInventarioDemo(tx, usuarios.encargadaId);
   await sembrarDemo(tx, usuarios, new Date());
-  await sembrarDevolucionesDemo(tx, usuarios);
+  await sembrarDevolucionesDemo(tx, usuarios, EMPRESA_INICIAL_ID, new Date());
   await sembrarCobrosDemo(tx, usuarios);
 }
 

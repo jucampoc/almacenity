@@ -35,6 +35,28 @@ describe('generarDevolucionesDemo', function () {
     expect(generarDevolucionesDemo()).toEqual(plan);
   });
 
+  it('ubica entregas y devoluciones recientes dentro de cada empresa', function () {
+    const empresaId = 42;
+    const reciente = generarDevolucionesDemo(new Date('2026-12-22T17:00:00.000Z'), empresaId);
+    const desde = new Date('2026-12-01T05:00:00.000Z').getTime();
+    const hasta = new Date('2026-12-23T05:00:00.000Z').getTime();
+
+    expect(reciente.pedidos.some(function (pedido) {
+      return pedido.fechaEntrega.getTime() >= desde && pedido.fechaEntrega.getTime() < hasta;
+    })).toBe(true);
+    expect(reciente.pedidos.every(function (pedido) {
+      return pedido.clave.startsWith(`semilla-devoluciones-${empresaId}-`);
+    })).toBe(true);
+    expect(reciente.pedidos.some(function (pedido) {
+      return pedido.devoluciones.some(function (devolucion) {
+        return devolucion.estado === 'aprobada' &&
+          devolucion.fechaResolucion !== null &&
+          devolucion.fechaResolucion.getTime() >= desde &&
+          devolucion.fechaResolucion.getTime() < hasta;
+      });
+    })).toBe(true);
+  });
+
   it('alcanza al menos tres páginas de 20 con los tres estados', function () {
     const todas = devoluciones();
     expect(todas.length).toBeGreaterThanOrEqual(41);

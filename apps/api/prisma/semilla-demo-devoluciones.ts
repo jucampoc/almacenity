@@ -1,5 +1,6 @@
 import { NOMBRE_VARIANTE_UNICA } from '@almacenity/tipos';
 import { TipoMovimiento, type EstadoDevolucion, type Prisma } from '../src/generated/prisma/client';
+import { fechaEnZona, inicioDelDia, sumarDias } from '../src/comun/fechas/zona-horaria';
 import { generarDemo, type UsuariosDemo } from './semilla-demo';
 import { EMPRESA_INICIAL_ID } from '../src/comun/contexto/contexto-peticion';
 import { siguienteNumeroSemilla } from './numeracion-semilla';
@@ -9,10 +10,7 @@ const TOTAL_PEDIDOS = 15;
 const STOCK_INICIAL = 500;
 const HORA_MS = 3_600_000;
 const DIA_MS = 24 * HORA_MS;
-const DIAS_ENTRE_PEDIDOS = 3;
-const FECHA_PRECIO = new Date('2026-04-01T05:00:00.000Z');
-const FECHA_ENTRADA = new Date('2026-04-15T14:00:00.000Z');
-const FECHA_PRIMER_PEDIDO = new Date('2026-05-04T14:00:00.000Z');
+const FECHA_BASE_DEMO = new Date('2026-11-14T12:00:00.000Z');
 const CATEGORIA = 'Hogar';
 const UBICACION = { cuarto: 'Cuarto 2', caja: 'Caja 1' };
 export const RUTA_FOTOS_DEMO = '/demo/devoluciones/';
@@ -143,8 +141,13 @@ export function claveVarianteDevolucion(codigo: string, variante: string): strin
   return `${codigo}|${variante}`;
 }
 
-function generarPedido(indice: number, totalClientes: number): PedidoDevolucionDemo {
-  const fecha = new Date(FECHA_PRIMER_PEDIDO.getTime() + indice * DIAS_ENTRE_PEDIDOS * DIA_MS);
+function generarPedido(
+  indice: number,
+  totalClientes: number,
+  fechaPrimerPedido: Date,
+  empresaId: number,
+): PedidoDevolucionDemo {
+  const fecha = new Date(fechaPrimerPedido.getTime() + indice * 2 * DIA_MS);
   const fechaEntrega = new Date(fecha.getTime() + 2 * DIA_MS);
   const lineas = VARIANTES.map(function (variante, posicion) {
     return {
@@ -189,7 +192,9 @@ function generarPedido(indice: number, totalClientes: number): PedidoDevolucionD
     return suma + pago.monto;
   }, 0);
   return {
-    clave: `${PREFIJO_CLAVE}${String(indice + 1).padStart(3, '0')}`,
+    clave: `${PREFIJO_CLAVE}${empresaId === EMPRESA_INICIAL_ID ? '' : `${empresaId}-`}${String(
+      indice + 1,
+    ).padStart(3, '0')}`,
     cliente: indice % totalClientes,
     fecha,
     fechaFactura,
@@ -203,7 +208,10 @@ function generarPedido(indice: number, totalClientes: number): PedidoDevolucionD
   };
 }
 
-function generarMovimientos(pedidos: PedidoDevolucionDemo[]): MovimientoDevolucionDemo[] {
+function generarMovimientos(
+  pedidos: PedidoDevolucionDemo[],
+  fechaEntrada: Date,
+): MovimientoDevolucionDemo[] {
   const eventos: Omit<MovimientoDevolucionDemo, 'stockResultante'>[] = [];
   for (const variante of VARIANTES) {
     eventos.push({
@@ -213,7 +221,7 @@ function generarMovimientos(pedidos: PedidoDevolucionDemo[]): MovimientoDevoluci
       cantidad: STOCK_INICIAL,
       costoUnitario: variante.costo,
       motivo: 'Inventario inicial de demostración para devoluciones',
-      fecha: FECHA_ENTRADA,
+      fecha: fechaEntrada,
     });
   }
   pedidos.forEach(function (pedido, indice) {
@@ -268,14 +276,25 @@ function generarMovimientos(pedidos: PedidoDevolucionDemo[]): MovimientoDevoluci
   });
 }
 
-export function generarDevolucionesDemo(): PlanDevolucionesDemo {
-  const clientes = generarDemo(FECHA_PRIMER_PEDIDO).clientes.map(function (cliente) {
+export function generarDevolucionesDemo(
+  ahora: Date = FECHA_BASE_DEMO,
+  empresaId = EMPRESA_INICIAL_ID,
+): PlanDevolucionesDemo {
+  const hoy = fechaEnZona(ahora);
+  const fechaPrimerPedido = new Date(
+    inicioDelDia(sumarDias(hoy, -40)).getTime() + 14 * HORA_MS,
+  );
+  const fechaPrecio = inicioDelDia(sumarDias(hoy, -60));
+  const fechaEntrada = new Date(
+    inicioDelDia(sumarDias(hoy, -50)).getTime() + 14 * HORA_MS,
+  );
+  const clientes = generarDemo(fechaPrimerPedido, empresaId).clientes.map(function (cliente) {
     return { nombre: cliente.nombre, telefono: cliente.telefono };
   });
   const pedidos = Array.from({ length: TOTAL_PEDIDOS }, function (_valor, indice) {
-    return generarPedido(indice, clientes.length);
+    return generarPedido(indice, clientes.length, fechaPrimerPedido, empresaId);
   });
-  const movimientos = generarMovimientos(pedidos);
+  const movimientos = generarMovimientos(pedidos, fechaEntrada);
   const stockFinal = new Map<string, number>();
   for (const movimiento of movimientos) {
     stockFinal.set(movimiento.variante, movimiento.stockResultante);
@@ -299,21 +318,28 @@ export function generarDevolucionesDemo(): PlanDevolucionesDemo {
       }),
     };
   });
-  return { productos, clientes, pedidos, movimientos, fechaPrecio: FECHA_PRECIO };
+  return {
+    productos,
+    clientes,
+    pedidos,
+    movimientos,
+    fechaPrecio,
+  };
 }
 
-function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
-  return siguienteNumeroSemilla(tx, 'facturas');
+function siguienteNumeroFactura(tx: Prisma.TransactionClient, empresaId: number): Promise<number> {
+  return siguienteNumeroSemilla(tx, 'facturas', empresaId);
 }
 
 async function resolverClientes(
   tx: Prisma.TransactionClient,
   clientes: PlanDevolucionesDemo['clientes'],
+  empresaId: number,
 ): Promise<number[]> {
   const ids: number[] = [];
   for (const datos of clientes) {
     const cliente = await tx.cliente.findFirst({
-      where: { telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
+      where: { empresaId, telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
     });
     if (!cliente) {
       throw new Error(
@@ -329,18 +355,19 @@ async function crearProductos(
   tx: Prisma.TransactionClient,
   plan: PlanDevolucionesDemo,
   usuarioId: number,
+  empresaId: number,
 ): Promise<Map<string, number>> {
   const categoria = await tx.categoria.findUniqueOrThrow({
-    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: CATEGORIA } },
+    where: { empresaId_nombre: { empresaId, nombre: CATEGORIA } },
   });
   const ubicacion = await tx.ubicacion.findUniqueOrThrow({
-    where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...UBICACION } },
+    where: { empresaId_cuarto_caja: { empresaId, ...UBICACION } },
   });
   const variantes = new Map<string, number>();
   for (const datos of plan.productos) {
     const producto = await tx.producto.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         codigo: datos.codigo,
         nombre: datos.nombre,
         categoriaId: categoria.id,
@@ -350,7 +377,7 @@ async function crearProductos(
     });
     await tx.precio.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         productoId: producto.id,
         precio: datos.precio,
         vigenteDesde: plan.fechaPrecio,
@@ -360,7 +387,7 @@ async function crearProductos(
     for (const variante of datos.variantes) {
       const creada = await tx.variante.create({
         data: {
-          empresaId: EMPRESA_INICIAL_ID,
+          empresaId,
           productoId: producto.id,
           nombre: variante.nombre,
           codigo: variante.codigo,
@@ -384,10 +411,11 @@ async function crearPedido(
   numeroFactura: number,
   variantes: Map<string, number>,
   usuarios: UsuariosDemo,
+  empresaId: number,
 ): Promise<number> {
   const creado = await tx.pedido.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       numero,
       clienteId,
       creadoPorId: usuarios.encargadaId,
@@ -414,7 +442,7 @@ async function crearPedido(
   });
   const factura = await tx.factura.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       numero: numeroFactura,
       pedidoId: creado.id,
       fecha: pedido.fechaFactura,
@@ -427,7 +455,7 @@ async function crearPedido(
   for (const pago of pedido.pagos) {
     await tx.pago.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         facturaId: factura.id,
         monto: pago.monto,
         medio: 'transferencia',
@@ -448,7 +476,7 @@ async function crearPedido(
     }
     await tx.devolucion.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         pedidoDetalleId: detalle.id,
         cantidad: devolucion.cantidad,
         motivo: devolucion.motivo,
@@ -471,12 +499,14 @@ async function crearPedido(
 export async function sembrarDevolucionesDemo(
   tx: Prisma.TransactionClient,
   usuarios: UsuariosDemo,
+  empresaId = EMPRESA_INICIAL_ID,
+  ahora: Date = new Date(),
 ): Promise<void> {
-  const plan = generarDevolucionesDemo();
+  const plan = generarDevolucionesDemo(ahora, empresaId);
   const codigos = plan.productos.map(function (producto) {
     return producto.codigo;
   });
-  const existentes = await tx.producto.findMany({ where: { codigo: { in: codigos } } });
+  const existentes = await tx.producto.findMany({ where: { empresaId, codigo: { in: codigos } } });
   for (const producto of existentes) {
     const esperado = plan.productos.find(function (datos) {
       return datos.codigo === producto.codigo;
@@ -494,6 +524,7 @@ export async function sembrarDevolucionesDemo(
           return pedido.clave;
         }),
       },
+      empresaId,
     },
   });
   if (existentes.length === plan.productos.length && pedidosExistentes === plan.pedidos.length) {
@@ -510,17 +541,17 @@ export async function sembrarDevolucionesDemo(
     });
   });
   const variantesOcupadas = await tx.variante.findMany({
-    where: { codigo: { in: codigosVariante } },
+    where: { empresaId, codigo: { in: codigosVariante } },
   });
   if (variantesOcupadas.length > 0) {
     throw new Error(
       `El código de variante ${variantesOcupadas[0].codigo} ya está en uso; no se crearon las devoluciones de demostración.`,
     );
   }
-  const clientes = await resolverClientes(tx, plan.clientes);
-  const variantes = await crearProductos(tx, plan, usuarios.encargadaId);
-  let numeroFactura = await siguienteNumeroFactura(tx);
-  let numeroPedido = await siguienteNumeroSemilla(tx, 'pedidos');
+  const clientes = await resolverClientes(tx, plan.clientes, empresaId);
+  const variantes = await crearProductos(tx, plan, usuarios.encargadaId, empresaId);
+  let numeroFactura = await siguienteNumeroFactura(tx, empresaId);
+  let numeroPedido = await siguienteNumeroSemilla(tx, 'pedidos', empresaId);
   const pedidos: number[] = [];
   for (const pedido of plan.pedidos) {
     pedidos.push(
@@ -532,6 +563,7 @@ export async function sembrarDevolucionesDemo(
         numeroFactura,
         variantes,
         usuarios,
+        empresaId,
       ),
     );
     numeroFactura += 1;
@@ -540,7 +572,7 @@ export async function sembrarDevolucionesDemo(
   for (const movimiento of plan.movimientos) {
     await tx.movimientoInventario.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         varianteId: variantes.get(movimiento.variante) as number,
         usuarioId: usuarios.encargadaId,
         tipo: TipoMovimiento[movimiento.tipo],

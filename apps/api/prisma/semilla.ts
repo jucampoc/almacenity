@@ -348,7 +348,7 @@ async function sembrar() {
             duenoId: idsPorRol.get('dueno') as number,
           };
           await sembrarDemo(tx, usuariosDemo, new Date());
-          await sembrarDevolucionesDemo(tx, usuariosDemo);
+          await sembrarDevolucionesDemo(tx, usuariosDemo, EMPRESA_INICIAL_ID, new Date());
           await sembrarCobrosDemo(tx, usuariosDemo);
         }
         await imprimirResumen(tx);
