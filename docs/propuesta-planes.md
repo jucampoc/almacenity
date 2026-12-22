@@ -36,7 +36,7 @@ Los valores se cambian en un solo archivo: `apps/web/src/paginas/planes/planes.t
 
 Las fotos se guardan en WebP, con 1200 px de lado máximo y calidad 80; las de productos llevan además una miniatura de 300 px. El límite es compartido por toda la empresa. Los productos inactivos conservan sus fotos y también ocupan espacio.
 
-Las tarjetas de `/planes` muestran el límite de fotos igual que los demás, sin indicar que no se aplica; solo el aviso general dice que los precios y los límites son una propuesta. Para exigirlo hacen falta la medición con `npm run fotos:medir`, un valor aprobado y una migración nueva. Si la página se publica antes, hay que retirar ese límite o aclarar que no se aplica.
+Las tarjetas de `/planes` muestran el límite de fotos igual que los demás, sin indicar que no se aplica. Para exigirlo hacen falta la medición con `npm run fotos:medir`, un valor aprobado y una migración nueva. Si la página se publica antes, hay que retirar ese límite o aclarar que no se aplica.
 
 ## La modalidad anual todavía no existe en el sistema
 
@@ -66,7 +66,7 @@ Antes de ofrecerla hacen falta:
 2. Completar `CONTACTO_COMERCIAL` con el canal real: `{ canal: 'whatsapp', destino: '57…' }` o `{ canal: 'correo', destino: '…' }`.
 3. Resolver la modalidad anual o retirarla de la página, que hoy abre con ella seleccionada.
 4. Definir la condición de terminación anticipada y decidir dónde se publica, junto con el tratamiento de los excedentes. `/planes` muestra los límites de cada plan, pero no explica ninguna de las dos cosas.
-5. Cambiar `PLANES_APROBADOS` a `true`. Eso quita el aviso de precios de ejemplo y permite que los buscadores indexen la página.
+5. Cambiar `PLANES_APROBADOS` a `true`. Eso permite que los buscadores indexen la página. Mientras tanto, la página no avisa a quien la visita que los valores son provisionales ni que los planes todavía no se pueden contratar: no la publiques antes de aprobarlos.
 6. Cargar los mismos valores en la tabla `planes` con una migración propia, siguiendo la sección de planes de `preparacion-produccion.md`. La web no la lee ni la modifica: hay que mantener ambos iguales.
 
 ## Fuentes de los precios de referencia
