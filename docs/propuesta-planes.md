@@ -65,7 +65,7 @@ Antes de ofrecerla hacen falta:
 1. Aprobar por escrito los valores y actualizar `planes.ts`.
 2. Completar `CONTACTO_COMERCIAL` con el canal real: `{ canal: 'whatsapp', destino: '57…' }` o `{ canal: 'correo', destino: '…' }`.
 3. Resolver la modalidad anual o retirarla de la página, que hoy abre con ella seleccionada.
-4. Definir la condición de terminación anticipada en `apps/web/src/paginas/planes/contenido.ts`.
+4. Definir la condición de terminación anticipada y decidir dónde se publica, junto con el tratamiento de los excedentes. `/planes` muestra los límites de cada plan, pero no explica ninguna de las dos cosas.
 5. Cambiar `PLANES_APROBADOS` a `true`. Eso quita el aviso de precios de ejemplo y permite que los buscadores indexen la página.
 6. Cargar los mismos valores en la tabla `planes` con una migración propia, siguiendo la sección de planes de `preparacion-produccion.md`. La web no la lee ni la modifica: hay que mantener ambos iguales.
 

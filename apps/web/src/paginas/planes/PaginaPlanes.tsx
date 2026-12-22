@@ -7,7 +7,6 @@ import { AvisoProvisional } from './AvisoProvisional';
 import type { Modalidad } from './calculos';
 import { DESCRIPCION_PLANES, ENLACES_PLANES } from './contenido';
 import { PLANES, PLANES_APROBADOS, type ClavePlan } from './planes';
-import { SeccionLimites } from './SeccionLimites';
 import { SeccionSolicitud } from './SeccionSolicitud';
 import { SelectorModalidad } from './SelectorModalidad';
 import { TarjetaPlan } from './TarjetaPlan';
@@ -66,7 +65,6 @@ export function PaginaPlanes() {
             })}
           </ul>
         </section>
-        <SeccionLimites />
         <SeccionSolicitud
           plan={plan}
           modalidad={modalidad}
