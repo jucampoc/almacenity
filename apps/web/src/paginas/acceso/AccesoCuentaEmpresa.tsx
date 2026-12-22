@@ -31,6 +31,7 @@ export function AccesoCuentaEmpresa() {
   const [parametros] = useSearchParams();
   const estado = ubicacion.state as EstadoInicioSesion | null;
   const origen = estado?.origen ?? '/';
+  const origenDePlataforma = origen === '/plataforma' || origen.startsWith('/plataforma/');
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
   const googleVariasEmpresas = parametros.get('google') === 'empresa';
   const [identificador, asignarIdentificador] = useState('');
@@ -45,8 +46,12 @@ export function AccesoCuentaEmpresa() {
   if (cargando) {
     return <IndicadorCarga />;
   }
-  if (accesoOperador) {
-    return <AccesoPlataforma destinoFijo="/plataforma" />;
+  if (accesoOperador || parametros.get('operador') === 'google' || origenDePlataforma) {
+    return (
+      <AccesoPlataforma
+        destinoFijo={origenDePlataforma ? origen : '/plataforma'}
+      />
+    );
   }
   const sesionDeOtraEmpresa = empresaPedida !== '' && leerEmpresaPestana() !== empresaPedida;
   if (usuario && !enviando && !sesionDeOtraEmpresa) {
