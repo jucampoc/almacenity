@@ -13,7 +13,10 @@ import {
 export class OrigenPlataformaService {
   readonly origen: OrigenPlataforma | null;
 
-  constructor(configuracion: ConfigService, private readonly origenCentral: OrigenCentralService) {
+  constructor(
+    configuracion: ConfigService,
+    private readonly origenCentral: OrigenCentralService,
+  ) {
     const configurado = leerOrigenPlataforma(
       configuracion.get<string>(VARIABLE_ORIGEN_PLATAFORMA),
       configuracion.get<string>('NODE_ENV') === 'production',

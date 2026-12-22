@@ -669,7 +669,10 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
           <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
             {mutacion.isPending ? 'Guardando…' : 'Crear producto'}
           </button>
-          <Link to={puedeVerProductos ? '/productos' : RUTA_INICIO} className={CLASES_BOTON_SECUNDARIO}>
+          <Link
+            to={puedeVerProductos ? '/productos' : RUTA_INICIO}
+            className={CLASES_BOTON_SECUNDARIO}
+          >
             Cancelar
           </Link>
         </div>

@@ -359,8 +359,8 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         async function () {
           const app = await crearInstancia();
           async function entrar(telefono: string) {
-    return sesionCuentaE2e(app, telefono);
-  }
+            return sesionCuentaE2e(app, telefono);
+          }
           function cambiar(token: string) {
             return request(app.getHttpServer())
               .post('/api/seguridad/perfil/correo')

@@ -6,7 +6,18 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { RUTA_CONFIRMAR_REGISTRO } from '@almacenity/tipos';
-import type { CodigoResultadoEmitido, CondicionesRegistroCliente, EstadoPerfilCompra, EstadoPromociones, PaginaMisPedidos, PedidoCliente, ResultadoCompraTienda, TraspasoCompraConsumido, TraspasoCompraEmitido, VarianteCarrito } from '@almacenity/tipos';
+import type {
+  CodigoResultadoEmitido,
+  CondicionesRegistroCliente,
+  EstadoPerfilCompra,
+  EstadoPromociones,
+  PaginaMisPedidos,
+  PedidoCliente,
+  ResultadoCompraTienda,
+  TraspasoCompraConsumido,
+  TraspasoCompraEmitido,
+  VarianteCarrito,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';

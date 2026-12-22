@@ -32,11 +32,6 @@ import { RegistroAltas } from './registro-altas';
     }),
   ],
   providers: [RegistroAltas, RegistroPedidos, RegistroPedidosEmpleado],
-  exports: [
-    ThrottlerModule,
-    RegistroAltas,
-    RegistroPedidos,
-    RegistroPedidosEmpleado,
-  ],
+  exports: [ThrottlerModule, RegistroAltas, RegistroPedidos, RegistroPedidosEmpleado],
 })
 export class LimitesModule {}

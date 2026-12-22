@@ -6,7 +6,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { DetallePedidoEmpleado, ErrorLineasSinEmpacar, PaginaPedidosPorEmpacar, PedidoCliente, PedidoPorEmpacar } from '@almacenity/tipos';
+import type {
+  DetallePedidoEmpleado,
+  ErrorLineasSinEmpacar,
+  PaginaPedidosPorEmpacar,
+  PedidoCliente,
+  PedidoPorEmpacar,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';

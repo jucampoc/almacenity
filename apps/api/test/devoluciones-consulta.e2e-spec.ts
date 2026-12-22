@@ -4,7 +4,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { DetalleDevolucion, EstadoDevolucion, PaginaDevoluciones, Permiso } from '@almacenity/tipos';
+import type {
+  DetalleDevolucion,
+  EstadoDevolucion,
+  PaginaDevoluciones,
+  Permiso,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';

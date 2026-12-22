@@ -169,9 +169,7 @@ export function aResumen(usuario: UsuarioConRol): UsuarioResumen {
 
 @Injectable()
 export class SeguridadService {
-  constructor(
-    private readonly repositorio: SeguridadRepository,
-  ) {}
+  constructor(private readonly repositorio: SeguridadRepository) {}
 
   private guardarRechazo(empresaId: number): (rechazo: RechazoTelefono) => Promise<void> {
     const repositorio = this.repositorio;

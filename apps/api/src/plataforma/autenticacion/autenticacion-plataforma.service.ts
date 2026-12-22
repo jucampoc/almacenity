@@ -76,9 +76,9 @@ export class AutenticacionPlataformaService {
       !operador ||
       !operador.activo ||
       !operador.correoVerificado ||
-      !(await disponible(() =>
-        this.repositorio.permisos(operador.id, operador.versionCredencial),
-      )).includes(PERMISO_DESARROLLADOR_PLATAFORMA)
+      !(
+        await disponible(() => this.repositorio.permisos(operador.id, operador.versionCredencial))
+      ).includes(PERMISO_DESARROLLADOR_PLATAFORMA)
     ) {
       throw credencialesInvalidas();
     }

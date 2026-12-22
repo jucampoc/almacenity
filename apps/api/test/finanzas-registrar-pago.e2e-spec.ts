@@ -5,7 +5,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import type { EstadoFactura, EstadoPedido, Permiso, RespuestaRegistrarPago } from '@almacenity/tipos';
+import type {
+  EstadoFactura,
+  EstadoPedido,
+  Permiso,
+  RespuestaRegistrarPago,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';

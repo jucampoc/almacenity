@@ -157,7 +157,7 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
       },
     });
-    tokenDueno = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
+    tokenDueno = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO}001`);
     const identificador = `subdominio-${randomBytes(4).toString('hex')}`;
     const { rows } = await poolPropietario().query<{ id: number }>(
       `INSERT INTO empresas (nombre, identificador, actualizado_en)

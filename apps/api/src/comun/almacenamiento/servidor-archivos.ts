@@ -95,13 +95,7 @@ export class ServidorArchivos {
       });
       return;
     }
-    this.enviar(
-      analizada.clave,
-      `private, max-age=${restantes}`,
-      peticion,
-      respuesta,
-      siguiente,
-    );
+    this.enviar(analizada.clave, `private, max-age=${restantes}`, peticion, respuesta, siguiente);
   }
 
   private enviar(

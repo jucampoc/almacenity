@@ -104,7 +104,7 @@ describe('Subdominio obligatorio en las rutas privadas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA, 4),
       },
     });
-    token = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
+    token = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO}001`);
   });
 
   afterEach(async function () {

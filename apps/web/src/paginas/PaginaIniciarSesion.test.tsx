@@ -17,14 +17,17 @@ vi.mock('../sesion/useSesion', function () {
 });
 
 vi.mock('../componentes/cuentas/EntrarConGoogle', function () {
-  return { EntrarConGoogle: function () { return null; } };
+  return {
+    EntrarConGoogle: function () {
+      return null;
+    },
+  };
 });
 
 function renderizar() {
-  const router = createMemoryRouter(
-    [{ path: '/iniciar-sesion', Component: PaginaIniciarSesion }],
-    { initialEntries: ['/iniciar-sesion?destino=%2Fplataforma'] },
-  );
+  const router = createMemoryRouter([{ path: '/iniciar-sesion', Component: PaginaIniciarSesion }], {
+    initialEntries: ['/iniciar-sesion?destino=%2Fplataforma'],
+  });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RouterProvider router={router} />
@@ -43,5 +46,4 @@ describe('PaginaIniciarSesion', function () {
     );
     expect(screen.queryByLabelText('Código de empresa')).not.toBeInTheDocument();
   });
-
 });

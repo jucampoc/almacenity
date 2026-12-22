@@ -71,4 +71,3 @@ export interface ConfiguracionPublica {
   compraCentral: EstadoCompraCentral;
   entradaCentral?: string;
 }
-

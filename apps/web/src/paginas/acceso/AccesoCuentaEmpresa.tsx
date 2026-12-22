@@ -43,19 +43,13 @@ export function AccesoCuentaEmpresa() {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
-  const [accesoOperador, asignarAccesoOperador] = useState(
-    parametros.get('operador') === 'google',
-  );
+  const [accesoOperador, asignarAccesoOperador] = useState(parametros.get('operador') === 'google');
 
   if (cargando) {
     return <IndicadorCarga />;
   }
   if (accesoOperador || parametros.get('operador') === 'google' || origenDePlataforma) {
-    return (
-      <AccesoPlataforma
-        destinoFijo={origenDePlataforma ? origen : '/plataforma'}
-      />
-    );
+    return <AccesoPlataforma destinoFijo={origenDePlataforma ? origen : '/plataforma'} />;
   }
   const sesionDeOtraEmpresa = empresaPedida !== '' && leerEmpresaPestana() !== empresaPedida;
   if (usuario && !enviando && !sesionDeOtraEmpresa) {
@@ -182,10 +176,7 @@ export function AccesoCuentaEmpresa() {
         </form>
         {!esCorreoDeOperador(identificador) && (
           <div className="mt-4">
-            <EntrarConGoogle
-              origen={origen}
-              deshabilitado={enviando}
-            />
+            <EntrarConGoogle origen={origen} deshabilitado={enviando} />
           </div>
         )}
         <Link

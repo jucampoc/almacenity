@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  Patch,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Put, Query } from '@nestjs/common';
 import { SesionCuenta } from '../comun/decoradores/sesion-cuenta.decorator';
 import { SoloSesion } from '../comun/decoradores/solo-sesion.decorator';
 import type { PerfilPropio, UsuarioResumen } from '@almacenity/tipos';

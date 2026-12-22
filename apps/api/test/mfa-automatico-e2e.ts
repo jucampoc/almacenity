@@ -127,12 +127,7 @@ const asercionOriginal = (Test.prototype as unknown as { assert: Asercion }).ass
   const cuerpo = respuesta?.body as { mfa?: IngresoPendiente; codigoEmpresa?: string } | undefined;
   const ruta = prueba.method === 'POST' ? rutaDe(prueba.url) : '';
   const central = ruta === RUTA_ENTRADA_CENTRAL || ruta === RUTA_ACTIVACION;
-  if (
-    !activo ||
-    !cuerpo?.mfa ||
-    respuesta.status !== 200 ||
-    !central
-  ) {
+  if (!activo || !cuerpo?.mfa || respuesta.status !== 200 || !central) {
     asercionOriginal.call(prueba, error, respuesta, fn);
     return;
   }

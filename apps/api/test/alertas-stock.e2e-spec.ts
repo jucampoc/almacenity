@@ -3,7 +3,12 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { AlertaStock, MovimientoRegistrado, ResumenAlertas, VarianteResumen } from '@almacenity/tipos';
+import type {
+  AlertaStock,
+  MovimientoRegistrado,
+  ResumenAlertas,
+  VarianteResumen,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { Prisma } from './../src/generated/prisma/client';

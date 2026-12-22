@@ -652,8 +652,7 @@ export async function ejecutarCli(entorno: EntornoCli): Promise<number> {
       solicitud.comando === 'crear' || solicitud.comando === 'reenviar-verificacion'
         ? {
             origen: validarOrigenPlataforma(
-              entorno.variables['CENTRAL_ORIGEN'] ??
-                entorno.variables[VARIABLE_ORIGEN_PLATAFORMA],
+              entorno.variables['CENTRAL_ORIGEN'] ?? entorno.variables[VARIABLE_ORIGEN_PLATAFORMA],
             ),
             canal: entorno.crearCanal(),
           }

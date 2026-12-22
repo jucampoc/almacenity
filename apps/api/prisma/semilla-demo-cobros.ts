@@ -338,10 +338,7 @@ function clavesPagos(plan: PlanCobrosDemo): string[] {
   });
 }
 
-function siguienteNumeroFactura(
-  tx: Prisma.TransactionClient,
-  empresaId: number,
-): Promise<number> {
+function siguienteNumeroFactura(tx: Prisma.TransactionClient, empresaId: number): Promise<number> {
   return siguienteNumeroSemilla(tx, 'facturas', empresaId);
 }
 

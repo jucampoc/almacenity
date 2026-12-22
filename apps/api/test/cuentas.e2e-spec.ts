@@ -5,7 +5,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { PaginaSolicitudesInvitacion, SolicitudInvitacionResumen, UsuarioResumen } from '@almacenity/tipos';
+import type {
+  PaginaSolicitudesInvitacion,
+  SolicitudInvitacionResumen,
+  UsuarioResumen,
+} from '@almacenity/tipos';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
@@ -318,8 +322,12 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
         })
         .expect(201);
 
-      const entrada = await entrarCentral(app, codigoEmpresa, nombreUsuario.toUpperCase(), contrasenaInicial)
-        .expect(200);
+      const entrada = await entrarCentral(
+        app,
+        codigoEmpresa,
+        nombreUsuario.toUpperCase(),
+        contrasenaInicial,
+      ).expect(200);
       expect(entrada.body).toEqual(expect.objectContaining({ codigoEmpresa }));
       const sesion = {
         cookie: cookieDeSesionCentral(entrada) as string,

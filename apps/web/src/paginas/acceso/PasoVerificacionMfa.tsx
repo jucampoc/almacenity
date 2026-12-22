@@ -154,7 +154,6 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
     descartarIngresoMfa();
   }
 
-
   const ingresoToken = token;
   let contenido;
   if (errorEstado) {

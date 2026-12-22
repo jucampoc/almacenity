@@ -7,7 +7,6 @@ import { SeguridadController } from './seguridad.controller';
 import { SeguridadModule } from './seguridad.module';
 import { SeguridadService } from './seguridad.service';
 
-
 describe('SeguridadModule', function () {
   let modulo: TestingModule;
 
@@ -43,4 +42,3 @@ describe('SeguridadModule', function () {
     );
   });
 });
-

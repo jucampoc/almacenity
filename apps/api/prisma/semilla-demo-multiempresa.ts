@@ -84,10 +84,13 @@ async function principal(): Promise<void> {
         await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(empresa.id)}, true)`;
         return sembrarCuentasDemo(tx, empresa.id, cuentas);
       });
-      await prisma.$transaction(async function (tx) {
-        await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(empresa.id)}, true)`;
-        await sembrarDatosEmpresa(tx, empresa.id, cuentasSembradas);
-      }, { timeout: 120_000 });
+      await prisma.$transaction(
+        async function (tx) {
+          await tx.$executeRaw`SELECT set_config('app.empresa_id', ${String(empresa.id)}, true)`;
+          await sembrarDatosEmpresa(tx, empresa.id, cuentasSembradas);
+        },
+        { timeout: 120_000 },
+      );
       console.log(`Empresa ${datos.nombre} (${empresa.identificador}):`);
       console.table(
         cuentasSembradas.map(function ({ rol, nombreUsuario, creada }) {

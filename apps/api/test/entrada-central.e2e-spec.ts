@@ -349,7 +349,13 @@ describe('Inicio de sesión central (e2e)', function () {
     it('el encabezado solo elige la cookie: sin cookie o con token heredado no autoriza', async function () {
       const cuenta = await crearCuenta(empresas.a.id);
       await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, []).expect(401);
-      await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, [], 'token-heredado-retirado').expect(401);
+      await pedir(
+        'get',
+        '/api/seguridad/perfil',
+        empresas.a.codigo,
+        [],
+        'token-heredado-retirado',
+      ).expect(401);
       await pedir('get', '/api/seguridad/perfil', null, [], 'token-heredado-retirado').expect(401);
     });
 

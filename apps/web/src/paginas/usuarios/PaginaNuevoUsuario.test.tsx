@@ -13,7 +13,11 @@ import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
-  return { ...original, crearUsuarioConCredenciales: vi.fn(), listarSolicitudesInvitacion: vi.fn() };
+  return {
+    ...original,
+    crearUsuarioConCredenciales: vi.fn(),
+    listarSolicitudesInvitacion: vi.fn(),
+  };
 });
 
 vi.mock('../../api/roles', async function (importarOriginal) {
@@ -139,9 +143,7 @@ describe('PaginaNuevoUsuario', function () {
     await usuario.type(screen.getByLabelText('Teléfono (opcional)'), '3990003001');
     await usuario.click(screen.getByRole('button', { name: 'Crear empleado' }));
 
-    expect(crearSimulado).toHaveBeenCalledWith(
-      expect.objectContaining({ telefono: '3990003001' }),
-    );
+    expect(crearSimulado).toHaveBeenCalledWith(expect.objectContaining({ telefono: '3990003001' }));
   });
 
   it('un rol que ya no existe o es de otra empresa muestra el 400 y conserva el formulario', async function () {

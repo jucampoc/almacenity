@@ -1,9 +1,6 @@
 import type { AceptacionesAcceso, TextoLegal } from './cuentas.js';
 import type { Permiso } from './permisos.js';
-import type {
-  ClaseUsuario,
-  RespuestaEntradaCentral,
-} from './seguridad.js';
+import type { ClaseUsuario, RespuestaEntradaCentral } from './seguridad.js';
 
 export const CABECERA_INGRESO_MFA = 'X-Almacenity-Mfa';
 export const PERMISO_ADMINISTRADOR_TIENDA: Permiso = 'empleados.gestionar';

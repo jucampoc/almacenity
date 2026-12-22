@@ -19,4 +19,3 @@ export class ConfiguracionController {
     return this.servicio.obtenerPublica(empresa);
   }
 }
-

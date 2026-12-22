@@ -5,7 +5,15 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import { PERMISOS, PERMISOS_ROL_PREDETERMINADO, type CatalogoPermisos, type PaginaHistorialPermisos, type PedidoCliente, type PermisosUsuario, type PerfilUsuario } from '@almacenity/tipos';
+import {
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+  type CatalogoPermisos,
+  type PaginaHistorialPermisos,
+  type PedidoCliente,
+  type PermisosUsuario,
+  type PerfilUsuario,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { cambiarUsuarioComoDesarrollador } from './acceso-desarrollador';

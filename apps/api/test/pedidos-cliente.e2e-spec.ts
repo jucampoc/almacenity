@@ -5,7 +5,13 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { ErrorPrecioCambiado, ErrorStockInsuficiente, LineaSolicitudPedido, PedidoCliente, VarianteCarrito } from '@almacenity/tipos';
+import type {
+  ErrorPrecioCambiado,
+  ErrorStockInsuficiente,
+  LineaSolicitudPedido,
+  PedidoCliente,
+  VarianteCarrito,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { entrarComoClienteE2e } from './cliente-e2e';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';

@@ -435,9 +435,7 @@ async function resolverCategorias(
     });
     ids.set(
       nombre,
-      existente
-        ? existente.id
-        : (await tx.categoria.create({ data: { empresaId, nombre } })).id,
+      existente ? existente.id : (await tx.categoria.create({ data: { empresaId, nombre } })).id,
     );
   }
   return ids;
@@ -462,9 +460,7 @@ async function resolverUbicaciones(
     }
     ids.set(
       `${datos.cuarto}|${datos.caja}`,
-      existente
-        ? existente.id
-        : (await tx.ubicacion.create({ data: { ...datos, empresaId } })).id,
+      existente ? existente.id : (await tx.ubicacion.create({ data: { ...datos, empresaId } })).id,
     );
   }
   return ids;
@@ -517,11 +513,11 @@ export async function sembrarInventarioDemo(
     return producto.codigo;
   });
   const existentes = new Map(
-    (
-      await tx.producto.findMany({ where: { empresaId, codigo: { in: codigos } } })
-    ).map(function (producto) {
-      return [producto.codigo, producto.nombre] as const;
-    }),
+    (await tx.producto.findMany({ where: { empresaId, codigo: { in: codigos } } })).map(
+      function (producto) {
+        return [producto.codigo, producto.nombre] as const;
+      },
+    ),
   );
   for (const producto of plan.productos) {
     const nombre = existentes.get(producto.codigo);

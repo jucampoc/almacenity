@@ -3,7 +3,11 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { MovimientoHistorial, MovimientoRegistrado, PaginaMovimientos } from '@almacenity/tipos';
+import type {
+  MovimientoHistorial,
+  MovimientoRegistrado,
+  PaginaMovimientos,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { fechaEnZona, inicioDelDia } from './../src/comun/fechas/zona-horaria';

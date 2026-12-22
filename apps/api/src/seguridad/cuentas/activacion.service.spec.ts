@@ -262,7 +262,6 @@ describe('ActivacionService', function () {
       expect(realizada.cookie).toBeNull();
       expect(realizada.respuesta).toMatchObject({ codigoEmpresa: 'bodega', mfa: { token: '4.t' } });
     });
-
   });
 
   describe('resolverPendiente', function () {

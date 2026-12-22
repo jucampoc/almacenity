@@ -281,13 +281,9 @@ export function generarDevolucionesDemo(
   empresaId = EMPRESA_INICIAL_ID,
 ): PlanDevolucionesDemo {
   const hoy = fechaEnZona(ahora);
-  const fechaPrimerPedido = new Date(
-    inicioDelDia(sumarDias(hoy, -40)).getTime() + 14 * HORA_MS,
-  );
+  const fechaPrimerPedido = new Date(inicioDelDia(sumarDias(hoy, -40)).getTime() + 14 * HORA_MS);
   const fechaPrecio = inicioDelDia(sumarDias(hoy, -60));
-  const fechaEntrada = new Date(
-    inicioDelDia(sumarDias(hoy, -50)).getTime() + 14 * HORA_MS,
-  );
+  const fechaEntrada = new Date(inicioDelDia(sumarDias(hoy, -50)).getTime() + 14 * HORA_MS);
   const clientes = generarDemo(fechaPrimerPedido, empresaId).clientes.map(function (cliente) {
     return { nombre: cliente.nombre, telefono: cliente.telefono };
   });

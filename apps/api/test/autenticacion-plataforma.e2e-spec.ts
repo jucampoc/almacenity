@@ -135,7 +135,7 @@ describe('Inicio de sesión de plataforma y guard exclusivo (e2e)', function () 
         contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
       },
     });
-    tokenEmpresa = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO);
+    tokenEmpresa = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO}001`);
   });
 
   afterAll(async function () {

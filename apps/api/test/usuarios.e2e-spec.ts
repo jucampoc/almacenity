@@ -94,9 +94,11 @@ describe('Usuarios (e2e)', function () {
     }
 
     tokenDueno = await sesionCuentaE2e(app, TELEFONO_DUENO);
-    idDueno = (await prisma.usuario.findUniqueOrThrow({
-      where: usuarioDeEmpresaInicial(TELEFONO_DUENO),
-    })).id;
+    idDueno = (
+      await prisma.usuario.findUniqueOrThrow({
+        where: usuarioDeEmpresaInicial(TELEFONO_DUENO),
+      })
+    ).id;
     tokenEncargada = await sesionCuentaE2e(app, '3000000001');
   });
 

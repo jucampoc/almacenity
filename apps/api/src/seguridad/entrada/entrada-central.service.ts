@@ -102,7 +102,10 @@ export class EntradaCentralService {
     const esUsuarioCompuesto = !solicitud.codigoEmpresa && separadorCompuesto > 0;
     const esCorreo = !esUsuarioCompuesto && identificadorOriginal.includes('@');
     const sufijoEmpresa = esUsuarioCompuesto
-      ? identificadorOriginal.slice(separadorCompuesto + 1).trim().toLowerCase()
+      ? identificadorOriginal
+          .slice(separadorCompuesto + 1)
+          .trim()
+          .toLowerCase()
       : '';
     const identificador = esUsuarioCompuesto
       ? (normalizarNombreUsuarioCuenta(identificadorOriginal.slice(0, separadorCompuesto)) ?? '')

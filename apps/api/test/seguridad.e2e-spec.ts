@@ -8,7 +8,9 @@ describe('rutas heredadas de autenticación', function () {
   let app: NestExpressApplication;
 
   beforeAll(async function () {
-    const modulo: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const modulo: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();

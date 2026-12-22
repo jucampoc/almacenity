@@ -7,7 +7,16 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import { ambitoDe, PERMISOS, PERMISOS_ROL_PREDETERMINADO, requiereMfa, type CatalogoPermisos, type PerfilUsuario, type Permiso, type RolPredeterminado } from '@almacenity/tipos';
+import {
+  ambitoDe,
+  PERMISOS,
+  PERMISOS_ROL_PREDETERMINADO,
+  requiereMfa,
+  type CatalogoPermisos,
+  type PerfilUsuario,
+  type Permiso,
+  type RolPredeterminado,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion, PREFIJO_API } from './../src/comun/configurar-aplicacion';
 import { CLAVE_PERMISOS, CLAVE_PERMISOS_TODOS } from './../src/comun/decoradores/permiso.decorator';

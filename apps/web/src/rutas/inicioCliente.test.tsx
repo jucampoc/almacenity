@@ -21,11 +21,7 @@ import {
   TOALLA_CATALOGO,
 } from '../pruebas/catalogo';
 import { crearPaginaPedidos } from '../pruebas/pedidos';
-import {
-  crearPerfil,
-  type UsuarioDePrueba,
-  type RolDePrueba,
-} from '../pruebas/sesion';
+import { crearPerfil, type UsuarioDePrueba, type RolDePrueba } from '../pruebas/sesion';
 import { guardarEmpresaPestana, leerEmpresaPestana } from '../sesion/almacenamiento';
 
 vi.mock('../paginas/portada/useAnimacionesPortada', function () {

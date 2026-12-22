@@ -11,7 +11,14 @@ import { hash } from 'bcryptjs';
 import pg, { type DatabaseError } from 'pg';
 import sharp from 'sharp';
 import request from 'supertest';
-import type { EmpresaPlataforma, PeriodoPorCobrar, ProductoDetalle, EstadoCorreoCobros, ResultadoCobroSuscripcion, SuscripcionHistorial } from '@almacenity/tipos';
+import type {
+  EmpresaPlataforma,
+  PeriodoPorCobrar,
+  ProductoDetalle,
+  EstadoCorreoCobros,
+  ResultadoCobroSuscripcion,
+  SuscripcionHistorial,
+} from '@almacenity/tipos';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { AppModule } from './../src/app.module';

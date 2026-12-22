@@ -332,9 +332,7 @@ async function sembrarClientesDemo(
       where: { empresaId, telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
     });
     ids.push(
-      existente
-        ? existente.id
-        : (await tx.cliente.create({ data: { ...datos, empresaId } })).id,
+      existente ? existente.id : (await tx.cliente.create({ data: { ...datos, empresaId } })).id,
     );
   }
   return ids;
@@ -429,10 +427,7 @@ async function sembrarProductosDemo(
   return ids;
 }
 
-function siguienteNumeroFactura(
-  tx: Prisma.TransactionClient,
-  empresaId: number,
-): Promise<number> {
+function siguienteNumeroFactura(tx: Prisma.TransactionClient, empresaId: number): Promise<number> {
   return siguienteNumeroSemilla(tx, 'facturas', empresaId);
 }
 

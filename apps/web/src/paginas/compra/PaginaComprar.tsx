@@ -289,8 +289,7 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
     return <ErroresApi error={variantes.error} />;
   }
   const lineas = lineasDeCompra(compra.lineas, variantes.data);
-  const sesionDeEstaTienda =
-    usuario !== null && leerEmpresaPestana() === compra.codigoEmpresa;
+  const sesionDeEstaTienda = usuario !== null && leerEmpresaPestana() === compra.codigoEmpresa;
   const rutaRetorno = `${RUTA_COMPRA_CENTRAL}?${PARAMETRO_EMPRESA_ENLACE}=${encodeURIComponent(compra.codigoEmpresa)}`;
 
   let etapa: ReactNode;

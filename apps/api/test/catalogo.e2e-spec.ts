@@ -3,7 +3,13 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import { PERMISOS_ROL_PREDETERMINADO, type Categoria, type PaginaCatalogo, type ProductoCatalogoDetalle, type VarianteCarrito } from '@almacenity/tipos';
+import {
+  PERMISOS_ROL_PREDETERMINADO,
+  type Categoria,
+  type PaginaCatalogo,
+  type ProductoCatalogoDetalle,
+  type VarianteCarrito,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { puedeVerCostos } from './../src/comun/permisos/permisos';

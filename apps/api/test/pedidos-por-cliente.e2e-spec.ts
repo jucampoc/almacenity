@@ -4,7 +4,16 @@ import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { ClienteResumen, ErrorPrecioCambiado, ErrorStockInsuficiente, LineaSolicitudPedido, PaginaClientes, PaginaMisPedidos, PedidoConCliente, VarianteCarrito } from '@almacenity/tipos';
+import type {
+  ClienteResumen,
+  ErrorPrecioCambiado,
+  ErrorStockInsuficiente,
+  LineaSolicitudPedido,
+  PaginaClientes,
+  PaginaMisPedidos,
+  PedidoConCliente,
+  VarianteCarrito,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';

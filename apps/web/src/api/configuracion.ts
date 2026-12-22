@@ -8,4 +8,3 @@ export const clavesConfiguracion = {
 export function obtenerConfiguracionPublica(): Promise<ConfiguracionPublica> {
   return solicitar<ConfiguracionPublica>('/configuracion/publica');
 }
-

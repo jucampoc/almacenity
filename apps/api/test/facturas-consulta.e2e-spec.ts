@@ -5,7 +5,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
-import type { ClienteFiltroFacturas, DetalleFacturaInterna, DetallePedidoEmpleado, FacturaEmpleado, PaginaFacturas } from '@almacenity/tipos';
+import type {
+  ClienteFiltroFacturas,
+  DetalleFacturaInterna,
+  DetallePedidoEmpleado,
+  FacturaEmpleado,
+  PaginaFacturas,
+} from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { buscarClaves, clavesConCosto } from './detector-claves';

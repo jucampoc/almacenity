@@ -75,6 +75,7 @@ interface Empresa {
 interface Cuenta {
   id: number;
   correo: string;
+  telefono: string;
   empresa: Empresa;
 }
 
@@ -133,10 +134,11 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
     correo = `cuenta.${sufijo()}@prueba.co`,
   ): Promise<Cuenta> {
     telefonos += 1;
+    const telefono = `3990197${String(telefonos).padStart(3, '0')}`;
     const { id } = await clientePropietario().usuario.create({
       data: {
         nombre: 'Cuenta ficticia de Google',
-        telefono: `3990197${String(telefonos).padStart(3, '0')}`,
+        telefono,
         correo,
         ...(await asignacionDeRol(rol, de.id)),
         contrasenaHash: hash,
@@ -146,7 +148,7 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
       'UPDATE usuarios SET correo_verificado_en = now() WHERE id = $1',
       [id],
     );
-    return { id, correo, empresa: de };
+    return { id, correo, telefono, empresa: de };
   }
 
   async function abrir(cuenta: Cuenta): Promise<Abierta> {
@@ -249,7 +251,7 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
   }
 
   async function tokenHeredado(cuenta: Cuenta): Promise<string> {
-    return sesionCuentaE2e(app, string);
+    return sesionCuentaE2e(app, cuenta.telefono);
   }
 
   function perfilHeredado(cuenta: Cuenta, token: string) {
@@ -269,146 +271,147 @@ describe('Google en las cuentas de empresa, D109 (e2e)', function () {
   }
 
   function restablecer(cuenta: Cuenta, token: string, contrasena = CLAVE_NUEVA) {
-    return peticionCentral(app, 'post
-    return sesionCuentaE2e(app, string);
-  }],
-      ['exp', { declaraciones: { iat: 1_700_000_000, exp: 1_700_000_100 } }],
-      ['nonce', { declaraciones: { nonce: 'otro' } }],
-    ])(
-      'rechaza un token con %s incorrecto aunque el sub esté vinculado',
-      async function (_caso, opciones) {
-        const cuenta = await abrir(await crearCuenta());
-        const sub = nuevoSub();
-        await vincular(cuenta, sub);
-        esperarRechazo(await entrarConGoogle(sub, empresa, opciones));
-        expect((await entrarConGoogle(sub)).status).toBe(200);
-      },
-    );
-
-    it('el state se usa una vez, solo en el navegador que empezó y solo con su cookie', async function () {
-      const cuenta = await abrir(await crearCuenta());
-      const sub = nuevoSub();
-      await vincular(cuenta, sub);
-      const victima = await idaEntrada();
-      const atacante = await idaEntrada();
-      const consulta = google.autorizar(atacante.url, sub);
-      const canjes = google.canjes;
-      await volver(consulta).expect(303);
-      await volver(consulta, victima.cookie).expect(303);
-      await volver(consulta.replace(/state=[^&]+/, 'state=otro'), atacante.cookie).expect(303);
-      await volver('', atacante.cookie).expect(303);
-      expect(google.canjes).toBe(canjes);
-      esperarRechazo(await completarEntrada(victima));
-
-      await volver(consulta, atacante.cookie).expect(303);
-      expect(google.canjes).toBe(canjes + 1);
-      await volver(google.autorizar(atacante.url, sub), atacante.cookie).expect(303);
-      expect(google.canjes).toBe(canjes + 1);
-      esperarRechazo(await completarEntrada(atacante, empresa, victima.cookie));
-      expect((await completarEntrada(atacante)).status).toBe(200);
-      esperarRechazo(await completarEntrada(atacante));
+    return peticionCentral(app, 'post', '/api/seguridad/restablecimiento/completar').send({
+      codigoEmpresa: cuenta.empresa.codigo,
+      token,
+      contrasena,
     });
+  }
 
-    it('un intento vencido no sirve y el siguiente lo borra', async function () {
+  it.each([
+    ['exp', { declaraciones: { iat: 1_700_000_000, exp: 1_700_000_100 } }],
+    ['nonce', { declaraciones: { nonce: 'otro' } }],
+  ])(
+    'rechaza un token con %s incorrecto aunque el sub esté vinculado',
+    async function (_caso, opciones) {
       const cuenta = await abrir(await crearCuenta());
       const sub = nuevoSub();
       await vincular(cuenta, sub);
-      const ida = await idaEntrada();
-      await volverDeGoogle(ida, sub);
-      await poolPropietario().query(`
+      esperarRechazo(await entrarConGoogle(sub, empresa, opciones));
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+    },
+  );
+
+  it('el state se usa una vez, solo en el navegador que empezó y solo con su cookie', async function () {
+    const cuenta = await abrir(await crearCuenta());
+    const sub = nuevoSub();
+    await vincular(cuenta, sub);
+    const victima = await idaEntrada();
+    const atacante = await idaEntrada();
+    const consulta = google.autorizar(atacante.url, sub);
+    const canjes = google.canjes;
+    await volver(consulta).expect(303);
+    await volver(consulta, victima.cookie).expect(303);
+    await volver(consulta.replace(/state=[^&]+/, 'state=otro'), atacante.cookie).expect(303);
+    await volver('', atacante.cookie).expect(303);
+    expect(google.canjes).toBe(canjes);
+    esperarRechazo(await completarEntrada(victima));
+
+    await volver(consulta, atacante.cookie).expect(303);
+    expect(google.canjes).toBe(canjes + 1);
+    await volver(google.autorizar(atacante.url, sub), atacante.cookie).expect(303);
+    expect(google.canjes).toBe(canjes + 1);
+    esperarRechazo(await completarEntrada(atacante, empresa, victima.cookie));
+    expect((await completarEntrada(atacante)).status).toBe(200);
+    esperarRechazo(await completarEntrada(atacante));
+  });
+
+  it('un intento vencido no sirve y el siguiente lo borra', async function () {
+    const cuenta = await abrir(await crearCuenta());
+    const sub = nuevoSub();
+    await vincular(cuenta, sub);
+    const ida = await idaEntrada();
+    await volverDeGoogle(ida, sub);
+    await poolPropietario().query(`
         DO $$ BEGIN
           ALTER TABLE intentos_google_cuenta DISABLE TRIGGER USER;
           UPDATE intentos_google_cuenta SET creado_en = creado_en - interval '11 minutes',
             vence_en = vence_en - interval '11 minutes' WHERE empresa_id = ${empresa.id};
           ALTER TABLE intentos_google_cuenta ENABLE TRIGGER USER;
         END $$`);
-      esperarRechazo(await completarEntrada(ida));
-      await idaEntrada();
-      const { rows } = await poolPropietario().query(
-        'SELECT sujeto FROM intentos_google_cuenta WHERE empresa_id = $1',
-        [empresa.id],
-      );
-      expect(rows).toEqual([{ sujeto: null }]);
-    });
+    esperarRechazo(await completarEntrada(ida));
+    await idaEntrada();
+    const { rows } = await poolPropietario().query(
+      'SELECT sujeto FROM intentos_google_cuenta WHERE empresa_id = $1',
+      [empresa.id],
+    );
+    expect(rows).toEqual([{ sujeto: null }]);
+  });
 
-    it('pide las aceptaciones vigentes antes de la sesión y las guarda con el mismo intento', async function () {
-      const cuenta = await abrir(await crearCuenta());
-      const sub = nuevoSub();
-      await vincular(cuenta, sub);
-      await poolPropietario().query(`
+  it('pide las aceptaciones vigentes antes de la sesión y las guarda con el mismo intento', async function () {
+    const cuenta = await abrir(await crearCuenta());
+    const sub = nuevoSub();
+    await vincular(cuenta, sub);
+    await poolPropietario().query(`
         DO $$ BEGIN
           ALTER TABLE aceptaciones_cuenta DISABLE TRIGGER USER;
           DELETE FROM aceptaciones_cuenta WHERE usuario_id = ${cuenta.id};
           ALTER TABLE aceptaciones_cuenta ENABLE TRIGGER USER;
         END $$`);
-      const ida = await idaEntrada();
-      await volverDeGoogle(ida, sub);
-      const falta = await completarEntrada(ida).expect(409);
-      expect((falta.body as { codigo: string }).codigo).toBe('aceptaciones_pendientes');
-      expect(cookiesDe(falta)).toEqual([]);
-      const aceptada = await peticionCentral(app, 'post', `${RUTA}/entrada/completar`)
-        .set('Cookie', ida.cookie)
-        .send({
-          intento: ida.intento,
-          codigoEmpresa: empresa.codigo,
-          aceptaciones: ACEPTACIONES_E2E,
-        });
-      expect(aceptada.status).toBe(200);
-      expect(cookieDeSesionCentral(aceptada)).not.toBeNull();
-    });
-
-    it('respeta el máximo de cinco sesiones y el bloqueo por fallos de contraseña', async function () {
-      const cuenta = await crearCuenta();
-      await aceptarTextosE2e(cuenta.id);
-      const abierta = await abrir(cuenta);
-      const sub = nuevoSub();
-      await vincular(abierta, sub);
-      for (let numero = 0; numero < 4; numero += 1) {
-        expect((await entrarConGoogle(sub)).status).toBe(200);
-      }
-      const sexta = await entrarConGoogle(sub);
-      expect(sexta.status).toBe(409);
-      expect(cookiesDe(sexta)).toEqual([]);
-      await peticionCentral(
-        app,
-        'post',
-        '/api/seguridad/sesiones/cerrar-otras',
-        abierta.sesion,
-      ).expect(200);
-      await poolPropietario().query('DELETE FROM limites_plataforma');
-      const estados: number[] = [];
-      for (let numero = 0; numero < 6; numero += 1) {
-        estados.push(
-          (await entrarCentral(app, empresa.codigo, cuenta.correo, 'otra-clave')).status,
-        );
-      }
-      expect(estados).toContain(429);
-      const bloqueada = await entrarConGoogle(sub);
-      expect(bloqueada.status).toBe(429);
-      expect(cookiesDe(bloqueada)).toEqual([]);
-    });
-
-    it('solo funciona en el origen central', async function () {
-      const datos = { codigoEmpresa: empresa.codigo };
-      await request(app.getHttpServer())
-        .post(`${RUTA}/entrada`)
-        .set('Host', hostDeEmpresa(empresa.codigo))
-        .set('Origin', ORIGEN_CENTRAL_E2E)
-        .send(datos)
-        .expect(404);
-      await request(app.getHttpServer())
-        .post(`${RUTA}/entrada`)
-        .set('Host', HOST_CENTRAL_E2E)
-        .set('Origin', 'https://otro.prueba')
-        .send(datos)
-        .expect(403);
-      await request(app.getHttpServer())
-        .get(`${RUTA}/retorno?state=x&code=y`)
-        .set('Host', hostDeEmpresa(empresa.codigo))
-        .expect(404);
-    });
+    const ida = await idaEntrada();
+    await volverDeGoogle(ida, sub);
+    const falta = await completarEntrada(ida).expect(409);
+    expect((falta.body as { codigo: string }).codigo).toBe('aceptaciones_pendientes');
+    expect(cookiesDe(falta)).toEqual([]);
+    const aceptada = await peticionCentral(app, 'post', `${RUTA}/entrada/completar`)
+      .set('Cookie', ida.cookie)
+      .send({
+        intento: ida.intento,
+        codigoEmpresa: empresa.codigo,
+        aceptaciones: ACEPTACIONES_E2E,
+      });
+    expect(aceptada.status).toBe(200);
+    expect(cookieDeSesionCentral(aceptada)).not.toBeNull();
   });
 
+  it('respeta el máximo de cinco sesiones y el bloqueo por fallos de contraseña', async function () {
+    const cuenta = await crearCuenta();
+    await aceptarTextosE2e(cuenta.id);
+    const abierta = await abrir(cuenta);
+    const sub = nuevoSub();
+    await vincular(abierta, sub);
+    for (let numero = 0; numero < 4; numero += 1) {
+      expect((await entrarConGoogle(sub)).status).toBe(200);
+    }
+    const sexta = await entrarConGoogle(sub);
+    expect(sexta.status).toBe(409);
+    expect(cookiesDe(sexta)).toEqual([]);
+    await peticionCentral(
+      app,
+      'post',
+      '/api/seguridad/sesiones/cerrar-otras',
+      abierta.sesion,
+    ).expect(200);
+    await poolPropietario().query('DELETE FROM limites_plataforma');
+    const estados: number[] = [];
+    for (let numero = 0; numero < 6; numero += 1) {
+      estados.push((await entrarCentral(app, empresa.codigo, cuenta.correo, 'otra-clave')).status);
+    }
+    expect(estados).toContain(429);
+    const bloqueada = await entrarConGoogle(sub);
+    expect(bloqueada.status).toBe(429);
+    expect(cookiesDe(bloqueada)).toEqual([]);
+  });
+
+  it('solo funciona en el origen central', async function () {
+    const datos = { codigoEmpresa: empresa.codigo };
+    await request(app.getHttpServer())
+      .post(`${RUTA}/entrada`)
+      .set('Host', hostDeEmpresa(empresa.codigo))
+      .set('Origin', ORIGEN_CENTRAL_E2E)
+      .send(datos)
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`${RUTA}/entrada`)
+      .set('Host', HOST_CENTRAL_E2E)
+      .set('Origin', 'https://otro.prueba')
+      .send(datos)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`${RUTA}/retorno?state=x&code=y`)
+      .set('Host', hostDeEmpresa(empresa.codigo))
+      .expect(404);
+  });
   describe('desvínculo (D252)', function () {
     it('quita Google, cierra las demás sesiones y el JWT anterior, avisa a los correos verificados y permite volver a vincular', async function () {
       const cuenta = await abrir(await crearCuenta());
