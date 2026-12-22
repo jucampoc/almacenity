@@ -63,7 +63,7 @@ import {
   RUTA_REVINCULAR,
   RUTA_SOLICITUDES,
 } from '../paginas/plataforma/textos';
-import { esSitioInformativo, RUTA_PORTADA } from '../paginas/portada/sitio';
+import { RUTA_PORTADA } from '../paginas/portada/sitio';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
@@ -108,16 +108,8 @@ async function cargarPortada() {
   return { Component: PaginaPortada };
 }
 
-const RUTAS_PORTADA = esSitioInformativo(window.location.hostname)
-  ? ['/', RUTA_PORTADA]
-  : [RUTA_PORTADA];
-
-const rutasDePortada: RouteObject[] = RUTAS_PORTADA.map(function (ruta) {
-  return { path: ruta, lazy: cargarPortada, HydrateFallback: IndicadorCarga };
-});
-
 export const rutas: RouteObject[] = [
-  ...rutasDePortada,
+  { path: RUTA_PORTADA, lazy: cargarPortada, HydrateFallback: IndicadorCarga },
   { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },
