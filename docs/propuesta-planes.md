@@ -8,19 +8,19 @@ Los valores se cambian en un solo archivo: `apps/web/src/paginas/planes/planes.t
 
 | | Inicial | Equipo |
 |---|---|---|
-| Pago mensual, impuestos incluidos | $ 80.000 | $ 238.000 |
-| 12 mensualidades | $ 960.000 | $ 2.856.000 |
-| Pago anual, un solo cobro por adelantado | $ 768.000 | $ 2.380.000 |
-| Ahorro anual | $ 192.000 (20 %) | $ 476.000 (16,67 %) |
-| Equivalente mensual del pago anual, solo para comparar | $ 64.000 | $ 198.333, aproximado |
+| Pago mensual, impuestos incluidos | $ 69.900 | $ 238.000 |
+| 12 mensualidades | $ 838.800 | $ 2.856.000 |
+| Pago anual, un solo cobro por adelantado | $ 671.040 | $ 1.713.600 |
+| Ahorro anual | $ 167.760 (20 %) | $ 1.142.400 (40 %) |
+| Equivalente mensual del pago anual, solo para comparar | $ 55.920 | $ 142.800 |
 | Cuentas activas del personal | 5 | 15 |
 | Productos activos | 500 | 2.000 |
 | Fotos de la empresa (propuesta, no se exige) | 1 GB | 5 GB |
 
 ## Por qué estas cifras
 
-- **Precio.** Los del plan Inicial los indicó el propietario; los de Equipo son una propuesta. El de Inicial queda en el rango de programas de gestión para pymes en Colombia. Fuentes secundarias ubican a Alegra entre unos $ 17.900 y $ 179.900 al mes, con un usuario en su plan de $ 74.900, y a Siigo entre unos $ 80.000 y $ 191.000. Son productos distintos, con facturación electrónica y contabilidad que Almacenity no tiene. No se pudieron leer sus precios en las páginas oficiales: hay que verificarlos. No se calculó el costo de operar Almacenity.
-- **Impuestos incluidos.** El sistema cobra un único monto por periodo, sin desglosar impuestos, así que el precio publicado es el que se paga. Si aplicara IVA del 19 %, la base mensual sería de unos $ 67.227 en Inicial y $ 200.000 en Equipo.
+- **Precio.** Los del plan Inicial los indicó el propietario; el de Equipo es una propuesta, con el descuento anual del 40 % que indicó el propietario. El de Inicial queda en el rango de programas de gestión para pymes en Colombia. Fuentes secundarias ubican a Alegra entre unos $ 17.900 y $ 179.900 al mes, con un usuario en su plan de $ 74.900, y a Siigo entre unos $ 80.000 y $ 191.000. Son productos distintos, con facturación electrónica y contabilidad que Almacenity no tiene. No se pudieron leer sus precios en las páginas oficiales: hay que verificarlos. No se calculó el costo de operar Almacenity.
+- **Impuestos incluidos.** El sistema cobra un único monto por periodo, sin desglosar impuestos, así que el precio publicado es el que se paga. Si aplicara IVA del 19 %, la base mensual sería de unos $ 58.739 en Inicial y $ 200.000 en Equipo.
 - **Ahorro anual.** Cada plan define su propio precio anual, por eso los porcentajes difieren. Se comparan con doce mensualidades al precio que se ofrece al mismo tiempo. El equivalente mensual no es un cobro: la página dice que el año se paga completo y por adelantado. `/planes` abre con la modalidad anual seleccionada y destaca el ahorro.
 - **Cuentas.** Cinco cubren una persona por función: Administrador, encargada, empacador, distribuidor y una más. Quince permiten varios empacadores y distribuidores.
 - **Productos activos.** D4 exige este límite y el sistema lo aplica. La bodega de referencia maneja cientos de productos; 2.000 deja margen a una mayor.
@@ -55,7 +55,7 @@ Antes de ofrecerla hacen falta:
 2. Impuestos. La computación en la nube está excluida de IVA (artículo 476, numeral 21, del Estatuto Tributario) solo si el servicio cumple las características, el modelo de servicio y el modelo de implementación que exige la DIAN ([oficio 17123 de 2019](https://normograma.dian.gov.co/dian/compilacion/docs/oficio_dian_17123_2019.htm)). Cada prestador debe evaluarlo ([concepto 13566 de 2026](https://normograma.dian.gov.co/dian/compilacion/docs/oficio_dian_13566_2026.htm)). Debe confirmarlo un contador.
 3. Cuentas y productos incluidos.
 4. Espacio de fotos y desde cuándo se exige (D280).
-5. Precio anual de cada plan, si ambos deben tener el mismo porcentaje de ahorro y las condiciones de esa modalidad.
+5. Precio anual de cada plan y las condiciones de esa modalidad.
 6. Excedentes. La propuesta es la conducta actual del sistema: se impide agregar más, se conserva lo existente y no hay cobros automáticos.
 7. Periodo de prueba (D282). La página no ofrece ninguno.
 8. Canal comercial: `CONTACTO_COMERCIAL` en `apps/web/src/paginas/portada/contenido.ts`.
