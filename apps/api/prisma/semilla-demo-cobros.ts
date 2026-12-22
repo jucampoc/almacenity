@@ -190,8 +190,14 @@ function sumar(valores: number[]): number {
   );
 }
 
-function generarPedido(base: PedidoBase, indice: number, totalClientes: number): PedidoCobroDemo {
+function generarPedido(
+  base: PedidoBase,
+  indice: number,
+  totalClientes: number,
+  empresaId: number,
+): PedidoCobroDemo {
   const fecha = new Date(FECHA_PRIMER_PEDIDO.getTime() + indice * 2 * DIA_MS);
+  const prefijoEmpresa = empresaId === EMPRESA_INICIAL_ID ? '' : `${empresaId}-`;
   const fechaFactura = new Date(fecha.getTime() + 2 * HORA_MS);
   const fechaEmpaque = base.anulado ? null : new Date(fecha.getTime() + DIA_MS);
   const fechaEntrega = base.anulado ? null : new Date(fecha.getTime() + 2 * DIA_MS);
@@ -199,7 +205,7 @@ function generarPedido(base: PedidoBase, indice: number, totalClientes: number):
   const total = base.cantidad * PRECIO;
   const pagos = base.pagos.map(function (pago, posicion) {
     return {
-      clave: `${PREFIJO_PAGO}${String(indice + 1).padStart(3, '0')}-${posicion + 1}`,
+      clave: `${PREFIJO_PAGO}${prefijoEmpresa}${String(indice + 1).padStart(3, '0')}-${posicion + 1}`,
       monto: pago.monto,
       medio: pago.medio,
       confirmado: pago.confirmado,
@@ -222,7 +228,7 @@ function generarPedido(base: PedidoBase, indice: number, totalClientes: number):
     estadoFactura = 'anulada';
   }
   return {
-    clave: `${PREFIJO_PEDIDO}${String(indice + 1).padStart(3, '0')}`,
+    clave: `${PREFIJO_PEDIDO}${prefijoEmpresa}${String(indice + 1).padStart(3, '0')}`,
     descripcion: base.descripcion,
     cliente: indice % totalClientes,
     estado: base.anulado ? 'cancelado' : 'entregado',
@@ -303,8 +309,8 @@ function generarMovimientos(pedidos: PedidoCobroDemo[]): MovimientoCobroDemo[] {
   return movimientos;
 }
 
-export function generarCobrosDemo(): PlanCobrosDemo {
-  const clientes = generarDemo(FECHA_PRIMER_PEDIDO)
+export function generarCobrosDemo(empresaId = EMPRESA_INICIAL_ID): PlanCobrosDemo {
+  const clientes = generarDemo(FECHA_PRIMER_PEDIDO, empresaId)
     .clientes.filter(function (cliente) {
       return cliente.activo;
     })
@@ -312,7 +318,7 @@ export function generarCobrosDemo(): PlanCobrosDemo {
       return { nombre: cliente.nombre, telefono: cliente.telefono };
     });
   const pedidos = PEDIDOS.map(function (base, indice) {
-    return generarPedido(base, indice, clientes.length);
+    return generarPedido(base, indice, clientes.length, empresaId);
   });
   const movimientos = generarMovimientos(pedidos);
   return {
@@ -336,11 +342,15 @@ function siguienteNumeroFactura(tx: Prisma.TransactionClient): Promise<number> {
   return siguienteNumeroSemilla(tx, 'facturas');
 }
 
-async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobrosDemo) {
+async function resolverReferencias(
+  tx: Prisma.TransactionClient,
+  plan: PlanCobrosDemo,
+  empresaId: number,
+) {
   const clientes: number[] = [];
   for (const datos of plan.clientes) {
     const cliente = await tx.cliente.findFirst({
-      where: { telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
+      where: { empresaId, telefono: datos.telefono, nombre: datos.nombre, usuarioId: null },
     });
     if (!cliente) {
       throw new Error(
@@ -350,13 +360,13 @@ async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobro
     clientes.push(cliente.id);
   }
   const categoria = await tx.categoria.findUnique({
-    where: { empresaId_nombre: { empresaId: EMPRESA_INICIAL_ID, nombre: CATEGORIA } },
+    where: { empresaId_nombre: { empresaId, nombre: CATEGORIA } },
   });
   if (!categoria) {
     throw new Error(`Falta la categoría ${CATEGORIA}; no se crearon los cobros de demostración.`);
   }
   const ubicacion = await tx.ubicacion.findUnique({
-    where: { empresaId_cuarto_caja: { empresaId: EMPRESA_INICIAL_ID, ...UBICACION } },
+    where: { empresaId_cuarto_caja: { empresaId, ...UBICACION } },
   });
   if (!ubicacion) {
     throw new Error(
@@ -366,10 +376,10 @@ async function resolverReferencias(tx: Prisma.TransactionClient, plan: PlanCobro
   return { clientes, categoriaId: categoria.id, ubicacionId: ubicacion.id };
 }
 
-async function estadoActual(tx: Prisma.TransactionClient, plan: PlanCobrosDemo) {
+async function estadoActual(tx: Prisma.TransactionClient, plan: PlanCobrosDemo, empresaId: number) {
   const claves = clavesPagos(plan);
   const producto = await tx.producto.findUnique({
-    where: { empresaId_codigo: { empresaId: EMPRESA_INICIAL_ID, codigo: PRODUCTO_COBROS.codigo } },
+    where: { empresaId_codigo: { empresaId, codigo: PRODUCTO_COBROS.codigo } },
   });
   if (producto && producto.nombre !== PRODUCTO_COBROS.nombre) {
     throw new Error(
@@ -395,9 +405,10 @@ async function estadoActual(tx: Prisma.TransactionClient, plan: PlanCobrosDemo) 
 export async function sembrarCobrosDemo(
   tx: Prisma.TransactionClient,
   usuarios: UsuariosDemo,
+  empresaId = EMPRESA_INICIAL_ID,
 ): Promise<void> {
-  const plan = generarCobrosDemo();
-  const actual = await estadoActual(tx, plan);
+  const plan = generarCobrosDemo(empresaId);
+  const actual = await estadoActual(tx, plan, empresaId);
   const completo =
     actual.producto &&
     actual.pedidos === plan.pedidos.length &&
@@ -411,11 +422,11 @@ export async function sembrarCobrosDemo(
       'Los datos de cobros de demostración están incompletos o chocan con otros registros; no se modificaron. Revísalos manualmente.',
     );
   }
-  const referencias = await resolverReferencias(tx, plan);
+  const referencias = await resolverReferencias(tx, plan, empresaId);
 
   const producto = await tx.producto.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       codigo: PRODUCTO_COBROS.codigo,
       nombre: PRODUCTO_COBROS.nombre,
       categoriaId: referencias.categoriaId,
@@ -425,7 +436,7 @@ export async function sembrarCobrosDemo(
   });
   await tx.precio.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       productoId: producto.id,
       precio: PRODUCTO_COBROS.precio,
       vigenteDesde: FECHA_PRECIO,
@@ -434,7 +445,7 @@ export async function sembrarCobrosDemo(
   });
   const variante = await tx.variante.create({
     data: {
-      empresaId: EMPRESA_INICIAL_ID,
+      empresaId,
       productoId: producto.id,
       nombre: PRODUCTO_COBROS.variante,
       stockActual: plan.stockFinal,
@@ -448,7 +459,7 @@ export async function sembrarCobrosDemo(
   for (const cuadre of plan.cuadres) {
     const creado = await tx.cuadreEfectivo.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         distribuidorId: usuarios.distribuidorId,
         recibidoPorId: usuarios.encargadaId,
         fecha: cuadre.fecha,
@@ -466,7 +477,7 @@ export async function sembrarCobrosDemo(
   for (const pedido of plan.pedidos) {
     const creado = await tx.pedido.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         numero: numeroPedido,
         clienteId: referencias.clientes[pedido.cliente],
         creadoPorId: usuarios.encargadaId,
@@ -497,7 +508,7 @@ export async function sembrarCobrosDemo(
     numeroPedido += 1;
     const factura = await tx.factura.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         numero: numeroFactura,
         pedidoId: creado.id,
         fecha: pedido.fechaFactura,
@@ -512,7 +523,7 @@ export async function sembrarCobrosDemo(
     for (const pago of pedido.pagos) {
       await tx.pago.create({
         data: {
-          empresaId: EMPRESA_INICIAL_ID,
+          empresaId,
           facturaId: factura.id,
           monto: pago.monto,
           medio: pago.medio,
@@ -534,7 +545,7 @@ export async function sembrarCobrosDemo(
   for (const movimiento of plan.movimientos) {
     await tx.movimientoInventario.create({
       data: {
-        empresaId: EMPRESA_INICIAL_ID,
+        empresaId,
         varianteId: variante.id,
         usuarioId: usuarios.encargadaId,
         tipo: TipoMovimiento[movimiento.tipo],

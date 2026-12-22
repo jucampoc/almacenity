@@ -9,6 +9,7 @@ import {
   type CuentaDemoSembrada,
 } from './cuentas-demo';
 import { sembrarDemo } from './semilla-demo';
+import { sembrarCobrosDemo } from './semilla-demo-cobros';
 import { sembrarInventarioDemo } from './semilla-demo-inventario';
 
 const CATEGORIAS_BASE = ['Aseo', 'Cocina', 'Hogar'];
@@ -56,6 +57,7 @@ async function sembrarDatosEmpresa(
   }
   await sembrarInventarioDemo(tx, usuarios.encargadaId, empresaId);
   await sembrarDemo(tx, usuarios, new Date(), empresaId);
+  await sembrarCobrosDemo(tx, usuarios, empresaId);
 }
 
 const EMPRESAS_DEMO = [
@@ -95,7 +97,9 @@ async function principal(): Promise<void> {
         }),
       );
     }
-    console.log('Empresas y datos de demostración listos. Las cuentas existentes y sus contraseñas no se modificaron.');
+    console.log(
+      'Empresas y datos de demostración listos. Las cuentas existentes y sus contraseñas no se modificaron.',
+    );
   } finally {
     await prisma.$disconnect();
   }
