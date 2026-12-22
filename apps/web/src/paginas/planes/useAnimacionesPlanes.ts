@@ -1,11 +1,13 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { prepararTarjetas, vibrarTarjetaEquipo } from './animacionesTarjetas';
 import type { Modalidad } from './calculos';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const CON_MOVIMIENTO = '(prefers-reduced-motion: no-preference)';
+const MOVIMIENTO_REDUCIDO = '(prefers-reduced-motion: reduce)';
 
 function animarEntradas(raiz: HTMLElement) {
   raiz.querySelectorAll('[data-entrada]').forEach(function (bloque) {
@@ -41,6 +43,11 @@ export function useAnimacionesPlanes(
       const medios = gsap.matchMedia(raiz);
       medios.add(CON_MOVIMIENTO, function () {
         animarEntradas(raiz);
+        vibrarTarjetaEquipo(raiz);
+        return prepararTarjetas(raiz, true);
+      });
+      medios.add(MOVIMIENTO_REDUCIDO, function () {
+        return prepararTarjetas(raiz, false);
       });
       return function () {
         medios.revert();

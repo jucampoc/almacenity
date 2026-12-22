@@ -69,53 +69,61 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
   const esAnual = modalidad === 'anual';
   const valorMensual = esAnual ? calcularCobros(plan).equivalenteMensual : plan.precioMensual;
   return (
-    <li
-      data-entrada
-      className="flex flex-col gap-6 rounded-lg border border-borde bg-superficie p-5 lg:p-8"
-    >
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-titulo text-texto">{plan.nombre}</h3>
-          {!PLANES_APROBADOS && <Etiqueta variante="informacion">Precio de ejemplo</Etiqueta>}
+    <li data-entrada className="grid">
+      <div
+        data-tarjeta={plan.clave}
+        className="relative flex flex-col gap-6 rounded-lg border border-borde bg-superficie p-5 lg:p-8"
+      >
+        <span
+          data-realce
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-px rounded-lg border border-primario opacity-0 shadow-dialogo"
+        />
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-titulo text-texto">{plan.nombre}</h3>
+            {!PLANES_APROBADOS && <Etiqueta variante="informacion">Precio de ejemplo</Etiqueta>}
+          </div>
+          <p className="text-cuerpo text-texto-suave">{plan.paraQuien}</p>
         </div>
-        <p className="text-cuerpo text-texto-suave">{plan.paraQuien}</p>
-      </div>
-      <div data-cobro className="flex flex-col gap-5">
-        <div>
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-portada text-primario-presionado tabular-nums">
-              {formatearPesos(valorMensual)}
-            </span>
-            <span className="text-cuerpo-destacado text-texto">
-              {esAnual ? 'por mes, equivalente' : 'al mes'}
-            </span>
-          </p>
-          {esAnual && (
-            <p className="text-cuerpo-destacado font-semibold text-texto">
-              Se paga en un solo cobro anual de {formatearPesos(plan.precioAnual)}, por adelantado.
+        <div data-cobro className="flex flex-col gap-5">
+          <div>
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-portada text-primario-presionado tabular-nums">
+                {formatearPesos(valorMensual)}
+              </span>
+              <span className="text-cuerpo-destacado text-texto">
+                {esAnual ? 'por mes, equivalente' : 'al mes'}
+              </span>
             </p>
-          )}
-          <p className="text-cuerpo text-texto-suave">{TRATAMIENTO_IMPUESTOS}</p>
+            {esAnual && (
+              <p className="text-cuerpo-destacado font-semibold text-texto">
+                Se paga en un solo cobro anual de {formatearPesos(plan.precioAnual)}, por
+                adelantado.
+              </p>
+            )}
+            <p className="text-cuerpo text-texto-suave">{TRATAMIENTO_IMPUESTOS}</p>
+          </div>
+          <div className="border-y-2 border-dashed border-borde py-4">
+            {esAnual ? <AhorroAnual plan={plan} /> : <ReciboMensual plan={plan} />}
+          </div>
         </div>
-        <div className="border-y-2 border-dashed border-borde py-4">
-          {esAnual ? <AhorroAnual plan={plan} /> : <ReciboMensual plan={plan} />}
-        </div>
+        <ul className="flex flex-col gap-3">
+          <Limite icono={Users}>
+            Hasta {FORMATO_CANTIDAD.format(plan.cuentasPersonal)} cuentas activas del personal
+          </Limite>
+          <Limite icono={Tag}>
+            Hasta {FORMATO_CANTIDAD.format(plan.productosActivos)} productos activos
+          </Limite>
+          <Limite icono={ImagePlus}>
+            {FORMATO_CANTIDAD.format(plan.almacenamientoGb)} GB para las fotos de la empresa
+            {!ALMACENAMIENTO_EXIGIDO && <Etiqueta variante="neutra">En propuesta</Etiqueta>}
+          </Limite>
+        </ul>
+        <a href="#solicitar" onClick={alSolicitar} className={`${CLASES_BOTON_PRINCIPAL} mt-auto`}>
+          Pedir información del plan {plan.nombre}
+        </a>
       </div>
-      <ul className="flex flex-col gap-3">
-        <Limite icono={Users}>
-          Hasta {FORMATO_CANTIDAD.format(plan.cuentasPersonal)} cuentas activas del personal
-        </Limite>
-        <Limite icono={Tag}>
-          Hasta {FORMATO_CANTIDAD.format(plan.productosActivos)} productos activos
-        </Limite>
-        <Limite icono={ImagePlus}>
-          {FORMATO_CANTIDAD.format(plan.almacenamientoGb)} GB para las fotos de la empresa
-          {!ALMACENAMIENTO_EXIGIDO && <Etiqueta variante="neutra">En propuesta</Etiqueta>}
-        </Limite>
-      </ul>
-      <a href="#solicitar" onClick={alSolicitar} className={`${CLASES_BOTON_PRINCIPAL} mt-auto`}>
-        Pedir información del plan {plan.nombre}
-      </a>
     </li>
   );
 }
