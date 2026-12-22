@@ -10,9 +10,9 @@ Los valores se cambian en un solo archivo: `apps/web/src/paginas/planes/planes.t
 |---|---|---|
 | Pago mensual, impuestos incluidos | $ 80.000 | $ 238.000 |
 | 12 mensualidades | $ 960.000 | $ 2.856.000 |
-| Pago anual, un solo cobro por adelantado | $ 780.000 | $ 2.380.000 |
-| Ahorro anual | $ 180.000 (18,75 %) | $ 476.000 (16,67 %) |
-| Equivalente mensual del pago anual, solo para comparar | $ 65.000 | $ 198.333, aproximado |
+| Pago anual, un solo cobro por adelantado | $ 768.000 | $ 2.380.000 |
+| Ahorro anual | $ 192.000 (20 %) | $ 476.000 (16,67 %) |
+| Equivalente mensual del pago anual, solo para comparar | $ 64.000 | $ 198.333, aproximado |
 | Cuentas activas del personal | 5 | 15 |
 | Productos activos | 500 | 2.000 |
 | Fotos de la empresa (propuesta, no se exige) | 1 GB | 5 GB |

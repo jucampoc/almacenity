@@ -23,7 +23,7 @@ export const PLANES: PlanComercial[] = [
     nombre: 'Inicial',
     paraQuien: 'Para una bodega pequeña, con una persona en cada función.',
     precioMensual: 80_000,
-    precioAnual: 780_000,
+    precioAnual: 768_000,
     cuentasPersonal: 5,
     productosActivos: 500,
     almacenamientoGb: 1,
