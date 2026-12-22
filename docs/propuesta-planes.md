@@ -36,7 +36,7 @@ Los valores se cambian en un solo archivo: `apps/web/src/paginas/planes/planes.t
 
 Las fotos se guardan en WebP, con 1200 px de lado máximo y calidad 80; las de productos llevan además una miniatura de 300 px. El límite es compartido por toda la empresa. Los productos inactivos conservan sus fotos y también ocupan espacio.
 
-Por eso `/planes` marca el límite de fotos como «En propuesta». Para exigirlo hacen falta la medición con `npm run fotos:medir`, un valor aprobado y una migración nueva. Después se cambia `ALMACENAMIENTO_EXIGIDO`.
+Las tarjetas de `/planes` muestran el límite de fotos igual que los demás, sin indicar que no se aplica; solo el aviso general dice que los precios y los límites son una propuesta. Para exigirlo hacen falta la medición con `npm run fotos:medir`, un valor aprobado y una migración nueva. Si la página se publica antes, hay que retirar ese límite o aclarar que no se aplica.
 
 ## La modalidad anual todavía no existe en el sistema
 

@@ -1,5 +1,4 @@
 export const PLANES_APROBADOS: boolean = false;
-export const ALMACENAMIENTO_EXIGIDO: boolean = false;
 
 export const MESES_DEL_ANIO = 12;
 export const TRATAMIENTO_IMPUESTOS = 'Impuestos incluidos';

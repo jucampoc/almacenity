@@ -1,18 +1,11 @@
 import { ImagePlus, Tag, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Etiqueta } from '../../componentes/Etiqueta';
 import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 import { AhorroAnual } from './AhorroAnual';
 import { calcularCobros, type Modalidad } from './calculos';
-import {
-  ALMACENAMIENTO_EXIGIDO,
-  MESES_DEL_ANIO,
-  PLANES_APROBADOS,
-  TRATAMIENTO_IMPUESTOS,
-  type PlanComercial,
-} from './planes';
+import { MESES_DEL_ANIO, TRATAMIENTO_IMPUESTOS, type PlanComercial } from './planes';
 
 const FORMATO_CANTIDAD = new Intl.NumberFormat('es-CO');
 
@@ -80,10 +73,7 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
           className="pointer-events-none absolute -inset-px rounded-lg border border-primario opacity-0 shadow-dialogo"
         />
         <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-titulo text-texto">{plan.nombre}</h3>
-            {!PLANES_APROBADOS && <Etiqueta variante="informacion">Precio de ejemplo</Etiqueta>}
-          </div>
+          <h3 className="text-titulo text-texto">{plan.nombre}</h3>
           <p className="text-cuerpo text-texto-suave">{plan.paraQuien}</p>
         </div>
         <div data-cobro className="flex flex-col gap-5">
@@ -109,7 +99,6 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
           </Limite>
           <Limite icono={ImagePlus}>
             {FORMATO_CANTIDAD.format(plan.almacenamientoGb)} GB para las fotos de la empresa
-            {!ALMACENAMIENTO_EXIGIDO && <Etiqueta variante="neutra">En propuesta</Etiqueta>}
           </Limite>
         </ul>
         <a href="#solicitar" onClick={alSolicitar} className={`${CLASES_BOTON_PRINCIPAL} mt-auto`}>
