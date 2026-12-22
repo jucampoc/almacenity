@@ -92,16 +92,8 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
               <span className="text-portada text-primario-presionado tabular-nums">
                 {formatearPesos(valorMensual)}
               </span>
-              <span className="text-cuerpo-destacado text-texto">
-                {esAnual ? 'por mes, equivalente' : 'al mes'}
-              </span>
+              <span className="text-cuerpo-destacado text-texto">al mes</span>
             </p>
-            {esAnual && (
-              <p className="text-cuerpo-destacado font-semibold text-texto">
-                Se paga en un solo cobro anual de {formatearPesos(plan.precioAnual)}, por
-                adelantado.
-              </p>
-            )}
             <p className="text-cuerpo text-texto-suave">{TRATAMIENTO_IMPUESTOS}</p>
           </div>
           <div className="border-y-2 border-dashed border-borde py-4">

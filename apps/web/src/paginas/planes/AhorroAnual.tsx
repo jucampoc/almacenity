@@ -25,7 +25,7 @@ export function AhorroAnual({ plan }: { plan: PlanComercial }) {
         </li>
         <li className="flex flex-col gap-2">
           <p className="flex items-baseline justify-between gap-4 text-cuerpo-destacado font-semibold text-texto">
-            <span>Un solo cobro anual:</span>{' '}
+            <span>Total del año, por adelantado:</span>{' '}
             <span className="shrink-0 tabular-nums">{formatearPesos(plan.precioAnual)}</span>
           </p>
           <div aria-hidden="true" className="flex h-3 gap-1">
