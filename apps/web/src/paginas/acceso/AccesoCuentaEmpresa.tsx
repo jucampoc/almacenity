@@ -194,12 +194,6 @@ export function AccesoCuentaEmpresa() {
         >
           Olvidé mi contraseña
         </Link>
-        <Link
-          to="/catalogo"
-          className="mt-6 block text-center text-cuerpo font-semibold text-texto-primario underline"
-        >
-          Ver el catálogo sin iniciar sesión
-        </Link>
       </div>
     </main>
   );
