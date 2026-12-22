@@ -93,7 +93,12 @@ export function FormularioOperador({ alEntrar }: { alEntrar: () => void }) {
   );
 }
 
-export function MfaOperador({ alCompletar }: { alCompletar: () => void }) {
+interface PropiedadesMfaOperador {
+  alCompletar: () => void;
+  alMostrarCodigos: () => void;
+}
+
+export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOperador) {
   const consulta = useQuery({ queryKey: clavesSoporte.mfa, queryFn: obtenerMfaOperador });
   const [registroTotp, asignarRegistroTotp] = useState<RegistroTotpCuenta | null>(null);
   const [codigos, asignarCodigos] = useState<string[]>([]);
@@ -104,6 +109,7 @@ export function MfaOperador({ alCompletar }: { alCompletar: () => void }) {
   function terminar(respuesta: { codigosRecuperacion?: string[] | null }) {
     if (respuesta.codigosRecuperacion && respuesta.codigosRecuperacion.length > 0) {
       asignarCodigos(respuesta.codigosRecuperacion);
+      alMostrarCodigos();
     } else {
       alCompletar();
     }

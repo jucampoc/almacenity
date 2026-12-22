@@ -17,6 +17,7 @@ import { textosPendientesDe } from '../../sesion/aceptaciones';
 import { leerEmpresaPestana } from '../../sesion/almacenamiento';
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
 import { useSesion } from '../../sesion/useSesion';
+import { EnlaceVolverInicio, LogoPortada } from './EnlacesPortada';
 import { PasoVerificacionMfa } from './PasoVerificacionMfa';
 import { iniciarSesionOperador } from '../../api/soporte';
 import { AccesoPlataforma } from '../plataforma/AccesoPlataforma';
@@ -99,6 +100,7 @@ export function AccesoCuentaEmpresa() {
     return (
       <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
+          <LogoPortada />
           <h1 className="text-titulo font-bold text-texto">Términos y tratamiento de datos</h1>
           <PasoAceptaciones
             key={JSON.stringify(textos)}
@@ -110,6 +112,7 @@ export function AccesoCuentaEmpresa() {
             }}
             alCancelar={volver}
           />
+          <EnlaceVolverInicio />
         </div>
       </main>
     );
@@ -119,7 +122,7 @@ export function AccesoCuentaEmpresa() {
     <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
       <div className="w-full max-w-sm rounded-lg border border-borde bg-superficie p-6">
         <h1 className="mb-6 flex justify-center">
-          <img src="/logo-completo.webp" alt="Almacenity" width={200} height={159} />
+          <LogoPortada />
         </h1>
         {estado?.aviso && (
           <div className="mb-4">
@@ -185,6 +188,7 @@ export function AccesoCuentaEmpresa() {
         >
           Olvidé mi contraseña
         </Link>
+        <EnlaceVolverInicio />
       </div>
     </main>
   );

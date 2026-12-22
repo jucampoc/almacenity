@@ -39,6 +39,7 @@ import {
 } from '../../componentes/mfa/webauthn';
 import { textosPendientesDe } from '../../sesion/aceptaciones';
 import { useSesion } from '../../sesion/useSesion';
+import { EnlaceVolverInicio, LogoPortada } from './EnlacesPortada';
 
 export const AVISO_SIN_FACTORES =
   'Si perdiste todos tus factores y tus códigos de recuperación, nadie de tu empresa puede quitarte este paso. Solo puedes pedir la recuperación central de tu cuenta si registraste antes un correo de recuperación.';
@@ -300,7 +301,7 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
   }
 
   return (
-    <Marco>
+    <Marco conPortada>
       {contenido}
       <button type="button" onClick={cancelar} className={`${CLASES_BOTON_TEXTO} self-center`}>
         Cancelar e iniciar sesión de nuevo
@@ -309,12 +310,14 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
   );
 }
 
-function Marco({ children }: { children: ReactNode }) {
+function Marco({ conPortada = false, children }: { conPortada?: boolean; children: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
       <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
+        {conPortada && <LogoPortada />}
         <h1 className="text-titulo font-bold text-texto">Verificación en dos pasos</h1>
         {children}
+        {conPortada && <EnlaceVolverInicio />}
       </div>
     </main>
   );
