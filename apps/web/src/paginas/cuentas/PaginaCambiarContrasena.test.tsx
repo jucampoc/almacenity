@@ -64,7 +64,7 @@ describe('PaginaCambiarContrasena (D253)', function () {
   it.each(ROLES_DEL_PERSONAL)(
     'la cuenta %s llega desde el menú y ve la explicación antes de enviar',
     async function (rol) {
-      const enrutador = renderizarComo(cuenta(rol), '/correo-de-acceso', { sesionCentral: true });
+      const enrutador = renderizarComo(cuenta(rol), '/correo-de-acceso');
       const [menu] = screen.getAllByRole('navigation', { name: 'Secciones' });
 
       await userEvent.setup().click(within(menu).getByRole('link', { name: 'Contraseña' }));
@@ -77,15 +77,6 @@ describe('PaginaCambiarContrasena (D253)', function () {
       expect(cambiar).not.toHaveBeenCalled();
     },
   );
-
-  it('con la sesión heredada por teléfono explica cómo entrar, sin formulario', function () {
-    renderizarComo(cuenta('encargada'), RUTA);
-
-    expect(screen.getByRole('region', { name: 'Cambiar contraseña' })).toHaveTextContent(
-      'entra con el código de tu empresa, tu correo y tu contraseña',
-    );
-    expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).toBeNull();
-  });
 
   it('sin sesión no muestra la página', async function () {
     const enrutador = renderizarComo(null, RUTA);
@@ -126,10 +117,7 @@ describe('PaginaCambiarContrasena (D253)', function () {
   ])('ante %s conserva la sesión y no afirma que cambió', async function (error, mensaje) {
     cambiar.mockRejectedValue(error);
     const cerrarSesion = vi.fn();
-    const enrutador = renderizarComo(cuenta('encargada'), RUTA, {
-      sesionCentral: true,
-      cerrarSesion,
-    });
+    const enrutador = renderizarComo(cuenta('encargada'), RUTA, { cerrarSesion });
 
     await enviar();
 
@@ -142,7 +130,7 @@ describe('PaginaCambiarContrasena (D253)', function () {
   });
 
   it('si la confirmación no coincide avisa y no envía nada', async function () {
-    renderizarComo(cuenta('empleado'), RUTA, { sesionCentral: true });
+    renderizarComo(cuenta('empleado'), RUTA);
 
     await enviar('otra-clave-99');
 

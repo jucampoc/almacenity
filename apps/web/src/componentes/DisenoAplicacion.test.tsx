@@ -70,19 +70,14 @@ afterEach(function () {
 });
 
 describe('DisenoAplicacion', function () {
-  it('agrega «Mis sesiones» al menú solo cuando la pestaña usa la sesión central', function () {
-    const { unmount } = renderizar(crearSesion({ usuario: DISTRIBUIDOR, sesionCentral: true }));
+  it('agrega «Mis sesiones» al menú de toda cuenta con sesión', function () {
+    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
 
     const [menuLateral] = screen.getAllByRole('navigation', { name: 'Secciones' });
     expect(within(menuLateral).getByRole('link', { name: 'Mis sesiones' })).toHaveAttribute(
       'href',
       '/mis-sesiones',
     );
-    unmount();
-
-    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
-    const [menuHeredado] = screen.getAllByRole('navigation', { name: 'Secciones' });
-    expect(within(menuHeredado).queryByRole('link', { name: 'Mis sesiones' })).toBeNull();
   });
 
   it('muestra solo las secciones del rol en el menú lateral y en la barra, y resalta la activa', function () {
@@ -96,6 +91,7 @@ describe('DisenoAplicacion', function () {
       'Cobros',
       'Correo de acceso',
       'Contraseña',
+      'Mis sesiones',
     ]);
     expect(nombresDeEnlaces(barra)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
     expect(within(barra).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
@@ -181,6 +177,7 @@ describe('DisenoAplicacion', function () {
       'Cobros',
       'Correo de acceso',
       'Contraseña',
+      'Mis sesiones',
     ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));

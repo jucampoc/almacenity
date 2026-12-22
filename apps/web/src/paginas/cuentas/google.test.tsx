@@ -132,12 +132,10 @@ describe('Google en las cuentas', function () {
   });
 
   describe('tarjeta de la cuenta', function () {
-    const CENTRAL = crearSesion({ sesionCentral: true });
-
     it('pide la contraseña, va a Google y explica cómo se quita', async function () {
       vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue(SIN_VINCULO);
       vi.mocked(google.iniciarVinculoGoogle).mockResolvedValue(INICIO);
-      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      const usuario = renderizar(<TarjetaGoogle className="" />);
       await usuario.type(await screen.findByLabelText(/Confirma tu contraseña/), 'clave-actual');
       expect(
         screen.getByText(/se quita sola si cambias o restableces tu contraseña/),
@@ -158,7 +156,7 @@ describe('Google en las cuentas', function () {
       vi.mocked(google.iniciarVinculoGoogle).mockRejectedValue(
         new ErrorApi(400, ['No se pudo confirmar.']),
       );
-      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      const usuario = renderizar(<TarjetaGoogle className="" />);
       await usuario.type(await screen.findByLabelText(/Confirma tu contraseña/), 'clave-actual');
       await usuario.click(screen.getByRole('button', { name: 'Vincular Google' }));
       expect(google.iniciarVinculoGoogle).not.toHaveBeenCalled();
@@ -188,7 +186,7 @@ describe('Google en las cuentas', function () {
         disponible: false,
       });
       vi.mocked(google.desvincularGoogle).mockResolvedValue({ mensaje: 'Quitaste Google.' });
-      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      const usuario = renderizar(<TarjetaGoogle className="" />);
       await usuario.click(await screen.findByRole('button', { name: 'Quitar Google' }));
       expect(screen.getByText(/cerraremos tus demás sesiones/)).toBeVisible();
       await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -217,7 +215,7 @@ describe('Google en las cuentas', function () {
       vi.mocked(google.desvincularGoogle).mockRejectedValue(
         new ErrorApi(400, ['No se pudo confirmar.']),
       );
-      const usuario = renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      const usuario = renderizar(<TarjetaGoogle className="" />);
       await usuario.click(await screen.findByRole('button', { name: 'Quitar Google' }));
       await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
       await usuario.click(screen.getByRole('button', { name: QUITAR }));
@@ -236,18 +234,12 @@ describe('Google en las cuentas', function () {
       expect(screen.getByText(/Vinculado desde el/)).toBeVisible();
     });
 
-    it('sin sesión central no consulta ni muestra nada', function () {
-      renderizar(<TarjetaGoogle className="" />);
-      expect(screen.queryByRole('heading')).not.toBeInTheDocument();
-      expect(google.obtenerVinculoGoogle).not.toHaveBeenCalled();
-    });
-
     it('sin configurar y sin vínculo no se muestra', async function () {
       vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({
         ...SIN_VINCULO,
         disponible: false,
       });
-      renderizar(<TarjetaGoogle className="" />, CENTRAL);
+      renderizar(<TarjetaGoogle className="" />);
       await waitFor(function () {
         expect(google.obtenerVinculoGoogle).toHaveBeenCalled();
       });

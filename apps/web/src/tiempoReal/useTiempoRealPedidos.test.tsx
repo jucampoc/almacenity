@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { crearSesion, type UsuarioDePrueba } from '../pruebas/sesion';
-import { borrarToken, guardarToken } from '../sesion/almacenamiento';
+import { borrarEmpresaPestana, guardarEmpresaPestana } from '../sesion/almacenamiento';
 import { ContextoSesion } from '../sesion/contexto';
 import { abrirCanalEventos, type OpcionesCanal } from './canalEventos';
 import { useTiempoRealPedidos } from './useTiempoRealPedidos';
@@ -22,7 +22,7 @@ describe('useTiempoRealPedidos', function () {
   let clienteConsultas: QueryClient;
 
   beforeEach(function () {
-    guardarToken('token');
+    guardarEmpresaPestana('bodega');
     cierres = [];
     opciones = [];
     clienteConsultas = new QueryClient();
@@ -36,7 +36,7 @@ describe('useTiempoRealPedidos', function () {
   });
 
   afterEach(function () {
-    borrarToken();
+    borrarEmpresaPestana();
   });
 
   const actual = { usuario: ENCARGADA };

@@ -1,6 +1,6 @@
 import { ErrorApi } from '../api/cliente';
 import {
-  eliminarSuscripcionConToken,
+  eliminarSuscripcionDeEmpresa,
   guardarSuscripcionPush,
   obtenerConfiguracionPush,
 } from '../api/notificaciones';
@@ -26,13 +26,13 @@ vi.mock('../api/notificaciones', function () {
     obtenerConfiguracionPush: vi.fn(),
     guardarSuscripcionPush: vi.fn(),
     eliminarSuscripcionPush: vi.fn(),
-    eliminarSuscripcionConToken: vi.fn(),
+    eliminarSuscripcionDeEmpresa: vi.fn(),
   };
 });
 
 const configuracion = vi.mocked(obtenerConfiguracionPush);
 const guardar = vi.mocked(guardarSuscripcionPush);
-const eliminarConToken = vi.mocked(eliminarSuscripcionConToken);
+const eliminarDeEmpresa = vi.mocked(eliminarSuscripcionDeEmpresa);
 
 function siempre() {
   return true;
@@ -52,8 +52,8 @@ describe('evaluarPush', function () {
     configuracion.mockResolvedValue({ clavePublica: CLAVE_PUSH });
     guardar.mockReset();
     guardar.mockResolvedValue(undefined);
-    eliminarConToken.mockReset();
-    eliminarConToken.mockResolvedValue(undefined);
+    eliminarDeEmpresa.mockReset();
+    eliminarDeEmpresa.mockResolvedValue(undefined);
   });
 
   afterEach(function () {
@@ -350,48 +350,48 @@ describe('activarPushDesdeGesto', function () {
 
 describe('retirarPushDelDispositivo', function () {
   beforeEach(function () {
-    eliminarConToken.mockReset();
-    eliminarConToken.mockResolvedValue(undefined);
+    eliminarDeEmpresa.mockReset();
+    eliminarDeEmpresa.mockResolvedValue(undefined);
   });
 
   afterEach(desinstalarPush);
 
-  it('borra la suscripción del servidor con el token anterior y la retira del navegador', async function () {
+  it('borra la suscripción del servidor con la empresa anterior y la retira del navegador', async function () {
     const suscripcion = crearSuscripcion();
     instalarPush({ permiso: 'granted', suscripcion });
 
-    await retirarPushDelDispositivo('token-anterior');
+    await retirarPushDelDispositivo('bodega');
 
-    expect(eliminarConToken).toHaveBeenCalledWith('token-anterior', { endpoint: ENDPOINT_PUSH });
+    expect(eliminarDeEmpresa).toHaveBeenCalledWith('bodega', { endpoint: ENDPOINT_PUSH });
     expect(suscripcion.unsubscribe).toHaveBeenCalled();
   });
 
-  it('sin token igual la retira del navegador', async function () {
+  it('sin empresa igual la retira del navegador', async function () {
     const suscripcion = crearSuscripcion();
     instalarPush({ permiso: 'granted', suscripcion });
 
     await retirarPushDelDispositivo(null);
 
-    expect(eliminarConToken).not.toHaveBeenCalled();
+    expect(eliminarDeEmpresa).not.toHaveBeenCalled();
     expect(suscripcion.unsubscribe).toHaveBeenCalled();
   });
 
   it('si el servidor falla, no rompe el cierre de sesión', async function () {
     const suscripcion = crearSuscripcion();
     instalarPush({ permiso: 'granted', suscripcion });
-    eliminarConToken.mockRejectedValue(new TypeError('sin red'));
+    eliminarDeEmpresa.mockRejectedValue(new TypeError('sin red'));
 
-    await expect(retirarPushDelDispositivo('token')).resolves.toBeUndefined();
+    await expect(retirarPushDelDispositivo('bodega')).resolves.toBeUndefined();
     expect(suscripcion.unsubscribe).toHaveBeenCalled();
   });
 
   it('sin soporte o sin suscripción no hace nada', async function () {
     instalarPush({ soportado: false });
-    await expect(retirarPushDelDispositivo('token')).resolves.toBeUndefined();
+    await expect(retirarPushDelDispositivo('bodega')).resolves.toBeUndefined();
     instalarPush({ suscripcion: null });
-    await expect(retirarPushDelDispositivo('token')).resolves.toBeUndefined();
+    await expect(retirarPushDelDispositivo('bodega')).resolves.toBeUndefined();
 
-    expect(eliminarConToken).not.toHaveBeenCalled();
+    expect(eliminarDeEmpresa).not.toHaveBeenCalled();
   });
 });
 

@@ -26,6 +26,7 @@ import {
   type UsuarioDePrueba,
   type RolDePrueba,
 } from '../pruebas/sesion';
+import { guardarEmpresaPestana, leerEmpresaPestana } from '../sesion/almacenamiento';
 
 vi.mock('../paginas/portada/useAnimacionesPortada', function () {
   return { useAnimacionesPortada: vi.fn() };
@@ -40,7 +41,6 @@ vi.mock('../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/catalogo')>();
   return {
     ...original,
-    obtenerPerfil: vi.fn(),
     listarCatalogo: vi.fn(),
     listarCategoriasCatalogo: vi.fn(),
     obtenerProductoCatalogo: vi.fn(),
@@ -52,6 +52,7 @@ vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
   return {
     ...original,
+    obtenerPerfil: vi.fn(),
     obtenerPerfilPropio: vi.fn(),
   };
 });
@@ -129,7 +130,7 @@ describe('inicio y navegación del cliente', function () {
   });
 
   describe('navegación superior', function () {
-    it('muestra Catálogo, Mis pedidos y Perfil, el carrito y cerrar sesión, sin "Mi panel"', async function () {
+    it('muestra Catálogo, Mis pedidos, Perfil y Mis sesiones, el carrito y cerrar sesión, sin "Mi panel"', async function () {
       cargarCarrito([crearLineaCarrito({ cantidad: 2 })]);
       renderizarComo(CLIENTE, '/');
       await screen.findByRole('heading', { level: 1, name: 'Catálogo' });
@@ -143,6 +144,7 @@ describe('inicio y navegación del cliente', function () {
         ['Catálogo', '/inicio'],
         ['Mis pedidos', '/mis-pedidos'],
         ['Perfil', '/perfil'],
+        ['Mis sesiones', '/mis-sesiones'],
       ]);
       expect(within(navegacionCliente()).getByRole('link', { name: 'Catálogo' })).toHaveAttribute(
         'aria-current',
@@ -193,7 +195,7 @@ describe('inicio y navegación del cliente', function () {
           .map(function (enlace) {
             return enlace.textContent;
           }),
-      ).toEqual(['Catálogo', 'Mis pedidos', 'Perfil']);
+      ).toEqual(['Catálogo', 'Mis pedidos', 'Perfil', 'Mis sesiones']);
       expect(within(menu).getByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
       for (const control of [
         ...within(menu).getAllByRole('link'),
@@ -246,7 +248,7 @@ describe('inicio y navegación del cliente', function () {
       async function (vista) {
         const usuario = userEvent.setup();
         vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(CLIENTE));
-        localStorage.setItem('almacenity.token', 'token-cliente');
+        guardarEmpresaPestana('bodega');
         const enrutador = renderizarConProveedor('/');
         await screen.findByRole('heading', { level: 1, name: 'Catálogo' });
 
@@ -267,7 +269,7 @@ describe('inicio y navegación del cliente', function () {
         await waitFor(function () {
           expect(enrutador.state.location.pathname).toBe('/iniciar-sesion');
         });
-        expect(localStorage.getItem('almacenity.token')).toBeNull();
+        expect(leerEmpresaPestana()).toBeNull();
       },
     );
 

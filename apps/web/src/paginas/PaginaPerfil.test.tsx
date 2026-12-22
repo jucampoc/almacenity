@@ -56,7 +56,7 @@ function formularioContrasena() {
 }
 
 async function abrir() {
-  const enrutador = renderizarComo(CLIENTE, '/perfil', { sesionCentral: true });
+  const enrutador = renderizarComo(CLIENTE, '/perfil');
   await screen.findByLabelText('Teléfono');
   return enrutador;
 }
@@ -233,17 +233,6 @@ describe('PaginaPerfil', function () {
       expect(within(formularioContrasena()).getByText(/desvincularemos Google/)).toHaveTextContent(
         'cerraremos tus demás sesiones y también esta',
       );
-    });
-
-    it('con la sesión heredada explica cómo entrar y no muestra el formulario (D253)', async function () {
-      renderizarComo(CLIENTE, '/perfil');
-      await screen.findByLabelText('Teléfono');
-
-      expect(tarjetaContrasena()).toHaveTextContent(
-        'entra con el código de tu empresa, tu correo y tu contraseña',
-      );
-      expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).toBeNull();
-      expect(screen.queryByLabelText('Contraseña actual')).toBeNull();
     });
 
     it('al cambiarla cierra la sesión, lleva al acceso único con el aviso y no guarda la contraseña', async function () {

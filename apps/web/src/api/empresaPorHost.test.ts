@@ -9,7 +9,7 @@ import { ErrorApi } from './cliente';
 import { guardarCarrito, leerCarrito } from '../carrito/almacenamiento';
 import { crearLineaCarrito } from '../pruebas/catalogo';
 import { obtenerClaveIdempotencia } from '../pedidos/claveIdempotencia';
-import { guardarToken, leerToken } from '../sesion/almacenamiento';
+import { guardarEmpresaPestana, leerEmpresaPestana } from '../sesion/almacenamiento';
 
 interface PeticionHecha {
   url: string;
@@ -18,7 +18,7 @@ interface PeticionHecha {
   cuerpo: unknown;
 }
 
-const ENCABEZADOS_PERMITIDOS = ['accept', 'authorization', 'content-type'];
+const ENCABEZADOS_PERMITIDOS = ['accept', 'content-type'];
 
 function crearAlmacen(): Storage {
   const datos = new Map<string, string>();
@@ -50,6 +50,7 @@ describe('la empresa sale del host de la página, no de la web', function () {
   beforeEach(function () {
     peticiones.length = 0;
     localStorage.clear();
+    sessionStorage.clear();
     vi.stubGlobal(
       'fetch',
       vi.fn(function (url: string, init: RequestInit = {}) {
@@ -74,7 +75,6 @@ describe('la empresa sale del host de la página, no de la web', function () {
   });
 
   it('las rutas públicas van al mismo origen de la página, sin host ni empresa propios', async function () {
-    guardarToken('token.de.prueba');
     await listarCategoriasCatalogo();
     await listarCatalogo({
       busqueda: 'empresaId=2',
@@ -148,12 +148,12 @@ describe('cada subdominio guarda sus datos en su propio origen', function () {
   it('el carrito, la sesión y la clave de pedido de un subdominio no aparecen en el otro', function () {
     abrir('tienda');
     guardarCarrito([crearLineaCarrito({ varianteId: 11, nombre: 'Producto de la tienda' })]);
-    guardarToken('token.de.la.tienda');
+    guardarEmpresaPestana('tienda');
     const claveTienda = obtenerClaveIdempotencia('firma-carrito');
 
     abrir('bodega');
     expect(leerCarrito()).toEqual([]);
-    expect(leerToken()).toBeNull();
+    expect(leerEmpresaPestana()).toBeNull();
     expect(obtenerClaveIdempotencia('firma-carrito')).not.toBe(claveTienda);
 
     abrir('tienda');
@@ -162,14 +162,14 @@ describe('cada subdominio guarda sus datos en su propio origen', function () {
         return linea.nombre;
       }),
     ).toEqual(['Producto de la tienda']);
-    expect(leerToken()).toBe('token.de.la.tienda');
+    expect(leerEmpresaPestana()).toBe('tienda');
     expect(obtenerClaveIdempotencia('firma-carrito')).toBe(claveTienda);
   });
 
   it('la web no guarda datos en cookies, que podrían compartirse entre subdominios', function () {
     abrir('tienda');
     guardarCarrito([crearLineaCarrito()]);
-    guardarToken('token.de.la.tienda');
+    guardarEmpresaPestana('tienda');
     obtenerClaveIdempotencia('firma-carrito');
 
     expect(document.cookie).toBe('');

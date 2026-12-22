@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { obtenerPerfil } from '../api/seguridad';
 import { entrarCentral } from '../api/sesiones';
 import { crearPerfil } from '../pruebas/sesion';
-import { leerEmpresaPestana, leerToken } from './almacenamiento';
+import { leerEmpresaPestana } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
 import { useSesion } from './useSesion';
 
@@ -70,7 +70,6 @@ describe('ProveedorSesion', function () {
       contrasena: 'clave',
     });
     expect(leerEmpresaPestana()).toBe('bodega');
-    expect(leerToken()).toBeNull();
     expect(localStorage.length).toBe(0);
   });
 });

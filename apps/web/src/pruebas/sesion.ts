@@ -22,7 +22,6 @@ export interface UsuarioDePrueba {
 
 type ValoresSesion = Omit<Partial<ValorSesion>, 'usuario'> & {
   usuario?: UsuarioDePrueba | PerfilUsuario | null;
-  sesionCentral?: boolean;
 };
 
 const ROL_ASIGNADO: Record<RolPredeterminado, RolAsignado> = {

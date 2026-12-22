@@ -18,7 +18,7 @@ vi.mock('../api/seguridad', function () {
 const pendiente: IngresoMfaPendiente = {
   token: '1.' + 'a'.repeat(43),
   venceEn: '2026-12-03T22:00:00Z',
-  requiere: 'totp',
+  requiere: 'verificacion',
 };
 
 function Consumidor() {
@@ -45,7 +45,10 @@ describe('ingreso MFA de cuenta central', function () {
   });
 
   it('mantiene el paso MFA devuelto por la entrada central y no carga perfil antes de verificarlo', async function () {
-    vi.mocked(entrarCentral).mockResolvedValue({ mfa: pendiente });
+    vi.mocked(entrarCentral).mockResolvedValue({
+      codigoEmpresa: 'bodega',
+      mfa: pendiente,
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <ProveedorSesion>
@@ -56,7 +59,7 @@ describe('ingreso MFA de cuenta central', function () {
 
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(await screen.findByText('totp')).toBeInTheDocument();
+    expect(await screen.findByText('verificacion')).toBeInTheDocument();
     expect(obtenerPerfil).not.toHaveBeenCalled();
   });
 });

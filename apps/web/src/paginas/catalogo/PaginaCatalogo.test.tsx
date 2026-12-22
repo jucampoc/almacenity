@@ -12,7 +12,7 @@ import {
   TOALLA_CATALOGO,
 } from '../../pruebas/catalogo';
 import { crearPerfil } from '../../pruebas/sesion';
-import { guardarToken } from '../../sesion/almacenamiento';
+import { guardarEmpresaPestana } from '../../sesion/almacenamiento';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -39,6 +39,7 @@ function tarjeta(nombre: string) {
 describe('PaginaCatalogo', function () {
   beforeEach(function () {
     localStorage.clear();
+    sessionStorage.clear();
     listarCatalogoSimulado.mockReset();
     obtenerPerfilSimulado.mockReset();
     vi.mocked(listarCategoriasCatalogo).mockResolvedValue([
@@ -84,7 +85,7 @@ describe('PaginaCatalogo', function () {
     });
 
     it('con sesión de personal muestra el nombre del usuario y "Mi panel"', async function () {
-      guardarToken('token-de-prueba');
+      guardarEmpresaPestana('bodega');
       obtenerPerfilSimulado.mockResolvedValue(
         crearPerfil({ id: 2, nombre: 'Encargada Uno', rolPredeterminado: 'encargada' }),
       );
@@ -96,7 +97,7 @@ describe('PaginaCatalogo', function () {
     });
 
     it('con sesión de cliente muestra su navegación sin "Mi panel"', async function () {
-      guardarToken('token-de-prueba');
+      guardarEmpresaPestana('bodega');
       obtenerPerfilSimulado.mockResolvedValue(
         crearPerfil({ id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' }),
       );
@@ -110,7 +111,7 @@ describe('PaginaCatalogo', function () {
     });
 
     it('mientras la sesión se restaura el catálogo ya se muestra', async function () {
-      guardarToken('token-de-prueba');
+      guardarEmpresaPestana('bodega');
       obtenerPerfilSimulado.mockReturnValue(
         new Promise(function () {
           return undefined;

@@ -8,7 +8,7 @@ import {
   MENSAJE_SIN_CONEXION,
   solicitar,
 } from './cliente';
-import { guardarEmpresaPestana, guardarToken } from '../sesion/almacenamiento';
+import { guardarEmpresaPestana } from '../sesion/almacenamiento';
 
 function crearRespuesta(estado: number, cuerpo: unknown): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -31,69 +31,44 @@ describe('solicitar', function () {
     vi.unstubAllGlobals();
   });
 
-  it('antepone /api y agrega el encabezado Authorization cuando hay token', async function () {
-    guardarToken('token-de-prueba');
+  it('antepone /api y en una pestaña con empresa envía X-Almacenity-Empresa, nunca Authorization', async function () {
+    guardarEmpresaPestana('bodega');
     fetchSimulado.mockResolvedValue(crearRespuesta(200, { estado: 'ok' }));
 
-    const respuesta = await solicitar<{ estado: string }>('/salud');
+    const respuesta = await solicitar<{ estado: string }>('/seguridad/sesiones');
 
     expect(respuesta).toEqual({ estado: 'ok' });
     const [url, inicializacion] = fetchSimulado.mock.calls[0];
-    expect(url).toBe('/api/salud');
-    expect(new Headers(inicializacion?.headers).get('Authorization')).toBe(
-      'Bearer token-de-prueba',
-    );
-  });
-
-  it('en una pestaña con código de empresa envía X-Almacenity-Empresa y no el token heredado', async function () {
-    guardarToken('token-de-prueba');
-    guardarEmpresaPestana('bodega');
-    fetchSimulado.mockResolvedValue(crearRespuesta(200, []));
-
-    await solicitar('/seguridad/sesiones');
-
-    const [, inicializacion] = fetchSimulado.mock.calls[0];
     const encabezados = new Headers(inicializacion?.headers);
+    expect(url).toBe('/api/seguridad/sesiones');
     expect(encabezados.get('X-Almacenity-Empresa')).toBe('bodega');
     expect(encabezados.has('Authorization')).toBe(false);
   });
 
-  it('un 401 de la entrada central no dispara el manejador de sesión expirada', async function () {
-    const manejador = vi.fn();
-    const quitar = alSesionExpirada(manejador);
-    fetchSimulado.mockResolvedValue(crearRespuesta(401, { message: 'genérico' }));
-
-    await expect(
-      solicitar('/seguridad/entrada', { metodo: 'POST', cuerpo: {} }),
-    ).rejects.toBeInstanceOf(ErrorApi);
-
-    expect(manejador).not.toHaveBeenCalled();
-    quitar();
-  });
-
-  it('no agrega Authorization sin token y envía el cuerpo como JSON', async function () {
+  it('sin empresa en la pestaña no agrega encabezados de sesión y envía el cuerpo como JSON', async function () {
     fetchSimulado.mockResolvedValue(crearRespuesta(200, {}));
 
-    await solicitar('/seguridad/iniciar-sesion', { metodo: 'POST', cuerpo: { telefono: '1' } });
+    await solicitar('/seguridad/entrada', { metodo: 'POST', cuerpo: { identificador: 'a@b' } });
 
     const [, inicializacion] = fetchSimulado.mock.calls[0];
     const encabezados = new Headers(inicializacion?.headers);
     expect(encabezados.has('Authorization')).toBe(false);
+    expect(encabezados.has('X-Almacenity-Empresa')).toBe(false);
     expect(encabezados.get('Content-Type')).toBe('application/json');
     expect(inicializacion?.method).toBe('POST');
-    expect(inicializacion?.body).toBe('{"telefono":"1"}');
+    expect(inicializacion?.body).toBe('{"identificador":"a@b"}');
   });
 
   it('convierte un 400 con message string[] en ErrorApi', async function () {
     fetchSimulado.mockResolvedValue(
       crearRespuesta(400, {
-        message: ['El teléfono es obligatorio', 'La contraseña es obligatoria'],
+        message: ['El usuario es obligatorio', 'La contraseña es obligatoria'],
         error: 'Bad Request',
         statusCode: 400,
       }),
     );
 
-    const error: unknown = await solicitar('/seguridad/iniciar-sesion', {
+    const error: unknown = await solicitar('/seguridad/entrada', {
       metodo: 'POST',
       cuerpo: {},
     }).catch(function (motivo: unknown) {
@@ -103,7 +78,7 @@ describe('solicitar', function () {
     expect(error).toBeInstanceOf(ErrorApi);
     expect(error).toMatchObject({
       estado: 400,
-      mensajes: ['El teléfono es obligatorio', 'La contraseña es obligatoria'],
+      mensajes: ['El usuario es obligatorio', 'La contraseña es obligatoria'],
     });
   });
 
@@ -125,7 +100,7 @@ describe('solicitar', function () {
   });
 
   it('un 403 EMPRESA_SUSPENDIDA con sesión dispara alEmpresaSuspendida y conserva el código', async function () {
-    guardarToken('token-de-prueba');
+    guardarEmpresaPestana('bodega');
     const manejador = vi.fn();
     const quitarManejador = alEmpresaSuspendida(manejador);
     fetchSimulado.mockResolvedValue(
@@ -149,7 +124,7 @@ describe('solicitar', function () {
     quitarManejador();
   });
 
-  it('un 403 sin el código, sin sesión o en el inicio de sesión no dispara alEmpresaSuspendida', async function () {
+  it('un 403 sin el código, sin sesión o en la entrada central no dispara alEmpresaSuspendida', async function () {
     const manejador = vi.fn();
     const quitarManejador = alEmpresaSuspendida(manejador);
     const suspendida = {
@@ -158,16 +133,16 @@ describe('solicitar', function () {
       codigo: CODIGO_EMPRESA_SUSPENDIDA,
     };
     fetchSimulado.mockResolvedValueOnce(crearRespuesta(403, suspendida));
-    const sinSesion: unknown = await solicitar('/seguridad/registro', { metodo: 'POST' }).catch(
+    const sinSesion: unknown = await solicitar('/inventario/cuartos', { metodo: 'POST' }).catch(
       function (motivo: unknown) {
         return motivo;
       },
     );
     expect(esErrorEmpresaSuspendida(sinSesion)).toBe(true);
 
-    guardarToken('token-de-prueba');
+    guardarEmpresaPestana('bodega');
     fetchSimulado.mockResolvedValueOnce(crearRespuesta(403, suspendida));
-    await expect(solicitar('/seguridad/iniciar-sesion', { metodo: 'POST' })).rejects.toBeInstanceOf(
+    await expect(solicitar('/seguridad/entrada', { metodo: 'POST' })).rejects.toBeInstanceOf(
       ErrorApi,
     );
     fetchSimulado.mockResolvedValueOnce(
@@ -199,17 +174,19 @@ describe('solicitar', function () {
     quitarManejador();
   });
 
-  it('el catálogo se consulta sin token y sin encabezado Authorization', async function () {
+  it('sin sesión el catálogo se consulta sin encabezado de empresa ni Authorization', async function () {
     fetchSimulado.mockResolvedValue(crearRespuesta(200, []));
 
     await solicitar('/catalogo/categorias');
 
     const [url, inicializacion] = fetchSimulado.mock.calls[0];
     expect(url).toBe('/api/catalogo/categorias');
-    expect(new Headers(inicializacion?.headers).has('Authorization')).toBe(false);
+    const encabezados = new Headers(inicializacion?.headers);
+    expect(encabezados.has('X-Almacenity-Empresa')).toBe(false);
+    expect(encabezados.has('Authorization')).toBe(false);
   });
 
-  it('no dispara alSesionExpirada con un 401 de iniciar-sesion', async function () {
+  it('no dispara alSesionExpirada con un 401 de la entrada central', async function () {
     const manejador = vi.fn();
     const quitarManejador = alSesionExpirada(manejador);
     fetchSimulado.mockResolvedValue(
@@ -217,7 +194,7 @@ describe('solicitar', function () {
     );
 
     await expect(
-      solicitar('/seguridad/iniciar-sesion', { metodo: 'POST', cuerpo: {} }),
+      solicitar('/seguridad/entrada', { metodo: 'POST', cuerpo: {} }),
     ).rejects.toMatchObject({ estado: 401, mensajes: ['Credenciales inválidas'] });
     expect(manejador).not.toHaveBeenCalled();
     quitarManejador();
@@ -274,7 +251,7 @@ describe('solicitar', function () {
   });
 
   it('envía un FormData sin Content-Type JSON para que el navegador ponga el boundary', async function () {
-    guardarToken('token-de-prueba');
+    guardarEmpresaPestana('bodega');
     fetchSimulado.mockResolvedValue(crearRespuesta(201, { id: 1 }));
     const formulario = new FormData();
     formulario.append('foto', new Blob(['contenido'], { type: 'image/jpeg' }), 'foto.jpg');
@@ -285,7 +262,7 @@ describe('solicitar', function () {
     const encabezados = new Headers(inicializacion?.headers);
     expect(inicializacion?.body).toBe(formulario);
     expect(encabezados.has('Content-Type')).toBe(false);
-    expect(encabezados.get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(encabezados.get('X-Almacenity-Empresa')).toBe('bodega');
   });
 
   it('sin message usa el respaldo en español según el código, nunca statusText', async function () {

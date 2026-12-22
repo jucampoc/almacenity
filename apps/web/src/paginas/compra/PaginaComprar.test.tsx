@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import {
@@ -9,7 +9,7 @@ import {
   type VarianteCarrito,
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
-import { consultarDisponibilidadGoogle, iniciarEntradaGoogle } from '../../api/google';
+import { consultarDisponibilidadGoogle, iniciarRegistroGoogle } from '../../api/google';
 import {
   confirmarReclamo,
   consumirTraspasoCompra,
@@ -26,6 +26,7 @@ import { guardarCompraEnCurso, leerCompraEnCurso } from '../../compra/almacenami
 import { crearSesion } from '../../pruebas/sesion';
 import { guardarEmpresaPestana } from '../../sesion/almacenamiento';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
+import { PaginaIniciarSesion } from '../PaginaIniciarSesion';
 import { PaginaComprar } from './PaginaComprar';
 
 vi.mock('../../api/compra');
@@ -47,6 +48,7 @@ const crearPedido = vi.mocked(crearPedidoCliente);
 const emitirResultado = vi.mocked(emitirResultadoCompra);
 
 const TOKEN = 't'.repeat(43);
+const USUARIO = 'ana@bodega';
 const CONTRASENA = 'clave-segura-1';
 const COMPRA = { codigoEmpresa: 'bodega', lineas: [{ varianteId: 7, cantidad: 3 }] };
 const RUTA = '/comprar?empresa=bodega';
@@ -77,14 +79,17 @@ function sesionCliente(): ValorSesion {
   guardarEmpresaPestana('bodega');
   return crearSesion({
     usuario: { id: 5, nombre: 'Ana', rolPredeterminado: 'cliente' },
-    sesionCentral: true,
   });
 }
 
 function renderizar(entrada: string, sesion: ValorSesion = crearSesion()) {
-  const enrutador = createMemoryRouter([{ path: '/comprar', Component: PaginaComprar }], {
-    initialEntries: [entrada],
-  });
+  const enrutador = createMemoryRouter(
+    [
+      { path: '/comprar', Component: PaginaComprar },
+      { path: '/iniciar-sesion', Component: PaginaIniciarSesion },
+    ],
+    { initialEntries: [entrada] },
+  );
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -94,6 +99,20 @@ function renderizar(entrada: string, sesion: ValorSesion = crearSesion()) {
       </ContextoSesion>
     </QueryClientProvider>,
   );
+  return enrutador;
+}
+
+async function abrirAcceso(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.click(await screen.findByRole('button', { name: 'Ya tengo cuenta' }));
+}
+
+async function escribirCredenciales(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.type(
+    await screen.findByLabelText('Usuario de empresa o correo de operador'),
+    USUARIO,
+  );
+  await usuario.type(screen.getByLabelText('Contraseña'), CONTRASENA);
+  await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
 }
 
 describe('compra en el dominio central', function () {
@@ -140,34 +159,51 @@ describe('compra en el dominio central', function () {
       guardarCompraEnCurso(COMPRA);
     });
 
-    it('entra con el código de la tienda del traspaso, sin pedirlo', async function () {
+    it('«Ya tengo cuenta» lleva al acceso único y, al entrar, vuelve a la compra', async function () {
       const usuario = userEvent.setup();
       const sesion = crearSesion();
       vi.mocked(sesion.iniciarSesionCentral).mockResolvedValue('completo');
-      renderizar(RUTA, sesion);
+      const enrutador = renderizar(RUTA, sesion);
 
-      await usuario.type(await screen.findByLabelText('Correo'), 'ana@correo.co');
-      await usuario.type(screen.getByLabelText('Contraseña'), CONTRASENA);
-      await usuario.click(screen.getByRole('button', { name: 'Entrar y continuar' }));
+      await abrirAcceso(usuario);
+      expect(enrutador.state.location).toMatchObject({
+        pathname: '/iniciar-sesion',
+        search: '?empresa=bodega',
+        state: { origen: RUTA },
+      });
+      await escribirCredenciales(usuario);
 
-      expect(sesion.iniciarSesionCentral).toHaveBeenCalledWith(
-        'bodega',
-        'ana@correo.co',
+      expect(await screen.findByText('Tu pedido')).toBeVisible();
+      expect(enrutador.state.location).toMatchObject({
+        pathname: '/comprar',
+        search: '?empresa=bodega',
+      });
+      expect(sesion.iniciarSesionCentral).toHaveBeenCalledExactlyOnceWith(
+        '',
+        USUARIO,
         CONTRASENA,
+        undefined,
       );
-    });
-
-    it('entra con Google en la tienda del traspaso y conserva la compra', async function () {
-      vi.mocked(consultarDisponibilidadGoogle).mockResolvedValue({ disponible: true });
-      vi.mocked(iniciarEntradaGoogle).mockRejectedValue(new ErrorApi(503, ['No disponible.']));
-      renderizar(RUTA);
-      await userEvent.click(await screen.findByRole('button', { name: 'Entrar con Google' }));
-      expect(await screen.findByText('No disponible.')).toBeVisible();
-      expect(iniciarEntradaGoogle).toHaveBeenCalledExactlyOnceWith('bodega');
       expect(leerCompraEnCurso('bodega')).toEqual(COMPRA);
     });
 
-    it('pide las aceptaciones pendientes antes de entrar a comprar', async function () {
+    it('el acceso con Google desde la compra la conserva si falla', async function () {
+      vi.mocked(consultarDisponibilidadGoogle).mockResolvedValue({ disponible: true });
+      vi.mocked(iniciarRegistroGoogle).mockRejectedValue(new ErrorApi(503, ['No disponible.']));
+      const usuario = userEvent.setup();
+      renderizar(RUTA);
+      await abrirAcceso(usuario);
+      const boton = await screen.findByRole('button', { name: 'Continuar con Google' });
+      await waitFor(function () {
+        expect(boton).toBeEnabled();
+      });
+      await usuario.click(boton);
+      expect(await screen.findByText('No disponible.')).toBeVisible();
+      expect(iniciarRegistroGoogle).toHaveBeenCalledExactlyOnceWith();
+      expect(leerCompraEnCurso('bodega')).toEqual(COMPRA);
+    });
+
+    it('pide las aceptaciones pendientes antes de volver a la compra', async function () {
       const usuario = userEvent.setup();
       const sesion = crearSesion();
       vi.mocked(sesion.iniciarSesionCentral)
@@ -186,20 +222,17 @@ describe('compra en el dominio central', function () {
         .mockResolvedValueOnce('completo');
       renderizar(RUTA, sesion);
 
-      await usuario.type(await screen.findByLabelText('Correo'), 'ana@correo.co');
-      await usuario.type(screen.getByLabelText('Contraseña'), CONTRASENA);
-      await usuario.click(screen.getByRole('button', { name: 'Entrar y continuar' }));
+      await abrirAcceso(usuario);
+      await escribirCredenciales(usuario);
       await usuario.click(
         await screen.findByLabelText('Acepto el aviso de tratamiento de datos personales'),
       );
       await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
 
-      expect(sesion.iniciarSesionCentral).toHaveBeenLastCalledWith(
-        'bodega',
-        'ana@correo.co',
-        CONTRASENA,
-        { avisoTratamiento: 'prueba-a' },
-      );
+      expect(await screen.findByText('Tu pedido')).toBeVisible();
+      expect(sesion.iniciarSesionCentral).toHaveBeenLastCalledWith('', USUARIO, CONTRASENA, {
+        avisoTratamiento: 'prueba-a',
+      });
     });
 
     it('con la sesión de otra empresa en la pestaña pide entrar y no la reutiliza', async function () {
@@ -218,7 +251,6 @@ describe('compra en el dominio central', function () {
         RUTA,
         crearSesion({
           usuario: { id: 2, nombre: 'Luz', rolPredeterminado: 'encargada' },
-          sesionCentral: true,
         }),
       );
 
@@ -244,7 +276,7 @@ describe('compra en el dominio central', function () {
         [{ codigoEmpresa: 'bodega', correo: 'ana@correo.co' }],
       ]);
       await usuario.click(screen.getByRole('button', { name: 'Ya creé mi cuenta' }));
-      expect(screen.getByRole('button', { name: 'Entrar y continuar' })).toBeVisible();
+      expect(await screen.findByRole('button', { name: 'Ingresar' })).toBeVisible();
       expect(leerCompraEnCurso('bodega')).toEqual(COMPRA);
     });
   });

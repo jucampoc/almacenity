@@ -12,7 +12,7 @@ import {
 } from '../../api/cuentas';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
-import { RUTA_VERIFICACION_MFA } from '../../sesion/almacenamiento';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { PaginaActivarCuenta } from './PaginaActivarCuenta';
 import { PaginaConfirmarCorreo } from './PaginaConfirmarCorreo';
 import { PaginaOlvideContrasena } from './PaginaOlvideContrasena';
@@ -70,7 +70,7 @@ function renderizar(
         },
       },
       {
-        path: RUTA_VERIFICACION_MFA,
+        path: RUTA_INICIAR_SESION,
         Component: function () {
           return <p>Verificación</p>;
         },
@@ -136,9 +136,10 @@ describe('páginas públicas de cuentas', function () {
 
     it('envía las versiones aceptadas y, si falta el segundo factor, lleva a la verificación', async function () {
       consultar.mockResolvedValue({ ...DATOS, requiereMfa: true });
-      const resultado = {
+      const resultado: ResultadoActivacion = {
+        codigoEmpresa: 'bodega',
         mfa: { token: 'ingreso', venceEn: '2026-12-07T12:10:00.000Z', requiere: 'enrolamiento' },
-      } as unknown as ResultadoActivacion;
+      };
       activar.mockResolvedValue(resultado);
       const aplicarResultadoCentral = vi.fn().mockResolvedValue('mfa');
       const usuario = userEvent.setup();
@@ -166,7 +167,7 @@ describe('páginas públicas de cuentas', function () {
         aceptaciones: { terminos: 'terminos-v1', avisoTratamiento: 'aviso-v1' },
       });
       expect(aplicarResultadoCentral).toHaveBeenCalledWith(resultado);
-      expect(enrutador.state.location.pathname).toBe(RUTA_VERIFICACION_MFA);
+      expect(enrutador.state.location.pathname).toBe(RUTA_INICIAR_SESION);
     });
 
     it('si la confirmación no coincide no envía', async function () {

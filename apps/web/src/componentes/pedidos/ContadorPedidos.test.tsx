@@ -3,7 +3,7 @@ import { obtenerResumenAlertas } from '../../api/inventario';
 import { listarPedidosEmpleado, obtenerPedido, obtenerResumenPedidos } from '../../api/ventas';
 import { MENSAJE_ABRIR_RUTA } from '../../pwa/notificacionesSw';
 import { renderizarComo } from '../../pruebas/catalogo';
-import { borrarToken, guardarToken } from '../../sesion/almacenamiento';
+import { borrarEmpresaPestana, guardarEmpresaPestana } from '../../sesion/almacenamiento';
 import { abrirCanalEventos, type OpcionesCanal } from '../../tiempoReal/canalEventos';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
 
@@ -56,7 +56,7 @@ function enlacePedidosMenu() {
 describe('Contador de pedidos pendientes en el menú', function () {
   beforeEach(function () {
     canales = [];
-    guardarToken('token-de-prueba');
+    guardarEmpresaPestana('bodega');
     resumen.mockReset();
     vi.mocked(obtenerResumenAlertas).mockResolvedValue({ total: 0, agotadas: 0 });
     vi.mocked(listarPedidosEmpleado).mockResolvedValue({
@@ -76,7 +76,7 @@ describe('Contador de pedidos pendientes en el menú', function () {
   });
 
   afterEach(function () {
-    borrarToken();
+    borrarEmpresaPestana();
   });
 
   describe('alcance y presentación', function () {
@@ -179,7 +179,7 @@ describe('Contador de pedidos pendientes en el menú', function () {
   });
 
   describe('tiempo real', function () {
-    it('abre un solo canal con el token de la sesión aunque se navegue', async function () {
+    it('abre un solo canal con el código de la empresa aunque se navegue', async function () {
       resumen.mockResolvedValue({ pendientes: 0 });
       const enrutador = renderizarComo(ENCARGADA, '/');
       await screen.findAllByRole('navigation', { name: 'Secciones' });
@@ -192,12 +192,12 @@ describe('Contador de pedidos pendientes en el menú', function () {
       });
 
       expect(abrirCanal).toHaveBeenCalledTimes(1);
-      expect(canales[0].opciones.token).toBe('token-de-prueba');
+      expect(canales[0].opciones.codigoEmpresa).toBe('bodega');
       expect(canales[0].cerrar).not.toHaveBeenCalled();
     });
 
-    it('sin token no abre el canal', async function () {
-      borrarToken();
+    it('sin empresa en la pestaña no abre el canal', async function () {
+      borrarEmpresaPestana();
       resumen.mockResolvedValue({ pendientes: 0 });
       renderizarComo(ENCARGADA, '/');
 

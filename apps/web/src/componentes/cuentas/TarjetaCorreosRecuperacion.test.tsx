@@ -45,12 +45,12 @@ function correo(id: number, datos: Partial<CorreoRecuperacion> = {}): CorreoRecu
   };
 }
 
-function renderizar(sesionCentral = true) {
+function renderizar() {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <TarjetaCorreosRecuperacion sesionCentral={sesionCentral} className="" />
+      <TarjetaCorreosRecuperacion className="" />
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -62,13 +62,6 @@ describe('TarjetaCorreosRecuperacion', function () {
     vi.mocked(cuentas.obtenerCorreosRecuperacion).mockResolvedValue(VACIO);
     vi.mocked(cuentas.solicitarCorreoRecuperacion).mockResolvedValue({ mensaje: 'Código enviado' });
     vi.mocked(cuentas.confirmarCorreoRecuperacion).mockResolvedValue({ mensaje: 'Verificado ya' });
-  });
-
-  it('sin sesión central explica cómo entrar y no consulta nada', function () {
-    renderizar(false);
-    expect(screen.getByText(/entra con el código de tu empresa/)).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(cuentas.obtenerCorreosRecuperacion).not.toHaveBeenCalled();
   });
 
   it('agrega un correo con la contraseña y lo verifica con el código recibido', async function () {

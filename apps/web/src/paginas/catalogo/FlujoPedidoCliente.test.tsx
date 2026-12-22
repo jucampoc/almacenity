@@ -9,7 +9,7 @@ import { crearPedidoCliente, listarMisPedidos } from '../../api/ventas';
 import { CLAVE_CARRITO } from '../../carrito/almacenamiento';
 import { cargarCarrito, crearLineaCarrito, renderizarConProveedor } from '../../pruebas/catalogo';
 import { crearPerfil } from '../../pruebas/sesion';
-import { guardarToken, leerToken } from '../../sesion/almacenamiento';
+import { guardarEmpresaPestana, leerEmpresaPestana } from '../../sesion/almacenamiento';
 
 vi.mock('../../api/configuracion', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/configuracion')>();
@@ -45,7 +45,7 @@ const VARIANTE: VarianteCarrito = {
   disponible: ESCOBA.disponible,
   fotoMiniatura: ESCOBA.fotoMiniatura,
 };
-const CLIENTE = { id: 9, nombre: 'Cliente Uno', rolPredeterminado: 'cliente' as const };
+
 function zonaResumen() {
   return screen.getByRole('region', { name: 'Resumen del carrito' });
 }
@@ -75,7 +75,7 @@ describe('pedido de cliente desde el carrito', function () {
 
   it('el personal cierra sesión desde el carrito y queda listo para entrar como cliente, con el carrito intacto', async function () {
     cargarCarrito([ESCOBA]);
-    guardarToken('token.personal');
+    guardarEmpresaPestana('bodega');
     vi.mocked(obtenerPerfil).mockResolvedValue(
       crearPerfil({ id: 2, nombre: 'Encargada', rolPredeterminado: 'encargada' }),
     );
@@ -88,7 +88,7 @@ describe('pedido de cliente desde el carrito', function () {
     const iniciar = await within(zonaResumen()).findByRole('link', { name: 'Iniciar sesión' });
     expect(within(zonaResumen()).getByRole('link', { name: 'Crear cuenta' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Generar pedido' })).not.toBeInTheDocument();
-    expect(leerToken()).toBeNull();
+    expect(leerEmpresaPestana()).toBeNull();
     expect(localStorage.getItem(CLAVE_CARRITO)).toBe(carritoAntes);
 
     await usuario.click(iniciar);

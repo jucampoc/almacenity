@@ -74,7 +74,7 @@ describe('PaginaMisSesiones', function () {
 
   it('lista las sesiones abiertas y marca la actual', async function () {
     listarSimulado.mockResolvedValue(SESIONES);
-    renderizar(crearSesion({ sesionCentral: true }));
+    renderizar(crearSesion());
 
     const lista = await screen.findByRole('list');
     const tarjetas = within(lista).getAllByRole('listitem');
@@ -89,7 +89,7 @@ describe('PaginaMisSesiones', function () {
   it('cierra otra sesión y recarga la lista', async function () {
     listarSimulado.mockResolvedValueOnce(SESIONES).mockResolvedValueOnce([SESIONES[0]]);
     cerrarSimulado.mockResolvedValue(undefined);
-    renderizar(crearSesion({ sesionCentral: true }));
+    renderizar(crearSesion());
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Cerrar la sesión de Navegador sin identificar' }),
@@ -103,7 +103,7 @@ describe('PaginaMisSesiones', function () {
     listarSimulado.mockResolvedValue(SESIONES);
     cerrarSimulado.mockResolvedValue(undefined);
     const cerrarSesion = vi.fn();
-    renderizar(crearSesion({ sesionCentral: true, cerrarSesion }));
+    renderizar(crearSesion({ cerrarSesion }));
 
     await userEvent.click(
       await screen.findByRole('button', {
@@ -119,18 +119,11 @@ describe('PaginaMisSesiones', function () {
   it('cierra las demás sesiones e informa cuántas', async function () {
     listarSimulado.mockResolvedValueOnce(SESIONES).mockResolvedValueOnce([SESIONES[0]]);
     cerrarOtrasSimulado.mockResolvedValue({ cerradas: 1 });
-    renderizar(crearSesion({ sesionCentral: true }));
+    renderizar(crearSesion());
 
     await userEvent.click(await screen.findByRole('button', { name: 'Cerrar las demás' }));
 
     expect(await screen.findByText('Se cerró 1 sesión.')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Cerrar las demás' })).toBeDisabled();
-  });
-
-  it('en una pestaña con el inicio de sesión heredado no consulta sesiones', function () {
-    renderizar(crearSesion({ sesionCentral: false }));
-
-    expect(screen.getByText(/usa el inicio de sesión anterior/)).toBeInTheDocument();
-    expect(listarSimulado).not.toHaveBeenCalled();
   });
 });

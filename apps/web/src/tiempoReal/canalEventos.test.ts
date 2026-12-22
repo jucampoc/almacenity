@@ -63,13 +63,13 @@ describe('canal de eventos en tiempo real', function () {
       vi.useRealTimers();
     });
 
-    it('se conecta con el token en el encabezado, no en la URL, y entrega los eventos', async function () {
+    it('se conecta con el código de empresa en el encabezado, no en la URL, y entrega los eventos', async function () {
       const flujo = crearFlujo();
       fetchSimulado.mockResolvedValue(flujo.respuesta);
       const eventos: string[] = [];
 
       cerrar = abrirCanalEventos({
-        token: 'token-secreto',
+        codigoEmpresa: 'bodega',
         alEvento: function (tipo) {
           eventos.push(tipo);
         },
@@ -82,14 +82,20 @@ describe('canal de eventos en tiempo real', function () {
       expect(fetchSimulado).toHaveBeenCalledTimes(1);
       const [url, opciones] = fetchSimulado.mock.calls[0] as [string, RequestInit];
       expect(url).toBe(RUTA_EVENTOS);
-      expect(url).not.toContain('token');
-      expect(opciones.headers).toMatchObject({ Authorization: 'Bearer token-secreto' });
+      expect(url).not.toContain('bodega');
+      const encabezados = new Headers(opciones.headers);
+      expect(encabezados.get('X-Almacenity-Empresa')).toBe('bodega');
+      expect(encabezados.has('Authorization')).toBe(false);
     });
 
     it('reconecta con espera creciente cuando se cae la conexión', async function () {
       fetchSimulado.mockRejectedValue(new TypeError('sin red'));
 
-      cerrar = abrirCanalEventos({ token: 't', alEvento: vi.fn(), esperas: ESPERAS });
+      cerrar = abrirCanalEventos({
+        codigoEmpresa: 'bodega',
+        alEvento: vi.fn(),
+        esperas: ESPERAS,
+      });
       await vi.advanceTimersByTimeAsync(0);
       expect(fetchSimulado).toHaveBeenCalledTimes(1);
 
@@ -114,7 +120,7 @@ describe('canal de eventos en tiempo real', function () {
       const eventos: string[] = [];
 
       cerrar = abrirCanalEventos({
-        token: 't',
+        codigoEmpresa: 'bodega',
         alEvento: function (tipo) {
           eventos.push(tipo);
         },
@@ -139,7 +145,11 @@ describe('canal de eventos en tiempo real', function () {
         .mockResolvedValueOnce(flujo.respuesta)
         .mockRejectedValue(new TypeError('sin red'));
 
-      cerrar = abrirCanalEventos({ token: 't', alEvento: vi.fn(), esperas: ESPERAS });
+      cerrar = abrirCanalEventos({
+        codigoEmpresa: 'bodega',
+        alEvento: vi.fn(),
+        esperas: ESPERAS,
+      });
       await vi.advanceTimersByTimeAsync(300);
       expect(fetchSimulado).toHaveBeenCalledTimes(3);
       flujo.enviar('event: conectado\ndata: {}\n\n');
@@ -153,7 +163,11 @@ describe('canal de eventos en tiempo real', function () {
     it.each([401, 403])('con %i deja de intentar', async function (estado) {
       fetchSimulado.mockResolvedValue(new Response(null, { status: estado }));
 
-      cerrar = abrirCanalEventos({ token: 't', alEvento: vi.fn(), esperas: ESPERAS });
+      cerrar = abrirCanalEventos({
+        codigoEmpresa: 'bodega',
+        alEvento: vi.fn(),
+        esperas: ESPERAS,
+      });
       await vi.advanceTimersByTimeAsync(5000);
 
       expect(fetchSimulado).toHaveBeenCalledTimes(1);
@@ -162,7 +176,11 @@ describe('canal de eventos en tiempo real', function () {
     it('un error del servidor sí reintenta', async function () {
       fetchSimulado.mockResolvedValue(new Response(null, { status: 503 }));
 
-      cerrar = abrirCanalEventos({ token: 't', alEvento: vi.fn(), esperas: ESPERAS });
+      cerrar = abrirCanalEventos({
+        codigoEmpresa: 'bodega',
+        alEvento: vi.fn(),
+        esperas: ESPERAS,
+      });
       await vi.advanceTimersByTimeAsync(100);
 
       expect(fetchSimulado).toHaveBeenCalledTimes(2);
@@ -173,7 +191,7 @@ describe('canal de eventos en tiempo real', function () {
       fetchSimulado.mockResolvedValueOnce(flujo.respuesta).mockRejectedValue(new Error('x'));
       const eventos: string[] = [];
       const cerrarCanal = abrirCanalEventos({
-        token: 't',
+        codigoEmpresa: 'bodega',
         alEvento: function (tipo) {
           eventos.push(tipo);
         },
@@ -193,7 +211,11 @@ describe('canal de eventos en tiempo real', function () {
 
     it('al cerrar durante la espera de reconexión no vuelve a conectar', async function () {
       fetchSimulado.mockRejectedValue(new TypeError('sin red'));
-      const cerrarCanal = abrirCanalEventos({ token: 't', alEvento: vi.fn(), esperas: ESPERAS });
+      const cerrarCanal = abrirCanalEventos({
+        codigoEmpresa: 'bodega',
+        alEvento: vi.fn(),
+        esperas: ESPERAS,
+      });
       await vi.advanceTimersByTimeAsync(0);
 
       cerrarCanal();
