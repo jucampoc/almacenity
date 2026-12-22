@@ -6,6 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   requiereMfa,
   RUTA_RETORNO_GOOGLE_WEB,
@@ -40,6 +41,13 @@ import { OrigenCentralService } from '../sesiones/origen-central.service';
 import { cookieDeSesionCuenta, nombreCookieSesionCuenta } from '../sesiones/reglas-sesiones';
 import { SesionesCuentaService } from '../sesiones/sesiones-cuenta.service';
 import { generarTokenIngreso, hashSha256 } from '../mfa/reglas-mfa';
+import { AutenticacionPlataformaService } from '../../plataforma/autenticacion/autenticacion-plataforma.service';
+import {
+  cookieDeSesion as cookieDeSesionPlataforma,
+  nombreCookieSesion as nombreCookieSesionPlataforma,
+  leerCookie as leerCookiePlataforma,
+} from '../../plataforma/autenticacion/cookie-sesion';
+import { OrigenPlataformaService } from '../../plataforma/autenticacion/origen-plataforma.service';
 import {
   GoogleRepository,
   type DatosNuevoIntento,
@@ -76,7 +84,7 @@ export interface RetornoGoogle {
 
 export interface RetornoGoogleResuelto {
   destino: string;
-  cookie?: string;
+  cookie?: string | string[];
 }
 
 const RUTA_REGISTRO_GOOGLE_WEB = '/registro-google';
@@ -109,6 +117,9 @@ export class GoogleService {
     private readonly reautenticacion: ReautenticacionCuentaService,
     private readonly envio: EnvioEnlacesService,
     private readonly tareas: TareasCuentasService,
+    private readonly configuracion: ConfigService,
+    private readonly autenticacionPlataforma: AutenticacionPlataformaService,
+    private readonly origenesPlataforma: OrigenPlataformaService,
   ) {}
 
   private exigirHost(hostname: string): { origen: string; seguro: boolean } {
@@ -224,15 +235,42 @@ export class GoogleService {
       if (parametros.has('error')) {
         return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
       }
-      const sujeto = await this.proveedor.sujetoDe(parametros, {
+      const identidad = await this.proveedor.identidadDe(parametros, {
         estado,
         navegador: navegador.secreto,
       });
-      if (!sujeto) {
+      if (!identidad) {
         return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
       }
-      const empresas = await this.repositorio.empresasVinculadas(sujeto);
+      const empresas = await this.repositorio.empresasVinculadas(identidad.sujeto);
       if (empresas.length === 0) {
+        const correoDesarrollador = this.configuracion
+          .get<string>('OPERADOR_DESARROLLADOR_GOOGLE_CORREO')
+          ?.trim()
+          .toLowerCase();
+        if (
+          identidad.correoVerificado &&
+          identidad.correo &&
+          identidad.correo.trim().toLowerCase() === correoDesarrollador &&
+          correoDesarrollador
+        ) {
+          const origenPlataforma = this.origenesPlataforma.exigir();
+          const anterior = leerCookiePlataforma(
+            retorno.cookies,
+            nombreCookieSesionPlataforma(origenPlataforma),
+          );
+          const sesion = await this.autenticacionPlataforma.iniciarSesionGoogle(
+            identidad.correo,
+            anterior,
+          );
+          return {
+            destino: `${origen}/iniciar-sesion?operador=google`,
+            cookie: [
+              cookieCerrada,
+              cookieDeSesionPlataforma(origenPlataforma, sesion.identificador, sesion.venceEn),
+            ],
+          };
+        }
         return { destino: `${origen}${RUTA_REGISTRO_GOOGLE_WEB}`, cookie: cookieCerrada };
       }
       if (empresas.length > 1) {
@@ -261,7 +299,7 @@ export class GoogleService {
       if (intentoId === null) {
         return { destino: `${origen}/iniciar-sesion`, cookie: cookieCerrada };
       }
-      await this.repositorio.guardarSujeto(empresa.empresaId, intentoId, sujeto);
+      await this.repositorio.guardarSujeto(empresa.empresaId, intentoId, identidad.sujeto);
       return {
         destino: `${destino}?empresa=${encodeURIComponent(empresa.codigoEmpresa)}`,
         cookie: cookieDeIntento(referenciaDeIntento(estadoHash), seguro, navegadorNuevo),
@@ -275,12 +313,12 @@ export class GoogleService {
     if (intentoId === null || parametros.has('error')) {
       return { destino };
     }
-    const sujeto = await this.proveedor.sujetoDe(parametros, {
+    const identidad = await this.proveedor.identidadDe(parametros, {
       estado,
       navegador: navegador.secreto,
     });
-    if (sujeto) {
-      await this.repositorio.guardarSujeto(empresaId, intentoId, sujeto);
+    if (identidad) {
+      await this.repositorio.guardarSujeto(empresaId, intentoId, identidad.sujeto);
     }
     return { destino };
   }

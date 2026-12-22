@@ -10,6 +10,7 @@ import { GuardLimiteOperacion } from './limites-operaciones/guard-limite-operaci
 import { LimitesModule } from '../comun/limites/limites.module';
 import { PermisosGuard } from '../comun/guards/permisos.guard';
 import { ConexionPlataformaModule } from '../plataforma/conexion/conexion-plataforma.module';
+import { PlataformaModule } from '../plataforma/plataforma.module';
 import { LimitesPlataformaModule } from '../plataforma/limites/limites-plataforma.module';
 import { EnlacesCuentaRepository } from './enlaces/enlaces-cuenta.repository';
 import { EnlacesCuentaService } from './enlaces/enlaces-cuenta.service';
@@ -91,6 +92,7 @@ import { RegistroClientesService } from './registro-clientes/registro-clientes.s
     LimitesModule,
     LimitesPlataformaModule,
     ConexionPlataformaModule,
+    PlataformaModule,
     CorreoModule,
     EmpresaPublicaModule,
     TareasCuentasModule,

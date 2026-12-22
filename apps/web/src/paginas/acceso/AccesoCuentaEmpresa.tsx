@@ -38,7 +38,9 @@ export function AccesoCuentaEmpresa() {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const [textos, asignarTextos] = useState<TextoLegal[] | null>(null);
-  const [accesoOperador, asignarAccesoOperador] = useState(false);
+  const [accesoOperador, asignarAccesoOperador] = useState(
+    parametros.get('operador') === 'google',
+  );
 
   if (cargando) {
     return <IndicadorCarga />;

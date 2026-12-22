@@ -21,6 +21,12 @@ const ESPERA_GOOGLE_SEGUNDOS = 10;
 const VIGENCIA_DESCUBRIMIENTO_MS = 60 * 60_000;
 const LARGO_MAXIMO_SUJETO = 255;
 
+export interface IdentidadGoogle {
+  sujeto: string;
+  correo: string | null;
+  correoVerificado: boolean;
+}
+
 function codigoDe(error: unknown): string {
   const codigo = (error as { code?: unknown } | null)?.code;
   return typeof codigo === 'string' && /^[A-Z_]{1,60}$/.test(codigo) ? codigo : 'DESCONOCIDO';
@@ -109,6 +115,13 @@ export class ProveedorGoogleService {
     parametros: URLSearchParams,
     { estado, navegador }: SecretosIntento,
   ): Promise<string | null> {
+    return (await this.identidadDe(parametros, { estado, navegador }))?.sujeto ?? null;
+  }
+
+  async identidadDe(
+    parametros: URLSearchParams,
+    { estado, navegador }: SecretosIntento,
+  ): Promise<IdentidadGoogle | null> {
     const actual = new URL(this.exigir().retorno);
     actual.search = parametros.toString();
     try {
@@ -118,8 +131,17 @@ export class ProveedorGoogleService {
         pkceCodeVerifier: verificadorPkceDe(navegador),
         idTokenExpected: true,
       });
-      const sujeto = respuesta.claims()?.sub;
-      return sujeto && sujeto.length <= LARGO_MAXIMO_SUJETO ? sujeto : null;
+      const claims = respuesta.claims();
+      const sujeto = claims?.sub;
+      if (!sujeto || sujeto.length > LARGO_MAXIMO_SUJETO) {
+        return null;
+      }
+      const correo = typeof claims.email === 'string' ? claims.email : null;
+      return {
+        sujeto,
+        correo,
+        correoVerificado: claims.email_verified === true,
+      };
     } catch (error) {
       this.registro.warn(`Se rechazó una respuesta de Google (${codigoDe(error)}).`);
       return null;

@@ -8,7 +8,10 @@ import type {
   OperadorParaInicio,
 } from './autenticacion-plataforma.repository';
 import { AutenticacionPlataformaService } from './autenticacion-plataforma.service';
-import { PERMISOS_PLATAFORMA } from '../permisos/catalogo-permisos-plataforma';
+import {
+  PERMISO_DESARROLLADOR_PLATAFORMA,
+  PERMISOS_PLATAFORMA,
+} from '../permisos/catalogo-permisos-plataforma';
 import { hashDeIdentificadorSesion } from '../sesiones/sesiones-plataforma.service';
 import {
   MENSAJE_CREDENCIALES_PLATAFORMA,
@@ -168,6 +171,28 @@ describe('AutenticacionPlataformaService', function () {
     });
     expect(correos).toEqual(['ana@plataforma.co']);
     expect(llamadas).toEqual(['crear:5', 'validar:B']);
+  });
+
+  it('Google inicia solo la sesión de un operador desarrollador activo y verificado', async function () {
+    const { servicio, llamadas, correos } = preparar({
+      permisos: [PERMISO_DESARROLLADOR_PLATAFORMA],
+    });
+
+    await expect(servicio.iniciarSesionGoogle(' Ana@Plataforma.CO ', null)).resolves.toEqual({
+      identificador: IDENTIFICADOR,
+      venceEn: VENCE,
+    });
+    expect(correos).toEqual(['ana@plataforma.co']);
+    expect(llamadas).toEqual(['crear:5', 'validar:B']);
+  });
+
+  it('rechaza el inicio Google si el operador carece del permiso desarrollador', async function () {
+    const { servicio, llamadas } = preparar({ permisos: ['plataforma.empresas.ver'] });
+
+    await expect(servicio.iniciarSesionGoogle('ana@plataforma.co', null)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(llamadas).toEqual([]);
   });
 
   it('el permiso desarrollador concede en la sesión todos los permisos del catálogo', async function () {

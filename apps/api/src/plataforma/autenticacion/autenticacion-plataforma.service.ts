@@ -62,6 +62,33 @@ export class AutenticacionPlataformaService {
     if (!operador || !valida || !operador.activo || !operador.correoVerificado) {
       throw credencialesInvalidas();
     }
+    return this.crearSesion(operador, anterior);
+  }
+
+  async iniciarSesionGoogle(
+    correo: string,
+    anterior: string | null,
+  ): Promise<SesionPlataformaIniciada> {
+    const operador = await disponible(() =>
+      this.repositorio.buscarParaInicio(normalizarCorreoOperador(correo)),
+    );
+    if (
+      !operador ||
+      !operador.activo ||
+      !operador.correoVerificado ||
+      !(await disponible(() =>
+        this.repositorio.permisos(operador.id, operador.versionCredencial),
+      )).includes(PERMISO_DESARROLLADOR_PLATAFORMA)
+    ) {
+      throw credencialesInvalidas();
+    }
+    return this.crearSesion(operador, anterior);
+  }
+
+  private async crearSesion(
+    operador: OperadorParaInicio,
+    anterior: string | null,
+  ): Promise<SesionPlataformaIniciada> {
     const sesiones = this.sesiones;
     const creada = await disponible(function () {
       return sesiones.crear(operador.id);

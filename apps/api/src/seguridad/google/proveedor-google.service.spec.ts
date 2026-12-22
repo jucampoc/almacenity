@@ -98,6 +98,26 @@ describe('ProveedorGoogleService', function () {
     await expect(proveedor.sujetoDe(consulta, secretos)).resolves.toBeNull();
   });
 
+  it('devuelve el correo únicamente como verificado si Google confirma email_verified', async function () {
+    const verificada = await ida({
+      declaraciones: { email: 'julian@ejemplo.test', email_verified: true },
+    });
+    await expect(
+      verificada.proveedor.identidadDe(verificada.consulta, verificada.secretos),
+    ).resolves.toEqual({
+      sujeto: 'sujeto-1',
+      correo: 'julian@ejemplo.test',
+      correoVerificado: true,
+    });
+
+    const noVerificada = await ida({
+      declaraciones: { email: 'julian@ejemplo.test', email_verified: false },
+    });
+    await expect(
+      noVerificada.proveedor.identidadDe(noVerificada.consulta, noVerificada.secretos),
+    ).resolves.toMatchObject({ correoVerificado: false });
+  });
+
   const pasado = Math.floor(Date.now() / 1000) - 7200;
   it.each<[string, OpcionesAutorizacion]>([
     ['firma de otra clave', { claveAjena: true }],
