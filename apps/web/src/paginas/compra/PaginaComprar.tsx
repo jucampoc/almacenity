@@ -1,3 +1,4 @@
+import { BotonTema } from '../../componentes/BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -56,7 +57,16 @@ function MarcoCompra({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-dvh bg-fondo px-4 py-6">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        <img src="/logo-completo.webp" alt="Almacenity" width={120} height={96} />
+        <div className="flex items-start justify-between gap-4">
+          <img
+            src="/logo-completo.webp"
+            alt="Almacenity"
+            width={120}
+            height={96}
+            className="rounded-lg"
+          />
+          <BotonTema />
+        </div>
         {children}
       </div>
     </main>

@@ -1,5 +1,6 @@
 import { LogIn } from 'lucide-react';
 import { Link } from 'react-router';
+import { BotonTema } from '../../componentes/BotonTema';
 import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
 import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { EnlaceNavegacion } from '../../componentes/navegacion/EnlaceNavegacion';
@@ -42,7 +43,7 @@ function Marca({ volverAPortada }: { volverAPortada: boolean }) {
         height={32}
         className="h-8 w-8 shrink-0 rounded-sm"
       />
-      Almacenity
+      <span className="sr-only sm:not-sr-only">Almacenity</span>
     </>
   );
   return volverAPortada ? (
@@ -85,7 +86,8 @@ export function EncabezadoPortada({
             })}
           </ul>
         </nav>
-        <div className="ml-auto shrink-0 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
+          <BotonTema />
           <AccesoPortada />
         </div>
       </div>

@@ -31,7 +31,7 @@ function Presentacion() {
         <Heading
           level={1}
           id="titulo-portada"
-          className="text-portada text-balance text-primario-presionado lg:text-portada-grande"
+          className="text-portada text-balance text-texto-primario lg:text-portada-grande"
         >
           Tu bodega en orden, del estante a la entrega
         </Heading>

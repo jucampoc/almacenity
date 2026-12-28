@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import type { Seccion } from '../../rutas/secciones';
+import { BotonTema } from '../BotonTema';
 import { Boton } from '../formulario/Boton';
 import { EnlaceCuenta } from './EnlaceCuenta';
 import { ListaSecciones } from './ListaSecciones';
@@ -23,6 +24,7 @@ export function MenuLateral({ secciones, nombre, rol, alSalir }: PropiedadesMenu
       </nav>
       <div className="flex flex-col gap-2 border-t border-borde p-3">
         <EnlaceCuenta nombre={nombre} rol={rol} />
+        <BotonTema conTexto className="justify-start" />
         <Boton onClick={alSalir} variante="texto" icono={LogOut} className="justify-start">
           Cerrar sesión
         </Boton>

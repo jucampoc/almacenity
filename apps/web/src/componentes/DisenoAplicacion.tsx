@@ -10,6 +10,7 @@ import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { AvisoEmpresaSuspendida } from './AvisoEmpresaSuspendida';
 import { AvisoSuscripcion } from './AvisoSuscripcion';
+import { BotonTema } from './BotonTema';
 import { BarraNavegacion } from './navegacion/BarraNavegacion';
 import { EnlaceCuenta } from './navegacion/EnlaceCuenta';
 import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
@@ -36,9 +37,10 @@ export function DisenoAplicacion() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-borde bg-superficie px-4 lg:hidden print:hidden!">
           <div className="flex min-w-0 flex-1">
-            <MarcaAplicacion />
+            <MarcaAplicacion compacta />
           </div>
           <EnlaceCuenta nombre={nombre} rol={rol} compacto />
+          <BotonTema />
           <Boton onClick={salir} variante="texto" icono={LogOut}>
             Salir
           </Boton>

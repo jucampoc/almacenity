@@ -35,7 +35,7 @@ export function PaginaPlanes() {
             <Heading
               level={1}
               id="titulo-planes"
-              className="text-portada text-balance text-primario-presionado lg:text-portada-grande"
+              className="text-portada text-balance text-texto-primario lg:text-portada-grande"
             >
               Un plan según el tamaño de tu bodega
             </Heading>

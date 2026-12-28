@@ -18,10 +18,10 @@
   margin-inline: auto;
   padding: 0 14px;
   overflow: hidden;
-  border: 1px solid #747775;
+  border: 1px solid light-dark(#747775, #8e918f);
   border-radius: var(--radius-element);
-  background-color: #ffffff;
-  color: #1f1f1f;
+  background-color: light-dark(#ffffff, #131314);
+  color: light-dark(#1f1f1f, #e3e3e3);
   font-family: 'Google Sans', Roboto, var(--font-family-body);
   font-size: 16.8px;
   font-weight: 500;
@@ -38,7 +38,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background-color: #303030;
+  background-color: light-dark(#303030, #ffffff);
   opacity: 0;
   transition: opacity 218ms;
 }
@@ -71,8 +71,8 @@
 }
 
 .boton-google:disabled {
-  border-color: #1f1f1f1f;
-  background-color: #ffffff61;
+  border-color: light-dark(#1f1f1f1f, #8e918f1f);
+  background-color: light-dark(#ffffff61, #13131461);
   cursor: not-allowed;
 }
 

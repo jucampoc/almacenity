@@ -1,3 +1,4 @@
+import { BotonTemaEsquina } from '../../componentes/BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyRound, Smartphone } from 'lucide-react';
@@ -305,7 +306,8 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
 
 function Marco({ conPortada = false, children }: { conPortada?: boolean; children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+    <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
+      <BotonTemaEsquina />
       <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
         {conPortada && <LogoPortada />}
         <Heading level={1}>Verificación en dos pasos</Heading>

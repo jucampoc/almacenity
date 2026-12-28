@@ -55,7 +55,7 @@ function FotoAmpliada({ foto, descripcion, alCerrar }: PropiedadesFotoAmpliada) 
         tabIndex={-1}
         aria-label="Cerrar foto"
         onClick={alCerrar}
-        className="absolute inset-0 bg-texto/80"
+        className="absolute inset-0 bg-velo"
       />
       <div className="relative flex max-h-full max-w-4xl flex-col items-end gap-2">
         <Boton ref={botonCerrar} onClick={alCerrar} variante="secundario" className="bg-superficie">

@@ -1,3 +1,4 @@
+import { BotonTemaEsquina } from '../componentes/BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import { CircleCheck, MailCheck, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
@@ -86,14 +87,15 @@ export function PaginaVerificarCorreo() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+    <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
+      <BotonTemaEsquina />
       <div className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
         <img
           src="/logo-completo.webp"
           alt="Almacenity"
           width={120}
           height={96}
-          className="mx-auto"
+          className="mx-auto rounded-lg"
         />
         <Heading level={1} className="text-center">
           Verificar correo

@@ -1,3 +1,4 @@
+import { BotonTemaEsquina } from '../BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import type { ReactNode } from 'react';
 import { EnlaceTexto } from '../formulario/EnlaceTexto';
@@ -10,14 +11,15 @@ interface PropiedadesMarcoPublico {
 
 export function MarcoPublico({ titulo, descripcion, children }: PropiedadesMarcoPublico) {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+    <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
+      <BotonTemaEsquina />
       <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
         <img
           src="/logo-completo.webp"
           alt="Almacenity"
           width={120}
           height={96}
-          className="mx-auto"
+          className="mx-auto rounded-lg"
         />
         <Heading level={1} className="text-center">
           {titulo}

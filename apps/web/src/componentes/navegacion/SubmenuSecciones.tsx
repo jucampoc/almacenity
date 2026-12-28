@@ -32,7 +32,7 @@ export function SubmenuSecciones({
                 aria-current={activa ? 'page' : undefined}
                 className={`flex min-h-control items-center border-b-2 px-4 text-cuerpo whitespace-nowrap ${
                   activa
-                    ? 'border-primario font-semibold text-primario'
+                    ? 'border-primario font-semibold text-texto-primario'
                     : 'border-transparent text-texto-suave hover:text-texto'
                 }`}
               >

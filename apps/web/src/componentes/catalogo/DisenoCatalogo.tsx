@@ -5,6 +5,7 @@ import { useCarrito } from '../../carrito/useCarrito';
 import { RUTA_INICIO, type EstadoInicioSesion } from '../../rutas/navegacion';
 import { AvisoNotificacionesPush } from '../../notificaciones/AvisoNotificacionesPush';
 import { useSesion } from '../../sesion/useSesion';
+import { BotonTema } from '../BotonTema';
 import { MarcaAplicacion } from '../navegacion/MarcaAplicacion';
 import { AvisoComprasSuspendidas } from './AvisoComprasSuspendidas';
 import { NavegacionCliente } from './NavegacionCliente';
@@ -77,6 +78,7 @@ export function DisenoCatalogo() {
       <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-borde bg-superficie px-4 py-2">
         <MarcaAplicacion compacta className="shrink-0" />
         <div className="ml-auto flex items-center gap-2">
+          <BotonTema />
           {esCliente ? (
             <NavegacionCliente carrito={<BotonCarrito />} />
           ) : (

@@ -5,6 +5,7 @@ import type { EstadoSesionOperador } from '@almacenity/tipos';
 import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { cerrarSesionOperador, clavesSoporte, obtenerSesionOperador } from '../../api/soporte';
+import { BotonTema } from '../../componentes/BotonTema';
 import { EnlaceNavegacion } from '../../componentes/navegacion/EnlaceNavegacion';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -112,7 +113,7 @@ export function DisenoPlataforma() {
               aria-hidden="true"
               width={40}
               height={32}
-              className="h-8 w-10 object-contain"
+              className="h-8 w-10 rounded-sm bg-blanco object-contain"
             />
             <span>Almacenity</span>
           </Link>
@@ -134,6 +135,7 @@ export function DisenoPlataforma() {
             <p className="truncate text-cuerpo-pequeno text-texto-suave">
               {sesion.operador.nombre}
             </p>
+            <BotonTema />
             <Boton
               disabled={salida.isPending}
               onClick={function () {

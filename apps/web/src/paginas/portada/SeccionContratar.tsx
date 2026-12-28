@@ -38,7 +38,7 @@ export function SeccionContratar() {
               <li key={paso.titulo} className="flex gap-4">
                 <span
                   aria-hidden="true"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-boton text-primario-presionado"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie text-boton text-texto-primario"
                 >
                   {indice + 1}
                 </span>

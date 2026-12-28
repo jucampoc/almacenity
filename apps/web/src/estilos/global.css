@@ -167,6 +167,10 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  p {
+    color: inherit;
+  }
+
   :focus-visible {
     outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
     outline-offset: 2px;
@@ -176,6 +180,18 @@
   input[type='radio'] {
     accent-color: var(--color-accent);
   }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+[data-cambiando-tema] *,
+[data-cambiando-tema] *::before,
+[data-cambiando-tema] *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

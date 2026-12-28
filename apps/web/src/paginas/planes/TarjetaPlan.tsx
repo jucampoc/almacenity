@@ -82,7 +82,7 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
         <div data-cobro className="flex flex-col gap-5">
           <div>
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-portada text-primario-presionado tabular-nums">
+              <span className="text-portada text-texto-primario tabular-nums">
                 {formatearPesos(valorMensual)}
               </span>
               <span className="text-cuerpo-destacado text-texto">al mes</span>

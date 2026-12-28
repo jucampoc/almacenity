@@ -10,7 +10,13 @@ export function LogoPortada() {
       aria-label="Almacenity, volver al inicio"
       className="inline-flex self-center rounded-sm"
     >
-      <img src="/logo-completo.webp" alt="Almacenity" width={200} height={159} />
+      <img
+        src="/logo-completo.webp"
+        alt="Almacenity"
+        width={200}
+        height={159}
+        className="rounded-lg"
+      />
     </Link>
   );
 }

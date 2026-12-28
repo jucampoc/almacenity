@@ -1,3 +1,4 @@
+import { BotonTemaEsquina } from '../../componentes/BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -100,7 +101,8 @@ export function AccesoCuentaEmpresa() {
 
   if (textos) {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+      <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
+        <BotonTemaEsquina />
         <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
           <LogoPortada />
           <Heading level={1}>Términos y tratamiento de datos</Heading>
@@ -121,7 +123,8 @@ export function AccesoCuentaEmpresa() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
+    <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
+      <BotonTemaEsquina />
       <div className="w-full max-w-sm rounded-lg border border-borde bg-superficie p-6">
         <Heading level={1} className="mb-6 flex justify-center">
           <LogoPortada />
