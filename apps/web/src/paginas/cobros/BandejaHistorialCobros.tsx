@@ -19,7 +19,7 @@ import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
-import { ConfirmacionTransferencia } from './ConfirmacionTransferencia';
+import { ConfirmacionTransferencia } from './DialogoConfirmacionTransferencia';
 import { invalidarTrasConfirmarTransferencia } from './confirmacionTransferencia';
 import { EtiquetaEstadoPago } from './HistorialPagos';
 import { MOSTRAR_TRANSFERENCIAS_PENDIENTES, PARAMETRO_MOSTRAR_HISTORIAL } from './vistas';
