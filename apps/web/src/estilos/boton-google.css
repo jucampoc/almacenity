@@ -19,10 +19,10 @@
   padding: 0 14px;
   overflow: hidden;
   border: 1px solid #747775;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-element);
   background-color: #ffffff;
   color: #1f1f1f;
-  font-family: 'Google Sans', Roboto, var(--font-sans);
+  font-family: 'Google Sans', Roboto, var(--font-family-body);
   font-size: 16.8px;
   font-weight: 500;
   line-height: 24px;
