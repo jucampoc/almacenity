@@ -14,7 +14,7 @@ import {
   retirarSeparacion,
   solicitarSeparacion,
 } from '../../api/compra';
-import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
+import { Reautenticar } from './SeguridadCuenta';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';

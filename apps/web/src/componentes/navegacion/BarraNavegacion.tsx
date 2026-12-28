@@ -33,6 +33,10 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
     asignarMasAbierto(false);
   }
 
+  if (enBarra.length === 0 && enMas.length === 0) {
+    return null;
+  }
+
   return (
     <>
       {masAbierto && (

@@ -1835,7 +1835,7 @@ No se comprobó:
 
 - `/iniciar-sesion` (`PaginaIniciarSesion`): única ruta de autenticación. El host decide si muestra el acceso de empresa o el de plataforma; en el host central permite identificador de cuenta, empresa y contraseña, y muestra el error genérico de API.
 - La pestaña guarda solo el código en `sessionStorage` (`almacenity.empresa`) y `api/cliente.ts` envía `X-Almacenity-Empresa`; la cookie la envía el navegador. En una pestaña con código no se lee ni se envía el token heredado de `localStorage`, que se conserva para las pestañas heredadas. Al salir se llama a `cerrar-actual` y se borra el código; una sesión que ya no es válida al cargar solo borra el código. Las rutas protegidas y el botón de salir vuelven a `/iniciar-sesion` en las pestañas centrales.
-- `/mis-sesiones` (`PaginaMisSesiones`): sesiones abiertas de la cuenta en esa empresa, con «Esta sesión», cerrar una, cerrar las demás y, al cerrar la actual, vuelta a `/iniciar-sesion`. Aparece en el menú lateral, en «Más» y en la navegación del cliente solo con sesión central.
+- `/mis-sesiones` (`PaginaMisSesiones`): sesiones abiertas de la cuenta en esa empresa, con «Esta sesión», cerrar una, cerrar las demás y, al cerrar la actual, vuelta a `/iniciar-sesion`. Desde el 2026-12-28 es solo de los clientes, en su navegación; el personal ve sus sesiones en `/mi-cuenta` y esta ruta lo redirige allí.
 
 **Variables operativas requeridas** (sin valores por omisión; mientras falten, el inicio de sesión central no se habilita): `CENTRAL_ORIGEN` (en producción `https`), `LIMITES_CUENTAS_INICIO_SESION_POR_IP` (el umbral lo decide la operación, D142) y `LIMITES_PLATAFORMA_ALMACEN=postgresql` con `DATABASE_URL_PLATAFORMA` para compartir los contadores entre instancias. Además, las migraciones de las entregas 1 a 4 aplicadas (D162) y correos verificados: esta entrega no verifica correos heredados ni migra cuentas, así que hoy ninguna cuenta existente puede entrar por la entrada central hasta que verifique su correo por los flujos de la entrega 7 o la migración.
 
@@ -1924,7 +1924,7 @@ El resto de empleados y los clientes no pasan MFA y conservan su comportamiento.
 - agregar, quitar o sustituir un factor o regenerar códigos sube `version_credencial`: revoca todas las sesiones centrales y los JWT de la cuenta (D69) y devuelve un acceso nuevo solo al cliente que hizo el cambio;
 - no se puede quitar el único factor (409);
 - solo se gestionan los factores propios: no hay ruta para que un Administrador de la empresa o de tienda, ni el desarrollador, vea, quite o desactive el MFA de otra persona (D114, D121);
-- en la web: `/seguridad-de-la-cuenta` (`PaginaSeguridadCuenta`, ícono `LockKeyhole`), en el menú solo para cuentas que exigen MFA.
+- en la web: apartado «Seguridad de la cuenta» de `/mi-cuenta` (`componentes/cuentas/SeguridadCuenta.tsx`), solo para cuentas que exigen MFA. `/seguridad-de-la-cuenta` redirige allí.
 
 **Límites** (`LimitesCuentasService`, contadores en PostgreSQL):
 
@@ -2052,7 +2052,7 @@ No se comprobó:
 
 - Públicas, en el origen central: `/activar-cuenta`, `/olvide-mi-contrasena` (enlace desde `/iniciar-sesion`), `/restablecer-contrasena` y `/confirmar-correo`.
 - Administración: «Invitar usuario» (`/usuarios/nuevo`, roles de clase `dueno` y `empleado`) e «Invitar empleado» (`/empleados/nuevo`, rol «Empleado» fijo); en la ficha de la cuenta, reenviar o anular la invitación pendiente y enviar el enlace de restablecimiento (`AccionesCuenta`). Los listados marcan «Invitación pendiente». Ya no hay campos de contraseña ni de correo ajeno.
-- Correo propio: tarjeta «Correo de acceso» en `/perfil` (clientes) y página `/correo-de-acceso` en el menú del personal, con reautenticación MFA cuando corresponde.
+- Correo propio: tarjeta «Correo de acceso» en `/perfil` (clientes) y en `/mi-cuenta` (personal; `/correo-de-acceso` redirige allí), con reautenticación MFA cuando corresponde.
 
 **Variables operativas requeridas** (sin valores por omisión; vacías en `.env.example`):
 
@@ -4103,7 +4103,7 @@ Resultados (2026-12-16): suite e2e completa, 139 suites y 3129 de 3129 pruebas; 
 #### Vincular
 
 1. La persona entra con su código de empresa, correo y contraseña (y MFA si su cuenta lo exige). El acceso heredado por teléfono no sirve.
-2. En «Correo de acceso» (personal) o «Perfil» (clientes) escribe su contraseña y, si tiene TOTP o passkey, usa ese factor. Un código de recuperación guardado no vale, como en D245.
+2. En «Mi cuenta» (personal) o «Perfil» (clientes) escribe su contraseña y, si tiene TOTP o passkey, usa ese factor. Un código de recuperación guardado no vale, como en D245.
 3. Va a Google y vuelve. La API guarda el vínculo entre la cuenta de empresa y el `sub`.
 4. Como es un cambio de credenciales (D69, D252), se cierran todas las sesiones de la cuenta, este navegador recibe una nueva y se avisa al correo de acceso y a los de recuperación.
 
@@ -4182,7 +4182,7 @@ Para cambiar de cuenta de Google se quita el vínculo y se vincula la otra.
 - **Misma contraseña:** si la nueva es igual a la actual, responde 400 y conserva el vínculo y las sesiones. Antes se aceptaba.
 - **Aviso:** sale siempre que cambia la contraseña, con o sin vínculo, y nunca lleva datos de Google. Si falla, el cambio se conserva y sale `tarea_cuentas_fallida`.
 - **Quién puede usarla:** cualquier cuenta con sesión central válida. Si la cuenta exige MFA, esa sesión solo existe después de completarlo. El JWT del acceso por teléfono se rechaza: 404 en el dominio de la empresa y 401 en el origen central (`@SesionCuenta()`). Sin `CENTRAL_ORIGEN` la ruta no está disponible.
-- **Pantalla:** el personal, incluidos los administradores, entra por «Contraseña» en el menú (`/cambiar-contrasena`). Los clientes usan el mismo formulario en «Perfil». Pide la contraseña actual, la nueva y su confirmación, y advierte antes de enviar que se desvinculará Google y se cerrarán todas las sesiones. Al terminar lleva a `/iniciar-sesion` con la confirmación; ante un error conserva la sesión y lo escrito.
+- **Pantalla:** el personal, incluidos los administradores, la cambia en `/mi-cuenta`, que se abre desde su nombre y foto (`/cambiar-contrasena` redirige allí). Los clientes usan el mismo formulario en «Perfil». Pide la contraseña actual, la nueva y su confirmación, y advierte antes de enviar que se desvinculará Google y se cerrarán todas las sesiones. Al terminar lleva a `/iniciar-sesion` con la confirmación; ante un error conserva la sesión y lo escrito.
 - **Con la sesión del acceso por teléfono:** la pantalla explica que hay que entrar con el código de empresa, el correo y la contraseña. **Límite:** quien no tiene un correo verificado no puede entrar así ni usar «Olvidé mi contraseña», de modo que no puede cambiar su contraseña hasta verificarlo. Puede agregarlo y verificarlo desde su sesión, en «Correo de acceso» o «Perfil».
 
 Esto no evalúa AAL2 ni permite afirmar que Almacenity lo cumple (D243).

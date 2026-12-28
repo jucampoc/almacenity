@@ -70,35 +70,37 @@ afterEach(function () {
 });
 
 describe('DisenoAplicacion', function () {
-  it('agrega «Mis sesiones» al menú de toda cuenta con sesión', function () {
-    renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
+  it('el nombre y la foto de la cuenta llevan a «Mi cuenta» en el menú lateral y en el encabezado', function () {
+    renderizar(crearSesion({ usuario: DISTRIBUIDOR }), '/mi-cuenta');
 
-    const [menuLateral] = screen.getAllByRole('navigation', { name: 'Secciones' });
-    expect(within(menuLateral).getByRole('link', { name: 'Mis sesiones' })).toHaveAttribute(
-      'href',
-      '/mis-sesiones',
+    for (const contenedor of [screen.getByRole('complementary'), screen.getByRole('banner')]) {
+      const enlace = within(contenedor).getByRole('link', {
+        name: 'Mi cuenta: Distribuidor, Distribuidor',
+      });
+      expect(enlace).toHaveAttribute('href', '/mi-cuenta');
+      expect(enlace).toHaveAttribute('aria-current', 'page');
+    }
+  });
+
+  it('sin secciones no muestra una barra inferior vacía', function () {
+    renderizar(
+      crearSesion({ usuario: { id: 9, nombre: 'Dev', rolPredeterminado: 'desarrollador' } }),
     );
+
+    expect(screen.getAllByRole('navigation', { name: 'Secciones' })).toHaveLength(1);
   });
 
   it('muestra solo las secciones del rol en el menú lateral y en la barra, y resalta la activa', function () {
     renderizar(crearSesion({ usuario: DISTRIBUIDOR }));
 
     const [menuLateral, barra] = screen.getAllByRole('navigation', { name: 'Secciones' });
-    expect(nombresDeEnlaces(menuLateral)).toEqual([
-      'Pedidos',
-      'Catálogo',
-      'Entregas',
-      'Cobros',
-      'Correo de acceso',
-      'Contraseña',
-      'Mis sesiones',
-    ]);
+    expect(nombresDeEnlaces(menuLateral)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
     expect(nombresDeEnlaces(barra)).toEqual(['Pedidos', 'Catálogo', 'Entregas', 'Cobros']);
     expect(within(barra).getByRole('link', { name: 'Pedidos' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(barra).getByRole('button', { name: 'Más' })).toBeInTheDocument();
+    expect(within(barra).queryByRole('button', { name: 'Más' })).not.toBeInTheDocument();
     expect(screen.getAllByText('Distribuidor').length).toBeGreaterThan(0);
     expect(screen.getByText('Contenido')).toBeInTheDocument();
   });
@@ -175,9 +177,6 @@ describe('DisenoAplicacion', function () {
       'Entregas',
       'Facturas',
       'Cobros',
-      'Correo de acceso',
-      'Contraseña',
-      'Mis sesiones',
     ]);
 
     await usuario.click(within(panel).getByRole('link', { name: 'Ubicaciones' }));

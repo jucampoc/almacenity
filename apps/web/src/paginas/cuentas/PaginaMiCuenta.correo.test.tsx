@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { PerfilPropio } from '@almacenity/tipos';
@@ -9,7 +9,7 @@ import { obtenerEstadoMfa } from '../../api/mfa';
 import { obtenerPerfilPropio } from '../../api/seguridad';
 import { crearPerfil, crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { ContextoSesion } from '../../sesion/contexto';
-import { PaginaCorreoAcceso } from './PaginaCorreoAcceso';
+import { PaginaMiCuenta } from './PaginaMiCuenta';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
@@ -50,14 +50,14 @@ function renderizar(usuario: UsuarioDePrueba) {
     <QueryClientProvider client={clienteConsultas}>
       <ContextoSesion value={crearSesion({ usuario })}>
         <MemoryRouter>
-          <PaginaCorreoAcceso />
+          <PaginaMiCuenta />
         </MemoryRouter>
       </ContextoSesion>
     </QueryClientProvider>,
   );
 }
 
-describe('PaginaCorreoAcceso', function () {
+describe('PaginaMiCuenta: correo', function () {
   beforeEach(function () {
     solicitar.mockReset();
     perfilPropio.mockReset();
@@ -107,7 +107,10 @@ describe('PaginaCorreoAcceso', function () {
     await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-mala');
     await usuario.click(screen.getByRole('button', { name: 'Cambiar correo' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña no es correcta');
+    const tarjeta = screen.getByRole('region', { name: 'Correo de acceso' });
+    expect(await within(tarjeta).findByRole('alert')).toHaveTextContent(
+      'La contraseña no es correcta',
+    );
     expect(screen.getByLabelText('Correo nuevo')).toHaveValue('nuevo@correo.co');
   });
 

@@ -13,7 +13,7 @@ vi.mock('../../api/seguridad', async function (importarOriginal) {
 });
 
 const cambiar = vi.mocked(cambiarContrasenaPropia);
-const RUTA = '/cambiar-contrasena';
+const RUTA = '/mi-cuenta';
 const ACTUAL = 'clave-actual-1';
 const NUEVA = 'clave-nueva-22';
 const ROLES_DEL_PERSONAL: RolDePrueba[] = [
@@ -42,7 +42,7 @@ async function enviar(confirmacion = NUEVA) {
   await usuario.click(within(formulario()).getByRole('button', { name: 'Cambiar contraseña' }));
 }
 
-describe('PaginaCambiarContrasena (D253)', function () {
+describe('PaginaMiCuenta: contraseña (D253)', function () {
   beforeEach(function () {
     localStorage.clear();
     sessionStorage.clear();
@@ -64,13 +64,15 @@ describe('PaginaCambiarContrasena (D253)', function () {
   it.each(ROLES_DEL_PERSONAL)(
     'la cuenta %s llega desde el menú y ve la explicación antes de enviar',
     async function (rol) {
-      const enrutador = renderizarComo(cuenta(rol), '/correo-de-acceso');
-      const [menu] = screen.getAllByRole('navigation', { name: 'Secciones' });
+      const enrutador = renderizarComo(cuenta(rol), '/sin-permiso');
+      const menu = screen.getByRole('complementary');
 
-      await userEvent.setup().click(within(menu).getByRole('link', { name: 'Contraseña' }));
+      await userEvent
+        .setup()
+        .click(within(menu).getByRole('link', { name: /^Mi cuenta: Cuenta Ficticia/ }));
 
       expect(enrutador.state.location.pathname).toBe(RUTA);
-      expect(screen.getByRole('heading', { level: 1, name: 'Contraseña' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
       expect(within(formulario()).getByText(/desvincularemos Google/)).toHaveTextContent(
         'cerraremos tus demás sesiones y también esta',
       );

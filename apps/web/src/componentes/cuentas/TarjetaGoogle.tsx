@@ -14,7 +14,7 @@ import {
   iniciarVinculoGoogle,
   obtenerVinculoGoogle,
 } from '../../api/google';
-import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
+import { Reautenticar } from './SeguridadCuenta';
 import { irAGoogle } from '../../sesion/intentoGoogle';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { AvisoExito } from '../AvisoExito';

@@ -1,0 +1,173 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LogOut, MonitorSmartphone } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import type { SesionPropia } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
+import {
+  cerrarOtrasSesiones,
+  cerrarSesionPropia,
+  clavesSesiones,
+  listarSesionesPropias,
+} from '../../api/sesiones';
+import { AvisoExito } from '../AvisoExito';
+import { Etiqueta } from '../Etiqueta';
+import { MensajeError } from '../MensajeError';
+import { ErroresApi } from '../formulario/ErroresApi';
+import { TAMANO_ICONO } from '../iconos';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
+import { useSesion } from '../../sesion/useSesion';
+import { formatearFechaHora } from '../../utilidades/fechas';
+
+const DESCRIPCION_GENERICA = 'Navegador sin identificar';
+
+function TarjetaSesion({
+  sesion,
+  cerrando,
+  alCerrar,
+}: {
+  sesion: SesionPropia;
+  cerrando: boolean;
+  alCerrar: () => void;
+}) {
+  const titulo = sesion.descripcion ?? DESCRIPCION_GENERICA;
+  return (
+    <li className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
+      <div className="flex items-start gap-3">
+        <MonitorSmartphone
+          size={TAMANO_ICONO.nav}
+          className="mt-0.5 shrink-0 text-texto-suave"
+          aria-hidden="true"
+        />
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <p className="text-cuerpo-destacado text-texto">{titulo}</p>
+          {sesion.actual && <Etiqueta variante="informacion">Esta sesión</Etiqueta>}
+        </div>
+      </div>
+      <dl className="grid grid-cols-1 gap-1 text-cuerpo-pequeno">
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-texto-suave">Inició:</dt>
+          <dd className="text-texto">{formatearFechaHora(sesion.creadaEn)}</dd>
+        </div>
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-texto-suave">Último uso:</dt>
+          <dd className="text-texto">{formatearFechaHora(sesion.ultimaActividadEn)}</dd>
+        </div>
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-texto-suave">Vence:</dt>
+          <dd className="text-texto">{formatearFechaHora(sesion.venceEn)}</dd>
+        </div>
+      </dl>
+      <Boton
+        disabled={cerrando}
+        onClick={alCerrar}
+        aria-label={`Cerrar la sesión de ${titulo}${sesion.actual ? ' (esta sesión)' : ''}`}
+        variante="texto"
+        icono={LogOut}
+        className="mt-auto -ml-3 self-start"
+      >
+        Cerrar
+      </Boton>
+    </li>
+  );
+}
+
+export function SesionesPropias() {
+  const clienteConsultas = useQueryClient();
+  const navegar = useNavigate();
+  const { cerrarSesion } = useSesion();
+  const consulta = useQuery({
+    queryKey: clavesSesiones.propias,
+    queryFn: listarSesionesPropias,
+  });
+
+  const cierre = useMutation({
+    mutationFn: function (sesion: SesionPropia) {
+      return cerrarSesionPropia(sesion.id);
+    },
+    onSuccess: function (_vacio, sesion) {
+      if (sesion.actual) {
+        cerrarSesion();
+        navegar(RUTA_INICIAR_SESION, { replace: true });
+        return;
+      }
+      void clienteConsultas.invalidateQueries({ queryKey: clavesSesiones.propias });
+    },
+  });
+
+  const cierreOtras = useMutation({
+    mutationFn: cerrarOtrasSesiones,
+    onSuccess: function () {
+      void clienteConsultas.invalidateQueries({ queryKey: clavesSesiones.propias });
+    },
+  });
+
+  let contenido;
+  if (consulta.isPending) {
+    contenido = (
+      <p role="status" className="text-texto-suave">
+        Cargando tus sesiones…
+      </p>
+    );
+  } else if (consulta.isError) {
+    contenido = (
+      <MensajeError
+        error={consulta.error}
+        alReintentar={function () {
+          void consulta.refetch();
+        }}
+      />
+    );
+  } else {
+    const otras = consulta.data.filter(function (sesion) {
+      return !sesion.actual;
+    }).length;
+    contenido = (
+      <>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-cuerpo text-texto-suave">
+            {consulta.data.length === 1
+              ? 'Tienes 1 sesión abierta en esta empresa.'
+              : `Tienes ${consulta.data.length} sesiones abiertas en esta empresa.`}{' '}
+            Puedes tener hasta 5.
+          </p>
+          <Boton
+            disabled={otras === 0 || cierreOtras.isPending}
+            onClick={function () {
+              cierreOtras.mutate();
+            }}
+            variante="secundario"
+            icono={LogOut}
+          >
+            Cerrar las demás
+          </Boton>
+        </div>
+        {cierreOtras.isSuccess && (
+          <AvisoExito
+            mensaje={
+              cierreOtras.data.cerradas === 1
+                ? 'Se cerró 1 sesión.'
+                : `Se cerraron ${cierreOtras.data.cerradas} sesiones.`
+            }
+          />
+        )}
+        <ErroresApi error={cierre.error ?? cierreOtras.error} />
+        <ul className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
+          {consulta.data.map(function (sesion) {
+            return (
+              <TarjetaSesion
+                key={sesion.id}
+                sesion={sesion}
+                cerrando={cierre.isPending && cierre.variables.id === sesion.id}
+                alCerrar={function () {
+                  cierre.mutate(sesion);
+                }}
+              />
+            );
+          })}
+        </ul>
+      </>
+    );
+  }
+
+  return <div className="flex w-full flex-col gap-4">{contenido}</div>;
+}

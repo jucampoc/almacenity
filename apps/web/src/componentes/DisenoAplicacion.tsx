@@ -3,15 +3,7 @@ import { Outlet, useNavigate } from 'react-router';
 import { Boton } from './formulario/Boton';
 import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
-import { requiereMfa } from '@almacenity/tipos';
-import {
-  SECCION_CONTRASENA,
-  SECCION_CORREO_ACCESO,
-  SECCION_MIS_SESIONES,
-  SECCION_SEGURIDAD_CUENTA,
-  seccionesDeBarra,
-  seccionesVisibles,
-} from '../rutas/secciones';
+import { seccionesDeBarra, seccionesVisibles } from '../rutas/secciones';
 import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { nombreDelRol } from '../sesion/etiquetasRol';
 import { useSesion } from '../sesion/useSesion';
@@ -19,6 +11,7 @@ import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { AvisoEmpresaSuspendida } from './AvisoEmpresaSuspendida';
 import { AvisoSuscripcion } from './AvisoSuscripcion';
 import { BarraNavegacion } from './navegacion/BarraNavegacion';
+import { EnlaceCuenta } from './navegacion/EnlaceCuenta';
 import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
 import { MenuLateral } from './navegacion/MenuLateral';
 
@@ -27,14 +20,8 @@ export function DisenoAplicacion() {
   const navegar = useNavigate();
   useTiempoRealPedidos();
   useAbrirDesdeNotificacion();
-  const extras = [
-    ...(usuario && requiereMfa(usuario.clase, usuario.permisos) ? [SECCION_SEGURIDAD_CUENTA] : []),
-    ...(usuario && usuario.clase !== 'cliente' ? [SECCION_CORREO_ACCESO, SECCION_CONTRASENA] : []),
-    ...(usuario ? [SECCION_MIS_SESIONES] : []),
-  ];
-  const secciones = usuario ? [...seccionesVisibles(usuario), ...extras] : [];
+  const secciones = usuario ? seccionesVisibles(usuario) : [];
   const barra = usuario ? seccionesDeBarra(usuario) : { enBarra: [], enMas: [] };
-  const enMas = [...barra.enMas, ...(usuario ? extras : [])];
   const nombre = usuario?.nombre ?? '';
   const rol = usuario ? nombreDelRol(usuario) : '';
 
@@ -51,10 +38,7 @@ export function DisenoAplicacion() {
           <div className="flex min-w-0 flex-1">
             <MarcaAplicacion />
           </div>
-          <div className="hidden text-right sm:block">
-            <p className="text-cuerpo-pequeno text-texto">{nombre}</p>
-            <p className="text-cuerpo-pequeno text-texto-suave">{rol}</p>
-          </div>
+          <EnlaceCuenta nombre={nombre} rol={rol} compacto />
           <Boton onClick={salir} variante="texto" icono={LogOut}>
             Salir
           </Boton>
@@ -66,7 +50,7 @@ export function DisenoAplicacion() {
           <Outlet />
         </main>
       </div>
-      <BarraNavegacion enBarra={barra.enBarra} enMas={enMas} />
+      <BarraNavegacion enBarra={barra.enBarra} enMas={barra.enMas} />
     </div>
   );
 }

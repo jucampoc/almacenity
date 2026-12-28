@@ -367,7 +367,7 @@ Son 51, desde `20270107120000_roles_administrador_tienda` hasta `20270223120000_
 Es opcional: sin configurarlo, los demás métodos funcionan igual. Detalle en la sección 8.28 de `autenticacion-centralizada.md`.
 
 - [x] Decidir cómo se quita un vínculo y si restablecer la contraseña lo quita. **Resuelto por D252:** lo quita su titular con contraseña y, si la cuenta exige MFA, un factor; completar un restablecimiento también lo quita. Implementado y probado en una base desechable.
-- [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva. El personal la cambia en «Contraseña» y los clientes en «Perfil».
+- [x] Decidir si cambiar la contraseña desde el perfil quita el vínculo. **Resuelto por D253:** sí, y cierra todas las sesiones. Implementado y probado en una base desechable, sin migración nueva. El personal la cambia en «Mi cuenta» y los clientes en «Perfil».
 - [ ] Comprobar, antes de desplegar, qué cuentas no tienen un correo verificado: cambiar la contraseña exige la sesión central, así que no podrán hacerlo ni usar «Olvidé mi contraseña» hasta verificarlo. **Sin comprobar.**
 - [ ] Decidir si hace falta un historial de vínculos y desvínculos. **Sin decidir.** Hoy solo quedan los avisos por correo.
 - [ ] Definir el registro y la suscripción que reemplazarán la página provisional `/registro-google` (D300). **Sin definir.**

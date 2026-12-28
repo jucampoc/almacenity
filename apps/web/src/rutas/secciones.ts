@@ -5,11 +5,7 @@ import {
   Contact,
   FileText,
   MapPin,
-  LockKeyhole,
-  Mail,
-  MonitorSmartphone,
   PackageOpen,
-  RectangleEllipsis,
   ShieldCheck,
   Store,
   Tag,
@@ -76,14 +72,13 @@ export interface EntradaSeccion {
   permisos: Permiso[];
 }
 
-export type GrupoSecciones = 'inventario' | 'ventas' | 'finanzas' | 'administracion' | 'cuenta';
+export type GrupoSecciones = 'inventario' | 'ventas' | 'finanzas' | 'administracion';
 
 export const GRUPOS_SECCIONES: { id: GrupoSecciones; titulo: string }[] = [
   { id: 'inventario', titulo: 'Inventario' },
   { id: 'ventas', titulo: 'Ventas' },
   { id: 'finanzas', titulo: 'Finanzas' },
   { id: 'administracion', titulo: 'Administración' },
-  { id: 'cuenta', titulo: 'Tu cuenta' },
 ];
 
 export interface Seccion extends RequisitoAcceso {
@@ -105,38 +100,6 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
   'cobros.ver_todos',
   'pagos.confirmar',
 ];
-
-export const SECCION_SEGURIDAD_CUENTA: Seccion = {
-  ruta: '/seguridad-de-la-cuenta',
-  grupo: 'cuenta',
-  etiqueta: 'Seguridad de la cuenta',
-  icono: LockKeyhole,
-  permisos: [],
-};
-
-export const SECCION_CORREO_ACCESO: Seccion = {
-  ruta: '/correo-de-acceso',
-  grupo: 'cuenta',
-  etiqueta: 'Correo de acceso',
-  icono: Mail,
-  permisos: [],
-};
-
-export const SECCION_CONTRASENA: Seccion = {
-  ruta: '/cambiar-contrasena',
-  grupo: 'cuenta',
-  etiqueta: 'Contraseña',
-  icono: RectangleEllipsis,
-  permisos: [],
-};
-
-export const SECCION_MIS_SESIONES: Seccion = {
-  ruta: '/mis-sesiones',
-  grupo: 'cuenta',
-  etiqueta: 'Mis sesiones',
-  icono: MonitorSmartphone,
-  permisos: [],
-};
 
 export const SECCIONES: Seccion[] = [
   {

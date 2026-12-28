@@ -31,7 +31,6 @@ import { PaginaCompletarRecuperacion } from '../paginas/cuentas/PaginaCompletarR
 import { PaginaRecuperarCuenta } from '../paginas/cuentas/PaginaRecuperarCuenta';
 import { PaginaRestablecerContrasena } from '../paginas/cuentas/PaginaRestablecerContrasena';
 import { PaginaMisSesiones } from '../paginas/PaginaMisSesiones';
-import { PaginaSeguridadCuenta } from '../paginas/PaginaSeguridadCuenta';
 import { DisenoPlataforma } from '../paginas/plataforma/DisenoPlataforma';
 import { PaginaAlmacenamiento } from '../paginas/plataforma/PaginaAlmacenamiento';
 import { PaginaAvisosRevision } from '../paginas/plataforma/PaginaAvisosRevision';
@@ -69,16 +68,22 @@ import { RUTA_PLANES, RUTA_PORTADA } from '../paginas/portada/sitio';
 import { PaginaVerificarCorreo } from '../paginas/PaginaVerificarCorreo';
 import { PaginaNoEncontrada } from '../paginas/PaginaNoEncontrada';
 import { PaginaPerfil } from '../paginas/PaginaPerfil';
-import { PaginaCambiarContrasena } from '../paginas/cuentas/PaginaCambiarContrasena';
-import { PaginaCorreoAcceso } from '../paginas/cuentas/PaginaCorreoAcceso';
+import { PaginaMiCuenta } from '../paginas/cuentas/PaginaMiCuenta';
+import { RedireccionMiCuenta } from '../paginas/cuentas/RedireccionMiCuenta';
 import { PaginaRegistro } from '../paginas/PaginaRegistro';
 import { PaginaRegistroGoogle } from '../paginas/PaginaRegistroGoogle';
 import { PaginaSinPermiso } from '../paginas/PaginaSinPermiso';
-import { RUTA_INICIAR_SESION, RUTA_SEGURIDAD_CUENTA } from '../sesion/almacenamiento';
-import { RUTA_INICIO, RUTA_OLVIDE_CONTRASENA, RUTA_RECUPERAR_CUENTA } from './navegacion';
+import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
+import {
+  RUTA_INICIO,
+  RUTA_MI_CUENTA,
+  RUTA_OLVIDE_CONTRASENA,
+  RUTA_PERFIL,
+  RUTA_RECUPERAR_CUENTA,
+} from './navegacion';
 import { RaizPublica } from './RaizPublica';
 import { RutaProtegida } from './RutaProtegida';
-import { SECCION_CONTRASENA, SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
+import { SECCIONES, type PaginaSeccion, type Seccion } from './secciones';
 
 function rutasDePaginas(seccion: Seccion): RouteObject[] {
   const paginas: PaginaSeccion[] = seccion.paginas ?? [
@@ -177,12 +182,13 @@ export const rutas: RouteObject[] = [
           { path: RUTA_INICIO, Component: PaginaInicioSegunRol },
           { path: '/sin-permiso', Component: PaginaSinPermiso },
           { path: '/mis-sesiones', Component: PaginaMisSesiones },
-          { path: RUTA_SEGURIDAD_CUENTA, Component: PaginaSeguridadCuenta },
-          { path: '/correo-de-acceso', Component: PaginaCorreoAcceso },
-          { path: SECCION_CONTRASENA.ruta, Component: PaginaCambiarContrasena },
+          { path: RUTA_MI_CUENTA, Component: PaginaMiCuenta },
+          { path: '/seguridad-de-la-cuenta', Component: RedireccionMiCuenta },
+          { path: '/correo-de-acceso', Component: RedireccionMiCuenta },
+          { path: '/cambiar-contrasena', Component: RedireccionMiCuenta },
           {
             element: <RutaProtegida soloClase="cliente" />,
-            children: [{ path: '/perfil', Component: PaginaPerfil }],
+            children: [{ path: RUTA_PERFIL, Component: PaginaPerfil }],
           },
           ...rutasDeSecciones,
         ],

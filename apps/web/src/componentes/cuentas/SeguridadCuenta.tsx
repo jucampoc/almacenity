@@ -1,14 +1,14 @@
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, ListChecks, Smartphone, Trash2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type {
   EstadoMfaCuenta,
   Reautenticacion,
   RegistroTotpCuenta,
   RespuestaAccesoMfa,
 } from '@almacenity/tipos';
-import { Boton } from '../componentes/formulario/Boton';
+import { Boton } from '../formulario/Boton';
 import {
   clavesMfa,
   confirmarTotp,
@@ -20,24 +20,23 @@ import {
   opcionesRegistroPasskey,
   regenerarCodigos,
   registrarPasskey,
-} from '../api/mfa';
-import { AvisoExito } from '../componentes/AvisoExito';
-import { MensajeError } from '../componentes/MensajeError';
-import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { TAMANO_ICONO } from '../componentes/iconos';
-import { CodigosRecuperacion } from '../componentes/mfa/CodigosRecuperacion';
-import { FormularioCodigoMfa } from '../componentes/mfa/FormularioCodigoMfa';
-import { RegistroTotp } from '../componentes/mfa/RegistroTotp';
+} from '../../api/mfa';
+import { AvisoExito } from '../AvisoExito';
+import { MensajeError } from '../MensajeError';
+import { ErroresApi } from '../formulario/ErroresApi';
+import { TAMANO_ICONO } from '../iconos';
+import { CodigosRecuperacion } from '../mfa/CodigosRecuperacion';
+import { FormularioCodigoMfa } from '../mfa/FormularioCodigoMfa';
+import { RegistroTotp } from '../mfa/RegistroTotp';
 import {
   MENSAJE_PASSKEY_CANCELADA,
   crearPasskey,
   passkeysDisponibles,
   usarPasskey,
-} from '../componentes/mfa/webauthn';
-import { useSesion } from '../sesion/useSesion';
-import { formatearFechaHora } from '../utilidades/fechas';
-import { useTituloDocumento } from '../utilidades/useTituloDocumento';
-import { AVISO_SIN_FACTORES } from './acceso/PasoVerificacionMfa';
+} from '../mfa/webauthn';
+import { useSesion } from '../../sesion/useSesion';
+import { formatearFechaHora } from '../../utilidades/fechas';
+import { AVISO_SIN_FACTORES } from '../../paginas/acceso/PasoVerificacionMfa';
 
 type Accion =
   | { tipo: 'agregar-passkey' }
@@ -78,6 +77,7 @@ export function Reautenticar({
   sinRecuperacion?: boolean;
   alConfirmar: (reautenticacion: Reautenticacion) => Promise<void>;
 }) {
+  const idCampo = useId();
   const [error, asignarError] = useState<unknown>(null);
   const [ocupado, asignarOcupado] = useState(false);
   const [recuperacionElegida, asignarConRecuperacion] = useState(!estado.totp);
@@ -122,7 +122,7 @@ export function Reautenticar({
       )}
       {conRecuperacion && (
         <FormularioCodigoMfa
-          id="reautenticacion-recuperacion"
+          id={`${idCampo}-recuperacion`}
           etiqueta="Código de recuperación"
           textoBoton="Confirmar"
           recuperacion
@@ -134,7 +134,7 @@ export function Reautenticar({
       {!conRecuperacion && estado.totp && (
         <>
           <FormularioCodigoMfa
-            id="reautenticacion-totp"
+            id={`${idCampo}-totp`}
             etiqueta="Código de tu app de autenticación"
             textoBoton="Confirmar"
             alEnviar={function (codigo) {
@@ -169,7 +169,7 @@ function Tarjeta({
 }) {
   return (
     <section className="flex h-full flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <Heading level={2} className="flex items-center gap-2 text-subtitulo font-semibold">
+      <Heading level={3} className="flex items-center gap-2 text-subtitulo font-semibold">
         {icono}
         {titulo}
       </Heading>
@@ -178,8 +178,7 @@ function Tarjeta({
   );
 }
 
-export function PaginaSeguridadCuenta() {
-  useTituloDocumento('Seguridad de la cuenta');
+export function SeguridadCuenta() {
   const clienteConsultas = useQueryClient();
   const { completarAcceso } = useSesion();
   const consulta = useQuery({ queryKey: clavesMfa.estado, queryFn: obtenerEstadoMfa });
@@ -289,7 +288,7 @@ export function PaginaSeguridadCuenta() {
     const estado = consulta.data;
     contenido = (
       <section className="flex max-w-xl flex-col gap-4 rounded-lg border border-borde bg-superficie p-4">
-        <Heading level={2} className="text-subtitulo font-semibold">
+        <Heading level={3} className="text-subtitulo font-semibold">
           {TITULOS[accion.tipo]}
         </Heading>
         {registroTotp ? (
@@ -426,14 +425,7 @@ export function PaginaSeguridadCuenta() {
   }
 
   return (
-    <div className="@container flex w-full flex-col gap-4 md:gap-6">
-      <header className="flex flex-col gap-1">
-        <Heading level={1}>Seguridad de la cuenta</Heading>
-        <p className="text-cuerpo text-texto-suave">
-          Tu cuenta usa verificación en dos pasos. Ten al menos un factor de respaldo. Cada cambio
-          cierra tus otras sesiones.
-        </p>
-      </header>
+    <div className="flex w-full flex-col gap-4">
       {aviso && <AvisoExito mensaje={aviso} />}
       <ErroresApi error={error} />
       {contenido}

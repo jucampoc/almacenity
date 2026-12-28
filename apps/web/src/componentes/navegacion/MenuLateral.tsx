@@ -1,7 +1,7 @@
-import { Avatar } from '@astryxdesign/core/Avatar';
 import { LogOut } from 'lucide-react';
 import type { Seccion } from '../../rutas/secciones';
 import { Boton } from '../formulario/Boton';
+import { EnlaceCuenta } from './EnlaceCuenta';
 import { ListaSecciones } from './ListaSecciones';
 import { MarcaAplicacion } from './MarcaAplicacion';
 
@@ -22,15 +22,7 @@ export function MenuLateral({ secciones, nombre, rol, alSalir }: PropiedadesMenu
         <ListaSecciones secciones={secciones} />
       </nav>
       <div className="flex flex-col gap-2 border-t border-borde p-3">
-        <div className="flex min-w-0 items-center gap-2 px-2">
-          <span aria-hidden="true" className="shrink-0">
-            <Avatar name={nombre} size="sm" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-cuerpo font-medium text-texto">{nombre}</p>
-            <p className="truncate text-cuerpo-pequeno text-texto-suave">{rol}</p>
-          </div>
-        </div>
+        <EnlaceCuenta nombre={nombre} rol={rol} />
         <Boton onClick={alSalir} variante="texto" icono={LogOut} className="justify-start">
           Cerrar sesión
         </Boton>

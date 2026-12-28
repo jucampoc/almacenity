@@ -5,7 +5,7 @@ import { requiereMfa, type PerfilPropio, type Reautenticacion } from '@almacenit
 import { Boton } from '../formulario/Boton';
 import { solicitarCambioCorreo } from '../../api/cuentas';
 import { clavesMfa, obtenerEstadoMfa } from '../../api/mfa';
-import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
+import { Reautenticar } from './SeguridadCuenta';
 import { useSesion } from '../../sesion/useSesion';
 import { AvisoExito } from '../AvisoExito';
 import { CampoTexto } from '../formulario/CampoTexto';

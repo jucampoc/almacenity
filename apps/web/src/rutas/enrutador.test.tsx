@@ -188,9 +188,9 @@ describe('Navegación por permisos', function () {
         'Tu cuenta de desarrollador no tiene acceso a la información comercial de la empresa.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Seguridad de la cuenta' }).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByRole('link', { name: 'Mi cuenta: Dev, Desarrollador' }).length,
+    ).toBeGreaterThan(0);
     for (const seccion of SECCIONES) {
       expect(screen.queryByRole('link', { name: seccion.etiqueta })).not.toBeInTheDocument();
     }

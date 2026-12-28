@@ -3,13 +3,13 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { SesionPropia } from '@almacenity/tipos';
-import { cerrarOtrasSesiones, cerrarSesionPropia, listarSesionesPropias } from '../api/sesiones';
-import { crearSesion } from '../pruebas/sesion';
-import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
-import { PaginaMisSesiones } from './PaginaMisSesiones';
+import { cerrarOtrasSesiones, cerrarSesionPropia, listarSesionesPropias } from '../../api/sesiones';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
+import { SesionesPropias } from './SesionesPropias';
 
-vi.mock('../api/sesiones', async function (importarOriginal) {
-  const original = await importarOriginal<typeof import('../api/sesiones')>();
+vi.mock('../../api/sesiones', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/sesiones')>();
   return {
     ...original,
     listarSesionesPropias: vi.fn(),
@@ -44,7 +44,7 @@ const SESIONES: SesionPropia[] = [
 function renderizar(sesion: ValorSesion) {
   const enrutador = createMemoryRouter(
     [
-      { path: '/mis-sesiones', Component: PaginaMisSesiones },
+      { path: '/mis-sesiones', Component: SesionesPropias },
       {
         path: '/iniciar-sesion',
         Component: function () {
@@ -65,7 +65,7 @@ function renderizar(sesion: ValorSesion) {
   );
 }
 
-describe('PaginaMisSesiones', function () {
+describe('SesionesPropias', function () {
   beforeEach(function () {
     listarSimulado.mockReset();
     cerrarSimulado.mockReset();

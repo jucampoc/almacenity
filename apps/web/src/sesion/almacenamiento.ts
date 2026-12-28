@@ -1,7 +1,6 @@
 const CLAVE_EMPRESA_PESTANA = 'almacenity.empresa';
 
 export const RUTA_INICIAR_SESION = '/iniciar-sesion';
-export const RUTA_SEGURIDAD_CUENTA = '/seguridad-de-la-cuenta';
 
 export function leerEmpresaPestana(): string | null {
   return sessionStorage.getItem(CLAVE_EMPRESA_PESTANA);

@@ -18,7 +18,7 @@ import {
   obtenerCorreosRecuperacion,
   solicitarCorreoRecuperacion,
 } from '../../api/cuentas';
-import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
+import { Reautenticar } from './SeguridadCuenta';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { AvisoExito } from '../AvisoExito';
 import { MensajeError } from '../MensajeError';

@@ -9,13 +9,13 @@ import {
   obtenerEstadoMfa,
   opcionesRegistroPasskey,
   regenerarCodigos,
-} from '../api/mfa';
-import { crearPasskey, passkeysDisponibles } from '../componentes/mfa/webauthn';
-import { crearSesion } from '../pruebas/sesion';
-import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
-import { PaginaSeguridadCuenta } from './PaginaSeguridadCuenta';
+} from '../../api/mfa';
+import { crearPasskey, passkeysDisponibles } from '../mfa/webauthn';
+import { crearSesion } from '../../pruebas/sesion';
+import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
+import { SeguridadCuenta } from './SeguridadCuenta';
 
-vi.mock('../api/mfa', function () {
+vi.mock('../../api/mfa', function () {
   return {
     clavesMfa: { estado: ['seguridad', 'mfa'] },
     obtenerEstadoMfa: vi.fn(),
@@ -30,7 +30,7 @@ vi.mock('../api/mfa', function () {
   };
 });
 
-vi.mock('../componentes/mfa/webauthn', function () {
+vi.mock('../mfa/webauthn', function () {
   return {
     MENSAJE_PASSKEY_CANCELADA: 'cancelada',
     passkeysDisponibles: vi.fn().mockReturnValue(false),
@@ -50,14 +50,14 @@ function renderizar(sesion: ValorSesion) {
     <QueryClientProvider client={new QueryClient()}>
       <ContextoSesion value={sesion}>
         <MemoryRouter>
-          <PaginaSeguridadCuenta />
+          <SeguridadCuenta />
         </MemoryRouter>
       </ContextoSesion>
     </QueryClientProvider>,
   );
 }
 
-describe('PaginaSeguridadCuenta', function () {
+describe('SeguridadCuenta', function () {
   beforeEach(function () {
     vi.mocked(obtenerEstadoMfa).mockResolvedValue({
       requerido: true,
@@ -130,7 +130,7 @@ describe('PaginaSeguridadCuenta', function () {
   });
 
   it('muestra el rechazo de la API al quitar el último factor', async function () {
-    const { ErrorApi } = await import('../api/cliente');
+    const { ErrorApi } = await import('../../api/cliente');
     vi.mocked(eliminarTotp).mockRejectedValue(
       new ErrorApi(409, ['No puedes quitar tu único factor. Agrega otro antes de quitar este.']),
     );
