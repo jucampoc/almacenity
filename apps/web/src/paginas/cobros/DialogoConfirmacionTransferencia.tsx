@@ -2,13 +2,9 @@ import type { RespuestaConfirmarTransferencia } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { confirmarTransferencia } from '../../api/finanzas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 
 interface TransferenciaPorConfirmar {
@@ -57,18 +53,18 @@ export function ConfirmacionTransferencia({
 
   if (!abierta) {
     return (
-      <button
-        type="button"
+      <Boton
         aria-label={`Confirmar transferencia de la factura #${factura}`}
         onClick={function () {
           mutacion.reset();
           asignarAbierta(true);
         }}
-        className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+        variante="principal"
+        icono={CircleCheck}
+        className="w-full"
       >
-        <CircleCheck size={TAMANO_ICONO.control} aria-hidden="true" />
         Confirmar transferencia
-      </button>
+      </Boton>
     );
   }
 
@@ -91,25 +87,19 @@ export function ConfirmacionTransferencia({
       </p>
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <button
-          type="button"
-          disabled={ocupado}
-          onClick={confirmar}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton disabled={ocupado} onClick={confirmar} variante="principal">
           {ocupado ? 'Confirmando…' : 'Sí, confirmar'}
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           disabled={ocupado}
           onClick={function () {
             asignarAbierta(false);
             mutacion.reset();
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Cancelar
-        </button>
+        </Boton>
       </div>
     </div>
   );

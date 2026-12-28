@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoEmpacado, PedidoPorEmpacar } from '@almacenity/tipos';
 import {
   isCancelledError,
@@ -8,12 +9,13 @@ import {
 import { ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, listarPedidosPorEmpacar, obtenerPedidoPorEmpacar } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
@@ -29,7 +31,6 @@ import { DetalleEmpaque } from './DetalleEmpaque';
 const PARAMETRO_PEDIDO = 'pedido';
 const PARAMETRO_PAGINA = 'pagina';
 const ESTADO_NO_ENCONTRADO = 404;
-const CLASES_AVISO = 'rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto';
 
 type ActualizacionTrasConflicto = 'actualizando' | 'actualizada' | 'fallida';
 
@@ -72,7 +73,7 @@ function ElementoCola({ pedido, seleccionado, alAbrir }: PropiedadesElementoCola
         aria-label={`Pedido #${pedido.numero}, ${pedido.cliente.nombre}, ${describirAvance(empacadas, pedido.lineas.length)}`}
         aria-current={seleccionado ? 'true' : undefined}
         onClick={alAbrir}
-        className={`flex min-h-12 w-full items-center gap-3 rounded-lg border p-4 text-left ${
+        className={`flex min-h-control w-full items-center gap-3 rounded-lg border p-4 text-left ${
           seleccionado
             ? 'border-primario bg-primario-suave'
             : 'border-borde bg-superficie hover:border-borde-interactivo'
@@ -346,9 +347,9 @@ export function PaginaEmpaque() {
           <p className="text-cuerpo text-texto">
             El pedido #{numeroSeleccionado} no está en la cola de empaque.
           </p>
-          <button type="button" onClick={cerrar} className={CLASES_BOTON_TEXTO}>
+          <Boton onClick={cerrar} variante="texto">
             Volver a la cola
-          </button>
+          </Boton>
         </div>
       );
     } else if (consultaPedido.isError) {
@@ -360,9 +361,9 @@ export function PaginaEmpaque() {
               void consultaPedido.refetch();
             }}
           />
-          <button type="button" onClick={cerrar} className={CLASES_BOTON_TEXTO}>
+          <Boton onClick={cerrar} variante="texto">
             Volver a la cola
-          </button>
+          </Boton>
         </div>
       );
     } else {
@@ -376,31 +377,30 @@ export function PaginaEmpaque() {
 
   return (
     <div className="@container/empaque flex w-full min-w-0 flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Por empacar</h1>
+      <Heading level={1}>Por empacar</Heading>
       {resultado && <AvisoExito mensaje={describirResultado(resultado)} />}
       {actualizacion === 'actualizando' && (
-        <p role="status" className={CLASES_AVISO}>
+        <Aviso role="status" variante="advertencia">
           El pedido cambió de estado. Actualizando la lista…
-        </p>
+        </Aviso>
       )}
       {actualizacion === 'actualizada' && (
-        <p role="status" className={CLASES_AVISO}>
+        <Aviso role="status" variante="advertencia">
           El pedido cambió de estado y la lista se actualizó
-        </p>
+        </Aviso>
       )}
       {actualizacion === 'fallida' && (
-        <div role="alert" className={`${CLASES_AVISO} flex flex-col items-start gap-3`}>
+        <Aviso role="alert" variante="advertencia">
           <p>El pedido cambió de estado, pero no se pudo actualizar la lista.</p>
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               void actualizarLista();
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Actualizar la lista
-          </button>
-        </div>
+          </Boton>
+        </Aviso>
       )}
       <div
         className={`grid min-w-0 items-start gap-4 @4xl/empaque:gap-6 ${

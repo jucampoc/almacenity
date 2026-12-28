@@ -1,13 +1,11 @@
 import type { FormEvent } from 'react';
 import type { LineaAjuste, SolicitudRegistrarAjuste } from '@almacenity/tipos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarAjuste } from '../../api/inventario';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import {
   BuscadorVariantes,
   type VarianteElegida,
@@ -129,12 +127,9 @@ export function FormularioAjuste() {
         }}
       />
       {formulario.avisoDuplicado && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           {formulario.avisoDuplicado}
-        </p>
+        </Aviso>
       )}
 
       {lineas.length === 0 ? (
@@ -196,16 +191,16 @@ export function FormularioAjuste() {
                     <span className="text-texto-suave md:hidden">Diferencia</span>
                     <Diferencia valor={diferencia(linea)} />
                   </div>
-                  <button
-                    type="button"
+                  <Boton
                     aria-label={`Quitar ${nombre}`}
                     onClick={function () {
                       formulario.quitar(linea.varianteId);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-cuerpo-pequeno`}
+                    variante="secundario"
+                    tamano="sm"
                   >
                     Quitar
-                  </button>
+                  </Boton>
                 </li>
               );
             })}
@@ -227,13 +222,13 @@ export function FormularioAjuste() {
       <ErroresApi error={mutacion.error} />
 
       <div className="flex flex-wrap gap-3">
-        <button
+        <Boton
           type="submit"
           disabled={lineas.length === 0 || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {mutacion.isPending ? 'Registrando…' : 'Registrar ajuste'}
-        </button>
+        </Boton>
         {formulario.hayContenido && (
           <DescarteBorrador
             mensaje="Se borrarán las líneas y el motivo de este ajuste."

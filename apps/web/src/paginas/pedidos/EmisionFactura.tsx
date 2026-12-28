@@ -11,15 +11,11 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { CircleAlert, FileText } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { facturarPedido } from '../../api/ventas';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_ERROR_CAMPO,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { clasificarErrorEdicion } from '../../pedidos/conflictos';
 import { hoyEnZona } from '../../utilidades/fechas';
@@ -145,16 +141,15 @@ export function EmisionFactura({
 
   if (!abierta) {
     return (
-      <button
-        type="button"
+      <Boton
         onClick={function () {
           asignarAbierta(true);
         }}
-        className={CLASES_BOTON_PRINCIPAL}
+        variante="principal"
+        icono={FileText}
       >
-        <FileText size={TAMANO_ICONO.control} aria-hidden="true" />
         Facturar pedido
-      </button>
+      </Boton>
     );
   }
 
@@ -172,7 +167,7 @@ export function EmisionFactura({
         <div className="grid gap-2 @md:grid-cols-2 @3xl:max-w-xl">
           {FORMAS_PAGO.map(function (opcion) {
             return (
-              <label key={opcion} className="flex min-h-12 items-center gap-3 text-texto">
+              <label key={opcion} className="flex min-h-control items-center gap-3 text-texto">
                 <input
                   type="radio"
                   name="forma-pago"
@@ -200,7 +195,7 @@ export function EmisionFactura({
             <div className="grid grid-cols-2 gap-2">
               {PERIODICIDADES_CUOTAS.map(function (opcion) {
                 return (
-                  <label key={opcion} className="flex min-h-12 items-center gap-3 text-texto">
+                  <label key={opcion} className="flex min-h-control items-center gap-3 text-texto">
                     <input
                       type="radio"
                       name="periodicidad-cuotas"
@@ -263,17 +258,12 @@ export function EmisionFactura({
       )}
       <ErroresApi error={mutacion.isError ? mutacion.error : null} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={ocupado} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={ocupado} variante="principal">
           {ocupado ? 'Emitiendo…' : 'Emitir factura'}
-        </button>
-        <button
-          type="button"
-          disabled={ocupado}
-          onClick={cerrar}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
+        </Boton>
+        <Boton disabled={ocupado} onClick={cerrar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );

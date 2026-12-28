@@ -12,6 +12,7 @@ import {
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -220,7 +221,7 @@ describe('PaginaReportes: vista compacta de facturación', function () {
       expect(controles).toHaveTextContent('Página 1 de 2');
       expect(anterior).toBeDisabled();
       expect(siguiente).toBeEnabled();
-      expect(anterior).toHaveClass('min-h-12');
+      expect(anterior).toHaveClass('min-h-control');
 
       await usuario.click(siguiente);
 
@@ -343,9 +344,7 @@ describe('PaginaReportes: vista compacta de facturación', function () {
       ventasSimulado.mockReturnValue(new Promise(function () {}));
       abrir();
 
-      expect(await within(seccion()).findByRole('status')).toHaveTextContent(
-        'Cargando facturación…',
-      );
+      expect(await buscarEstado(seccion())).toHaveTextContent('Cargando facturación…');
       expect(screen.queryByRole('figure')).not.toBeInTheDocument();
     });
 

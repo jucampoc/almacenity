@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -96,9 +97,9 @@ export function SeccionCobroFactura({ numero }: { numero: number }) {
 
   return (
     <section aria-labelledby="titulo-cobro-factura" className={`${CLASES_SECCION} print:hidden`}>
-      <h2 id="titulo-cobro-factura" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-cobro-factura" className="text-cuerpo-destacado font-semibold">
         Cobro
-      </h2>
+      </Heading>
       {exito && <AvisoExito mensaje={exito} />}
       {contenido}
     </section>

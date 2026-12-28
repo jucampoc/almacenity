@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -6,6 +7,7 @@ import type {
   RespuestaVinculoGoogle,
   SolicitudVinculoGoogle,
 } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import {
   clavesGoogle,
   desvincularGoogle,
@@ -19,17 +21,13 @@ import { AvisoExito } from '../AvisoExito';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../formulario/estilos';
+import type { VarianteBoton } from '../formulario/apariencia';
 
 interface PropiedadesConfirmarTitular {
   titulo: string;
   boton: string;
   enviando: string;
-  claseBoton: string;
+  variante: VarianteBoton;
   factores: EstadoMfaCuenta | null;
   alEnviar: (solicitud: SolicitudVinculoGoogle) => Promise<void>;
   alCancelar?: () => void;
@@ -39,7 +37,7 @@ function ConfirmarTitular({
   titulo,
   boton,
   enviando,
-  claseBoton,
+  variante,
   factores,
   alEnviar,
   alCancelar,
@@ -104,19 +102,14 @@ function ConfirmarTitular({
       <ErroresApi error={envio.error} />
       <div className="flex flex-wrap items-center gap-2">
         {!pidiendoFactor && (
-          <button type="submit" form="formulario-google" disabled={enCurso} className={claseBoton}>
+          <Boton type="submit" form="formulario-google" disabled={enCurso} variante={variante}>
             {enCurso ? enviando : boton}
-          </button>
+          </Boton>
         )}
         {(pidiendoFactor || alCancelar) && (
-          <button
-            type="button"
-            disabled={enCurso}
-            className={CLASES_BOTON_TEXTO}
-            onClick={cancelar}
-          >
+          <Boton disabled={enCurso} variante="texto" onClick={cancelar}>
             Cancelar
-          </button>
+          </Boton>
         )}
       </div>
     </div>
@@ -133,15 +126,14 @@ function Desvincular({
   const [abierto, asignarAbierto] = useState(false);
   if (!abierto) {
     return (
-      <button
-        type="button"
-        className={CLASES_BOTON_SECUNDARIO}
+      <Boton
+        variante="secundario"
         onClick={function () {
           asignarAbierto(true);
         }}
       >
         Quitar Google
-      </button>
+      </Boton>
     );
   }
   return (
@@ -154,7 +146,7 @@ function Desvincular({
         titulo="Quitar Google"
         boton="Quitar Google y cerrar las demás sesiones"
         enviando="Quitando…"
-        claseBoton={CLASES_BOTON_PELIGRO}
+        variante="peligro"
         factores={factores}
         alEnviar={async function (solicitud) {
           await alQuitar(await desvincularGoogle(solicitud));
@@ -221,7 +213,7 @@ export function TarjetaGoogle({ className }: { className: string }) {
           titulo="Vincular Google"
           boton="Vincular Google"
           enviando="Abriendo Google…"
-          claseBoton={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
           factores={consulta.data.factores}
           alEnviar={async function (solicitud) {
             const { url, intento } = await iniciarVinculoGoogle(solicitud);
@@ -237,9 +229,9 @@ export function TarjetaGoogle({ className }: { className: string }) {
 
   return (
     <section aria-labelledby="titulo-google" className={className}>
-      <h2 id="titulo-google" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-google" className="text-cuerpo-destacado font-semibold">
         Entrar con Google
-      </h2>
+      </Heading>
       {mensaje && <AvisoExito mensaje={mensaje} />}
       {contenido}
     </section>

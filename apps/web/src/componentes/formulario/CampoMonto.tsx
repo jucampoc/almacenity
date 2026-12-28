@@ -1,13 +1,13 @@
-import { CircleAlert } from 'lucide-react';
-import { TAMANO_ICONO } from '../iconos';
-import { CLASES_CONTROL, CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from './estilos';
+import { Field } from '@astryxdesign/core/Field';
+import { ErrorCampo } from './ErrorCampo';
+import { CLASES_CONTROL } from './estilos';
 
 interface PropiedadesCampoMonto {
   id: string;
   etiqueta: string;
   valor: string;
   error?: string;
-  claseEtiqueta?: string;
+  etiquetaSoloEnCelular?: boolean;
   deshabilitado?: boolean;
   alCambiar: (valor: string) => void;
 }
@@ -17,20 +17,22 @@ export function CampoMonto({
   etiqueta,
   valor,
   error,
-  claseEtiqueta = '',
+  etiquetaSoloEnCelular = false,
   deshabilitado = false,
   alCambiar,
 }: PropiedadesCampoMonto) {
   const idError = `${id}-error`;
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={`${CLASES_ETIQUETA} ${claseEtiqueta}`}>
-        {etiqueta}
-      </label>
+    <Field
+      label={etiqueta}
+      inputID={id}
+      isDisabled={deshabilitado}
+      className={etiquetaSoloEnCelular ? 'md:[&_label]:sr-only' : undefined}
+    >
       <div className="relative">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-cuerpo text-texto-suave"
+          className="pointer-events-none absolute top-1/2 left-2 z-2 -translate-y-1/2 text-cuerpo text-texto-suave"
         >
           $
         </span>
@@ -47,15 +49,10 @@ export function CampoMonto({
           onChange={function (evento) {
             alCambiar(evento.target.value);
           }}
-          className={`${CLASES_CONTROL} w-full pl-8 tabular-nums`}
+          className={`${CLASES_CONTROL} w-full pl-6 tabular-nums`}
         />
       </div>
-      {error && (
-        <p id={idError} className={CLASES_ERROR_CAMPO}>
-          <CircleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
-    </div>
+      <ErrorCampo id={idError} mensaje={error} />
+    </Field>
   );
 }

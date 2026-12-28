@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import {
   ESTADOS_DEVOLUCION,
   type EstadoDevolucion,
@@ -7,13 +8,12 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { BotonFiltro } from '../../componentes/BotonFiltro';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesVentas, listarDevoluciones } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
@@ -27,10 +27,6 @@ import { rutaDevolucion } from './navegacion';
 import { RegistrarDevolucionBandeja } from './RegistrarDevolucionBandeja';
 
 const PARAMETRO_ESTADO = 'estado';
-const CLASES_FILTRO =
-  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
-const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
-const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
 
 const FILTROS: { valor: EstadoDevolucion | undefined; etiqueta: string; vacio: string }[] = [
   { valor: undefined, etiqueta: 'Todas', vacio: 'No hay devoluciones' },
@@ -82,7 +78,7 @@ function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesT
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-subtitulo font-semibold text-texto">
+            <Heading level={2} className="text-subtitulo font-semibold">
               <Link
                 to={rutaDevolucion(devolucion.id, busqueda)}
                 aria-label={`Ver devolución #${devolucion.id}`}
@@ -90,7 +86,7 @@ function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesT
               >
                 Devolución #{devolucion.id}
               </Link>
-            </h2>
+            </Heading>
             <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
           </div>
           <p className="break-words text-cuerpo-destacado font-medium text-texto">
@@ -107,12 +103,13 @@ function TarjetaDevolucion({ devolucion, enlazarPedido, busqueda }: PropiedadesT
         <Dato etiqueta="Fecha">{formatearFecha(devolucion.fecha)}</Dato>
         <Dato etiqueta="Pedido">
           {enlazarPedido ? (
-            <Link
+            <EnlaceTexto
               to={rutaPedido(devolucion.pedido.numero)}
-              className="relative z-10 inline-flex min-h-12 items-center font-medium text-primario underline"
+              subrayado
+              className="relative z-10 min-h-control font-medium"
             >
               {pedido}
-            </Link>
+            </EnlaceTexto>
           ) : (
             pedido
           )}
@@ -224,16 +221,16 @@ export function PaginaDevoluciones() {
           />
         ) : (
           consulta.hasNextPage && (
-            <button
-              type="button"
+            <Boton
               disabled={consulta.isFetchingNextPage}
               onClick={function () {
                 void consulta.fetchNextPage();
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+              variante="secundario"
+              className="self-center"
             >
               {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-            </button>
+            </Boton>
           )
         )}
       </>
@@ -243,14 +240,13 @@ export function PaginaDevoluciones() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Devoluciones</h1>
-        <button
-          type="button"
+        <Heading level={1}>Devoluciones</Heading>
+        <Boton
           aria-expanded={registrando}
           onClick={function () {
             asignarRegistrando(!registrando);
           }}
-          className={registrando ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL}
+          variante={registrando ? 'secundario' : 'principal'}
         >
           {registrando ? (
             <X size={TAMANO_ICONO.control} aria-hidden="true" />
@@ -258,7 +254,7 @@ export function PaginaDevoluciones() {
             <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
           )}
           {registrando ? 'Cerrar registro' : 'Registrar devolución'}
-        </button>
+        </Boton>
       </div>
       {registrando && <RegistrarDevolucionBandeja />}
       <div
@@ -269,17 +265,14 @@ export function PaginaDevoluciones() {
         {FILTROS.map(function (filtro) {
           const seleccionado = filtro === filtroActivo;
           return (
-            <button
+            <BotonFiltro
               key={filtro.etiqueta}
-              type="button"
-              aria-pressed={seleccionado}
-              onClick={function () {
+              etiqueta={filtro.etiqueta}
+              seleccionado={seleccionado}
+              alElegir={function () {
                 cambiarEstado(filtro.valor);
               }}
-              className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-            >
-              {filtro.etiqueta}
-            </button>
+            />
           );
         })}
       </div>

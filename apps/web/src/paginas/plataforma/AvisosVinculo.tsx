@@ -1,10 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
-import { Send, TriangleAlert } from 'lucide-react';
+import { Send } from 'lucide-react';
 import type { AvisoVinculo, BloqueoAvisos, ResultadoCierreAviso } from '@almacenity/tipos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { cerrarAviso, reenviarAviso } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { FormularioDecision, type OpcionDecision } from './FormularioDecision';
 import {
@@ -85,7 +86,7 @@ function opcionesDe(
   ];
 }
 
-function Aviso({ aviso, alResolver }: PropiedadesAviso) {
+function TarjetaAviso({ aviso, alResolver }: PropiedadesAviso) {
   return (
     <li className="flex flex-col gap-2 border-t border-borde pt-4 first:border-t-0 first:pt-0">
       <p className="flex flex-wrap items-center gap-2 text-cuerpo text-texto">
@@ -109,15 +110,10 @@ function Aviso({ aviso, alResolver }: PropiedadesAviso) {
       {aviso.estado !== 'enviado' &&
         aviso.estado !== 'cerrado' &&
         !aviso.destinatarioVerificado && (
-          <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-            <TriangleAlert
-              size={TAMANO_ICONO.control}
-              className="mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
+          <Aviso variante="advertencia">
             Bloqueado: la cuenta no tiene un correo de acceso verificado. El aviso se conserva hasta
             que la persona verifique uno; el soporte no puede escribir otra dirección.
-          </p>
+          </Aviso>
         )}
       {aviso.ultimoIntento && (
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -126,16 +122,11 @@ function Aviso({ aviso, alResolver }: PropiedadesAviso) {
         </p>
       )}
       {aviso.motivoRevision && (
-        <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-          <TriangleAlert
-            size={TAMANO_ICONO.control}
-            className="mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
+        <Aviso variante="advertencia">
           {aviso.motivoRevision === 'resultado_incierto'
             ? 'No se sabe si el correo llegó: el proveedor no dio una respuesta que se pudiera guardar. El sistema no lo reintenta solo, porque la persona podría recibirlo dos veces.'
             : 'El proveedor de correo pidió esperar más de 24 horas. El sistema ya no reintenta solo: cuando pase ese plazo, revisa el aviso y decide si lo reenvías.'}
-        </p>
+        </Aviso>
       )}
       {aviso.estado !== 'enviado' && aviso.plazoProveedorEn && (
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -197,14 +188,9 @@ function Aviso({ aviso, alResolver }: PropiedadesAviso) {
         </ol>
       )}
       {alResolver && (
-        <button
-          type="button"
-          onClick={alResolver}
-          className={`${CLASES_BOTON_SECUNDARIO} self-start`}
-        >
-          <Send size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton onClick={alResolver} variante="secundario" icono={Send} className="self-start">
           {aviso.motivoRevision === 'resultado_incierto' ? 'Resolver aviso' : 'Reenviar aviso'}
-        </button>
+        </Boton>
       )}
     </li>
   );
@@ -222,26 +208,17 @@ export function AvisosVinculo({ avisos, bloqueo, nota }: PropiedadesAvisosVincul
   return (
     <div className="flex flex-col gap-4">
       <section aria-labelledby="titulo-avisos" className={CLASES_TARJETA}>
-        <h2 id="titulo-avisos" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-avisos" className="text-subtitulo font-semibold">
           Avisos por correo
-        </h2>
+        </Heading>
         <p className="text-cuerpo text-texto-suave">{nota}</p>
-        {bloqueo && (
-          <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-            <TriangleAlert
-              size={TAMANO_ICONO.control}
-              className="mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
-            {TEXTO_BLOQUEO_AVISOS[bloqueo]}
-          </p>
-        )}
+        {bloqueo && <Aviso variante="advertencia">{TEXTO_BLOQUEO_AVISOS[bloqueo]}</Aviso>}
         <ul className="flex flex-col gap-4">
           {avisos.map(function (aviso) {
             const resoluble =
               opcionesDe(aviso, permisos).length > 0 && aviso.id !== porResolver?.id;
             return (
-              <Aviso
+              <TarjetaAviso
                 key={aviso.id}
                 aviso={aviso}
                 alResolver={

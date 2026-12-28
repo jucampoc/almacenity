@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import { AceptacionesLegales } from '../../paginas/compra/textosLegales';
 import { aceptacionesDe, MENSAJE_ACEPTACIONES_PENDIENTES } from '../../sesion/aceptaciones';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../formulario/estilos';
 
 interface PropiedadesPasoAceptaciones {
   textos: TextoLegal[];
@@ -37,22 +37,13 @@ export function PasoAceptaciones({
       <p className="text-cuerpo text-texto">{MENSAJE_ACEPTACIONES_PENDIENTES}</p>
       <AceptacionesLegales textos={textos} aceptados={aceptados} alCambiar={asignarAceptados} />
       <ErroresApi error={error} />
-      <button
-        type="submit"
-        disabled={enviando || !todosAceptados}
-        className={CLASES_BOTON_PRINCIPAL}
-      >
+      <Boton type="submit" disabled={enviando || !todosAceptados} variante="principal">
         {enviando ? 'Ingresando…' : 'Aceptar y continuar'}
-      </button>
+      </Boton>
       {alCancelar && (
-        <button
-          type="button"
-          disabled={enviando}
-          onClick={alCancelar}
-          className={`${CLASES_BOTON_TEXTO} self-center`}
-        >
+        <Boton disabled={enviando} onClick={alCancelar} variante="texto" className="self-center">
           Volver a iniciar sesión
-        </button>
+        </Boton>
       )}
     </form>
   );

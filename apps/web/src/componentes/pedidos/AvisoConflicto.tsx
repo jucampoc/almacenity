@@ -1,6 +1,5 @@
-import { TriangleAlert } from 'lucide-react';
+import { Aviso } from '../Aviso';
 import { describirPrecio, describirSinStock, type Conflicto } from '../../pedidos/conflictos';
-import { TAMANO_ICONO } from '../iconos';
 
 interface PropiedadesAvisoConflicto {
   conflicto: Conflicto;
@@ -17,11 +16,7 @@ export function AvisoConflicto({ conflicto, indicacion }: PropiedadesAvisoConfli
       ? conflicto.lineas.map(describirSinStock)
       : conflicto.lineas.map(describirPrecio);
   return (
-    <div
-      role="alert"
-      className="flex gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-    >
-      <TriangleAlert size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="alert" variante="advertencia">
       <div className="flex flex-col gap-1">
         <p className="font-semibold">{titulo}</p>
         <ul className="list-disc pl-5">
@@ -31,6 +26,6 @@ export function AvisoConflicto({ conflicto, indicacion }: PropiedadesAvisoConfli
         </ul>
         <p className="text-cuerpo-pequeno">{indicacion}</p>
       </div>
-    </div>
+    </Aviso>
   );
 }

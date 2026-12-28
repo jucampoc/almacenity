@@ -1,5 +1,6 @@
 import { LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router';
+import { Boton } from './formulario/Boton';
 import { AvisoNotificacionesPush } from '../notificaciones/AvisoNotificacionesPush';
 import { useAbrirDesdeNotificacion } from '../notificaciones/useAbrirDesdeNotificacion';
 import { requiereMfa } from '@almacenity/tipos';
@@ -17,8 +18,6 @@ import { useSesion } from '../sesion/useSesion';
 import { useTiempoRealPedidos } from '../tiempoReal/useTiempoRealPedidos';
 import { AvisoEmpresaSuspendida } from './AvisoEmpresaSuspendida';
 import { AvisoSuscripcion } from './AvisoSuscripcion';
-import { CLASES_BOTON_TEXTO } from './formulario/estilos';
-import { TAMANO_ICONO } from './iconos';
 import { BarraNavegacion } from './navegacion/BarraNavegacion';
 import { MarcaAplicacion } from './navegacion/MarcaAplicacion';
 import { MenuLateral } from './navegacion/MenuLateral';
@@ -56,10 +55,9 @@ export function DisenoAplicacion() {
             <p className="text-cuerpo-pequeno text-texto">{nombre}</p>
             <p className="text-cuerpo-pequeno text-texto-suave">{rol}</p>
           </div>
-          <button type="button" onClick={salir} className={CLASES_BOTON_TEXTO}>
-            <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
+          <Boton onClick={salir} variante="texto" icono={LogOut}>
             Salir
-          </button>
+          </Boton>
         </header>
         <main className="min-w-0 flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6 print:p-0">
           <AvisoEmpresaSuspendida />

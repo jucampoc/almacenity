@@ -1,6 +1,6 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState, type InputHTMLAttributes } from 'react';
-import { TAMANO_ICONO } from '../iconos';
+import { Boton } from './Boton';
 
 interface PropiedadesControlContrasena extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -14,7 +14,6 @@ export function ControlContrasena({
   ...atributos
 }: PropiedadesControlContrasena) {
   const [visible, asignarVisible] = useState(false);
-  const Icono = visible ? EyeOff : Eye;
   return (
     <div className="relative">
       <input
@@ -24,10 +23,11 @@ export function ControlContrasena({
         {...atributos}
         id={id}
         type={visible ? 'text' : 'password'}
-        className={`${className} w-full pr-12 [&::-ms-reveal]:hidden`}
+        className={`${className} w-full pr-control [&::-ms-reveal]:hidden`}
       />
-      <button
-        type="button"
+      <Boton
+        variante="texto"
+        icono={visible ? EyeOff : Eye}
         aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
         aria-controls={id}
         aria-describedby={idEtiqueta}
@@ -35,10 +35,8 @@ export function ControlContrasena({
         onClick={function () {
           asignarVisible(!visible);
         }}
-        className="absolute top-1/2 right-0 inline-flex size-12 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-texto-suave hover:text-primario disabled:cursor-not-allowed disabled:text-texto-deshabilitado"
-      >
-        <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
-      </button>
+        className="absolute top-1/2 right-0 z-2 -translate-y-1/2"
+      />
     </div>
   );
 }

@@ -1,8 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ArrowLeft, ImageOff, PackageX } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import type { FotoCatalogo, ProductoCatalogoDetalle, VarianteCatalogo } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
 import { useCarrito } from '../../carrito/useCarrito';
@@ -13,12 +18,7 @@ import { SelectorVariante } from '../../componentes/catalogo/SelectorVariante';
 import { manejaVariantes, varianteInicial } from '../../componentes/catalogo/variantes';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
 import { PrecioConDescuento } from '../../componentes/precios/PrecioConDescuento';
@@ -117,15 +117,15 @@ function Compartir({ titulo }: PropiedadesCompartir) {
 
   return (
     <div className="flex flex-col gap-2">
-      <button
-        type="button"
+      <Boton
         onClick={function () {
           void compartir();
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+        variante="secundario"
+        className="self-start"
       >
         Compartir
-      </button>
+      </Boton>
       {resultado === 'copiado' && <AvisoExito mensaje="Enlace copiado" />}
       {resultado === 'manual' && (
         <div className="flex flex-col gap-1">
@@ -196,14 +196,9 @@ function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
           deshabilitado={disponible <= 0}
           alCambiar={asignarCantidad}
         />
-        <button
-          type="button"
-          disabled={disponible <= 0}
-          onClick={anadir}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton disabled={disponible <= 0} onClick={anadir} variante="principal">
           Añadir al carrito
-        </button>
+        </Boton>
       </div>
       {enCarrito && !resultado && (
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -211,27 +206,23 @@ function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
         </p>
       )}
       {resultado?.maximoLineas && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           Tu carrito ya tiene el máximo de productos distintos
-        </p>
+        </Aviso>
       )}
       {resultado?.agregado && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-2 rounded-md bg-exito-suave px-3 py-2 text-cuerpo-pequeno text-exito-texto"
-        >
-          <span>
-            {resultado.limitada
-              ? `Solo hay ${disponible} disponibles; tu carrito tiene ${resultado.cantidadEnCarrito}`
-              : 'Añadido al carrito'}
-          </span>
-          <Link to="/catalogo/carrito" className="font-semibold text-texto-primario underline">
-            Ver carrito
-          </Link>
-        </div>
+        <Aviso role="status" variante="exito">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              {resultado.limitada
+                ? `Solo hay ${disponible} disponibles; tu carrito tiene ${resultado.cantidadEnCarrito}`
+                : 'Añadido al carrito'}
+            </span>
+            <EnlaceTexto to="/catalogo/carrito" subrayado className="font-semibold">
+              Ver carrito
+            </EnlaceTexto>
+          </div>
+        </Aviso>
       )}
     </div>
   );
@@ -257,7 +248,7 @@ function FichaProducto({ producto }: PropiedadesFicha) {
       <Galeria key={varianteId ?? 'general'} nombre={producto.nombre} fotos={fotos} />
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">{producto.nombre}</h1>
+          <Heading level={1}>{producto.nombre}</Heading>
           <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
         </div>
         <PrecioConDescuento
@@ -310,10 +301,14 @@ export function PaginaProductoCatalogo() {
   useTituloDocumento(consulta.data ? consulta.data.nombre : null);
 
   const volver = (
-    <Link to={`/catalogo${busquedaCatalogo}`} className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
-      <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+    <EnlaceBoton
+      to={`/catalogo${busquedaCatalogo}`}
+      variante="texto"
+      icono={ArrowLeft}
+      className="-ml-3 self-start"
+    >
       Volver al catálogo
-    </Link>
+    </EnlaceBoton>
   );
 
   let contenido;
@@ -331,9 +326,9 @@ export function PaginaProductoCatalogo() {
     contenido = (
       <div className="flex flex-col items-start gap-3 rounded-lg bg-superficie p-6 border border-borde">
         <p className="text-texto">Este producto ya no está disponible</p>
-        <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+        <EnlaceBoton to="/catalogo" variante="principal">
           Ir al catálogo
-        </Link>
+        </EnlaceBoton>
       </div>
     );
   } else if (consulta.isError) {

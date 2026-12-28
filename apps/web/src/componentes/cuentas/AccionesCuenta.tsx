@@ -1,11 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import type { UsuarioResumen } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import { iniciarRestablecimiento, type AlcanceCuentas } from '../../api/cuentas';
 import { AvisoExito } from '../AvisoExito';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
 
 const CLASES_TARJETA =
   'flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
@@ -24,9 +24,9 @@ function Restablecimiento({ usuario, alcance }: PropiedadesAccionesCuenta) {
 
   return (
     <section aria-labelledby="titulo-restablecer" className={CLASES_TARJETA}>
-      <h2 id="titulo-restablecer" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-restablecer" className="text-cuerpo-destacado font-semibold">
         Restablecer contraseña
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto-suave">
         Enviaremos al correo verificado de {usuario.nombre} un enlace de un solo uso, válido por una
         hora, para que elija una contraseña nueva. Nadie más la ve.
@@ -39,17 +39,16 @@ function Restablecimiento({ usuario, alcance }: PropiedadesAccionesCuenta) {
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && <AvisoExito mensaje={mutacion.data.mensaje} />}
       <div>
-        <button
-          type="button"
+        <Boton
           disabled={mutacion.isPending}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={RotateCcw}
           onClick={function () {
             mutacion.mutate();
           }}
         >
-          <RotateCcw size={TAMANO_ICONO.control} aria-hidden="true" />
           {mutacion.isPending ? 'Enviando…' : 'Enviar enlace de restablecimiento'}
-        </button>
+        </Boton>
       </div>
     </section>
   );

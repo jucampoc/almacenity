@@ -76,8 +76,19 @@ export interface EntradaSeccion {
   permisos: Permiso[];
 }
 
+export type GrupoSecciones = 'inventario' | 'ventas' | 'finanzas' | 'administracion' | 'cuenta';
+
+export const GRUPOS_SECCIONES: { id: GrupoSecciones; titulo: string }[] = [
+  { id: 'inventario', titulo: 'Inventario' },
+  { id: 'ventas', titulo: 'Ventas' },
+  { id: 'finanzas', titulo: 'Finanzas' },
+  { id: 'administracion', titulo: 'Administración' },
+  { id: 'cuenta', titulo: 'Tu cuenta' },
+];
+
 export interface Seccion extends RequisitoAcceso {
   ruta: string;
+  grupo: GrupoSecciones;
   entradas?: EntradaSeccion[];
   etiqueta: string;
   etiquetaCorta?: string;
@@ -97,6 +108,7 @@ const PERMISOS_SECCION_COBROS: Permiso[] = [
 
 export const SECCION_SEGURIDAD_CUENTA: Seccion = {
   ruta: '/seguridad-de-la-cuenta',
+  grupo: 'cuenta',
   etiqueta: 'Seguridad de la cuenta',
   icono: LockKeyhole,
   permisos: [],
@@ -104,6 +116,7 @@ export const SECCION_SEGURIDAD_CUENTA: Seccion = {
 
 export const SECCION_CORREO_ACCESO: Seccion = {
   ruta: '/correo-de-acceso',
+  grupo: 'cuenta',
   etiqueta: 'Correo de acceso',
   icono: Mail,
   permisos: [],
@@ -111,6 +124,7 @@ export const SECCION_CORREO_ACCESO: Seccion = {
 
 export const SECCION_CONTRASENA: Seccion = {
   ruta: '/cambiar-contrasena',
+  grupo: 'cuenta',
   etiqueta: 'Contraseña',
   icono: RectangleEllipsis,
   permisos: [],
@@ -118,6 +132,7 @@ export const SECCION_CONTRASENA: Seccion = {
 
 export const SECCION_MIS_SESIONES: Seccion = {
   ruta: '/mis-sesiones',
+  grupo: 'cuenta',
   etiqueta: 'Mis sesiones',
   icono: MonitorSmartphone,
   permisos: [],
@@ -126,6 +141,7 @@ export const SECCION_MIS_SESIONES: Seccion = {
 export const SECCIONES: Seccion[] = [
   {
     ruta: '/productos',
+    grupo: 'inventario',
     etiqueta: 'Productos',
     icono: Tag,
     enBarra: ['empleado'],
@@ -146,6 +162,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/categorias',
+    grupo: 'inventario',
     etiqueta: 'Categorías',
     icono: Tags,
     permisos: ['categorias.gestionar'],
@@ -153,6 +170,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/movimientos',
+    grupo: 'inventario',
     etiqueta: 'Entradas y salidas',
     etiquetaCorta: 'Entradas',
     icono: ArrowLeftRight,
@@ -162,6 +180,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/alertas-stock',
+    grupo: 'inventario',
     etiqueta: 'Alertas de stock',
     etiquetaCorta: 'Alertas',
     icono: TriangleAlert,
@@ -172,6 +191,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/ubicaciones',
+    grupo: 'inventario',
     etiqueta: 'Ubicaciones',
     icono: MapPin,
     permisos: ['ubicaciones.gestionar', 'ubicaciones.administrar'],
@@ -179,6 +199,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/pedidos',
+    grupo: 'ventas',
     etiqueta: 'Pedidos',
     icono: ClipboardList,
     permisos: [
@@ -202,6 +223,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/empaque',
+    grupo: 'ventas',
     etiqueta: 'Por empacar',
     icono: PackageOpen,
     permisos: ['empaque.gestionar'],
@@ -209,6 +231,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/facturas',
+    grupo: 'finanzas',
     etiqueta: 'Facturas',
     icono: FileText,
     permisos: ['facturas.ver'],
@@ -219,6 +242,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/devoluciones',
+    grupo: 'ventas',
     etiqueta: 'Devoluciones',
     icono: Undo2,
     permisos: ['devoluciones.gestionar'],
@@ -229,6 +253,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/catalogo',
+    grupo: 'ventas',
     etiqueta: 'Catálogo',
     icono: Store,
     permisos: ['mis_pedidos.crear', 'pedidos.crear_por_cliente'],
@@ -236,6 +261,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/entregas',
+    grupo: 'ventas',
     etiqueta: 'Entregas',
     icono: Truck,
     permisos: ['entregas.gestionar', 'entregas.asignar'],
@@ -243,6 +269,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/cobros',
+    grupo: 'finanzas',
     etiqueta: 'Cobros',
     icono: Wallet,
     permisos: PERMISOS_SECCION_COBROS,
@@ -269,6 +296,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/mis-pedidos',
+    grupo: 'ventas',
     etiqueta: 'Mis pedidos',
     icono: ClipboardList,
     soloClase: 'cliente',
@@ -280,6 +308,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/reportes',
+    grupo: 'finanzas',
     etiqueta: 'Reportes',
     icono: ChartColumn,
     permisos: ['reportes.ver'],
@@ -292,6 +321,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/usuarios',
+    grupo: 'administracion',
     etiqueta: 'Usuarios',
     icono: Users,
     enBarra: ['dueno'],
@@ -322,6 +352,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/clientes',
+    grupo: 'ventas',
     etiqueta: 'Clientes',
     icono: Contact,
     permisos: ['clientes.gestionar'],
@@ -333,6 +364,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/empleados',
+    grupo: 'administracion',
     etiqueta: 'Empleados',
     icono: Users,
     soloClase: 'empleado',
@@ -345,6 +377,7 @@ export const SECCIONES: Seccion[] = [
   },
   {
     ruta: '/auditoria',
+    grupo: 'administracion',
     etiqueta: 'Auditoría',
     icono: ShieldCheck,
     permisos: ['auditoria.ver'],

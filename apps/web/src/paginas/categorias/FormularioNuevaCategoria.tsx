@@ -1,11 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { crearCategoria } from '../../api/inventario';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { invalidarCategorias, MAXIMO_NOMBRE_CATEGORIA, mensajeConflicto } from './categorias';
 
 interface PropiedadesFormularioNuevaCategoria {
@@ -65,14 +64,15 @@ export function FormularioNuevaCategoria({ alCrear }: PropiedadesFormularioNueva
             }}
           />
         </div>
-        <button
+        <Boton
           type="submit"
           disabled={guardando || !nombre.trim()}
-          className={`${CLASES_BOTON_PRINCIPAL} sm:mt-8`}
+          variante="principal"
+          icono={Plus}
+          className="sm:mt-8"
         >
-          <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
           {guardando ? 'Creando…' : 'Crear'}
-        </button>
+        </Boton>
       </div>
       <ErroresApi error={error} />
     </form>

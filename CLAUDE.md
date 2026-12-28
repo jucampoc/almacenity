@@ -84,7 +84,7 @@ Empacadores y organizadores son el mismo rol. Los distribuidores son empleados y
 | Base de datos | PostgreSQL (pgvector cuando llegue la IA) |
 | ORM | Prisma 7.10, con migraciones; generador `prisma-client` en CommonJS hacia `apps/api/src/generated/prisma`, con `@prisma/adapter-pg` |
 | Web | React con Vite, como PWA responsiva; Tailwind CSS 4, React Router 8 y Vitest |
-| Diseño | Design system "Almacenity" en claude.ai (https://claude.ai/artifact/AnSvYjz7CvGHUtvRTW6jfe); íconos Lucide (`lucide-react`), fuente Public Sans |
+| Diseño | Astryx de Meta (https://github.com/meta/astryx, beta, versión fijada en 0.7.36) con el tema propio `almacenity`; íconos Lucide (`lucide-react`), fuente Figtree. Reemplaza el design system "Almacenity" de claude.ai |
 | Móvil (futuro) | React Native |
 | Fotos | Almacenamiento local en desarrollo (`/api/archivos`); Cloudflare R2 (API compatible con S3, `@aws-sdk/client-s3`) al desplegar, con el adaptador escrito y sin probar. Interfaz intercambiable en `apps/api/src/comun/almacenamiento` |
 | Repositorio | GitHub, con GitHub Actions |
@@ -219,11 +219,14 @@ En producción, un solo proceso sirve la API y la web: con `NODE_ENV=production`
 
 ### Design system
 
-- Los colores, tamaños de texto, radios, sombras y puntos de quiebre salen solo de los tokens de `apps/web/src/estilos/global.css`, copiados del design system. La paleta, los tamaños y los radios por defecto de Tailwind están desactivados (`--color-*: initial`): clases como `bg-slate-800` o `text-sm` no generan estilos.
-- Colores semánticos: `fondo`, `superficie`, `texto`, `texto-suave`, `borde`, `borde-interactivo`, `primario` (azul del logo, con `on-primario` blanco), `peligro`, `exito`, `advertencia`, `error`, `informacion` y sus variantes `-suave` y `-texto`. `acento` y `magenta` son solo decorativos.
+- La interfaz usa los componentes de Astryx (`@astryxdesign/core/<Componente>`) con el tema de `apps/web/src/tema/almacenityTheme.ts`. Después de cambiarlo, ejecuta `npm run generar-tema -w @almacenity/web`; los archivos `almacenity.*` de esa carpeta son generados: no los edites. Solo está activo el modo claro.
+- Usa los envoltorios propios antes que el componente de Astryx: `Boton`, `EnlaceBoton`, `AnclaBoton` (variantes `principal`, `secundario`, `peligro` y `texto`), `EnlaceTexto`, `CampoTexto`, `CampoSelector` y `CampoMonto` en `componentes/formulario/`; `Aviso`, `AvisoExito`, `MensajeError`, `EstadoVacio`, `Etiqueta`, `Pestanas` y `BotonFiltro` en `componentes/`; y `EnlaceNavegacion` en `componentes/navegacion/`. Los títulos usan `Heading` y las tablas, `Table`. Un control nativo sin envoltorio usa `CLASES_CONTROL` y `CLASES_ETIQUETA`.
+- Los colores, tamaños de texto, radios y sombras salen solo de los tokens de `apps/web/src/estilos/global.css`, que leen los de Astryx. La paleta, los tamaños y los radios por defecto de Tailwind están desactivados (`--color-*: initial`): clases como `bg-slate-800` o `text-sm` no generan estilos. Las utilidades de Tailwind tienen prioridad sobre los estilos de Astryx; no cambies el orden de las capas.
+- Colores semánticos: `fondo`, `superficie`, `texto`, `texto-suave`, `borde`, `borde-interactivo`, `primario` (azul del logo, con `on-primario` blanco), `peligro`, `exito`, `advertencia`, `error`, `informacion` y sus variantes `-suave` y `-texto`. `acento` y `magenta` son solo decorativos. `Heading` fija su propio color: sobre un fondo oscuro necesita `color="inherit"`.
 - Tamaños de texto: `text-cuerpo-pequeno`, `text-cuerpo`, `text-cuerpo-destacado`, `text-boton`, `text-etiqueta`, `text-precio`, `text-subtitulo`, `text-titulo`, `text-titulo-grande`.
-- Botones y campos usan las clases de `componentes/formulario/estilos.ts` (`CLASES_BOTON_PRINCIPAL`, `CLASES_BOTON_SECUNDARIO`, `CLASES_BOTON_PELIGRO`, `CLASES_BOTON_TEXTO`, `CLASES_CONTROL`, `CLASES_ETIQUETA`). Toda área táctil mide al menos 48 px.
-- Íconos: solo Lucide, con los tamaños de `TAMANO_ICONO` (16, 20, 24, 48), siempre junto a texto visible o con `aria-label`. Sin emojis. Cada concepto tiene un ícono fijo (tabla de Iconografía del design system); cada sección de `secciones.ts` define el suyo.
+- Los controles usan `min-h-control`: 36 px con ratón y 48 px en pantallas táctiles, donde ninguna área debe medir menos.
+- El menú, el panel «Más» y el inicio agrupan las secciones con `GRUPOS_SECCIONES`; cada sección de `secciones.ts` define su `grupo`.
+- Íconos: solo Lucide, con los tamaños de `TAMANO_ICONO` (16, 20, 24, 48), siempre junto a texto visible o con `aria-label`. Sin emojis. Cada concepto tiene un ícono fijo; cada sección de `secciones.ts` define el suyo.
 - Logo: `public/logo-completo.webp` en inicio de sesión y registro; `public/icono.png` es la fuente del favicon y los íconos de la PWA (`npm run generar-iconos -w @almacenity/web`).
 
 ### Diseño responsive y uso del espacio

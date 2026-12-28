@@ -1,13 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ResultadoCompraTienda } from '@almacenity/tipos';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { consumirResultadoCompra } from '../../api/compra';
 import { useCarrito } from '../../carrito/useCarrito';
 import { borrarFragmento, leerFragmento } from '../../compra/almacenamiento';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { ESTADOS_PEDIDO_CLIENTE } from '../../pedidos/estados';
 import { formatearPesos } from '../../utilidades/formato';
@@ -58,7 +58,7 @@ export function PaginaResultadoCompra() {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
         <TriangleAlert size={TAMANO_ICONO.vacio} className="text-advertencia" aria-hidden="true" />
-        <h1 className="text-titulo font-bold text-texto">No pudimos mostrar el resultado</h1>
+        <Heading level={1}>No pudimos mostrar el resultado</Heading>
         {estado.tipo === 'error' ? (
           <ErroresApi error={estado.error} />
         ) : (
@@ -68,9 +68,9 @@ export function PaginaResultadoCompra() {
           Si confirmaste un pedido, quedó registrado: puedes consultarlo en «Mis pedidos» con tu
           cuenta de cliente.
         </p>
-        <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+        <EnlaceBoton to="/catalogo" variante="principal">
           Volver al catálogo
-        </Link>
+        </EnlaceBoton>
       </div>
     );
   }
@@ -78,16 +78,16 @@ export function PaginaResultadoCompra() {
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
       <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
-      <h1 className="text-titulo font-bold text-texto">Pedido #{resultado.numero} recibido</h1>
+      <Heading level={1}>Pedido #{resultado.numero} recibido</Heading>
       <p className="text-texto-suave">
         {`${textoProductos(resultado.lineas)} por ${formatearPesos(resultado.total)}. Estado: ${ESTADOS_PEDIDO_CLIENTE[resultado.estado].etiqueta}.`}
       </p>
       <p className="text-cuerpo-pequeno text-texto-suave">
         La bodega revisará tu pedido y te confirmará la factura.
       </p>
-      <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+      <EnlaceBoton to="/catalogo" variante="principal">
         Seguir comprando
-      </Link>
+      </EnlaceBoton>
     </div>
   );
 }

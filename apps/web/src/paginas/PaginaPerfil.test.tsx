@@ -12,6 +12,7 @@ import { renderizarComo, renderizarConProveedor } from '../pruebas/catalogo';
 import { AVISO_CONTRASENA_CAMBIADA } from '../rutas/navegacion';
 import { guardarEmpresaPestana, haySesionGuardada } from '../sesion/almacenamiento';
 import { crearPerfil, type UsuarioDePrueba, type RolDePrueba } from '../pruebas/sesion';
+import { obtenerEstado } from '../pruebas/consultas';
 
 vi.mock('../api/seguridad', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/seguridad')>();
@@ -94,7 +95,7 @@ describe('PaginaPerfil', function () {
     it('el cliente ve su perfil con los valores actuales y sin información administrativa', async function () {
       renderizarComo(CLIENTE, '/perfil');
 
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando tu perfil…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando tu perfil…');
       expect(await screen.findByLabelText('Teléfono')).toHaveValue('3001112233');
       expect(screen.queryByLabelText('Correo (opcional)')).not.toBeInTheDocument();
       expect(within(formularioCorreo()).getByText('cliente@ejemplo.com')).toBeInTheDocument();
@@ -373,7 +374,7 @@ describe('PaginaPerfil', function () {
         .parentElement as HTMLElement;
       expect(encabezado.tagName).toBe('HEADER');
       expect(within(encabezado).getByText('Cliente Uno')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando tu perfil…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando tu perfil…');
       expect(screen.queryByRole('form')).not.toBeInTheDocument();
     });
 

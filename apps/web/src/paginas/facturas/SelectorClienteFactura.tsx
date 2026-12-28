@@ -1,14 +1,11 @@
 import type { ClienteFiltroFacturas } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { buscarClientesFacturas, clavesVentas, obtenerClienteFactura } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ESPERA_BUSQUEDA_MS } from '../../pedidos/lineasPedido';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
 
@@ -63,25 +60,23 @@ function ClienteElegido({ clienteId, alCambiar }: PropiedadesClienteElegido) {
         {nombre}
         <div className="flex flex-wrap gap-2">
           {consulta.isError && !noExiste && (
-            <button
-              type="button"
+            <Boton
               onClick={function () {
                 void consulta.refetch();
               }}
-              className={CLASES_BOTON_SECUNDARIO}
+              variante="secundario"
             >
               Reintentar
-            </button>
+            </Boton>
           )}
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               alCambiar(undefined);
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Quitar cliente
-          </button>
+          </Boton>
         </div>
       </div>
     </div>
@@ -115,15 +110,14 @@ function BuscadorCliente({ alElegir }: PropiedadesBuscador) {
       resultados = (
         <div className="flex flex-col items-start gap-2">
           <ErroresApi error={consulta.error} />
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               void consulta.refetch();
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Reintentar
-          </button>
+          </Boton>
         </div>
       );
     } else if (consulta.data.length === 0) {
@@ -139,7 +133,7 @@ function BuscadorCliente({ alElegir }: PropiedadesBuscador) {
                   onClick={function () {
                     alElegir(cliente);
                   }}
-                  className="min-h-12 w-full rounded-sm border border-borde bg-superficie px-3 py-2 text-left break-words text-texto hover:border-borde-interactivo"
+                  className="min-h-control w-full rounded-sm border border-borde bg-superficie px-3 py-2 text-left break-words text-texto hover:border-borde-interactivo"
                 >
                   {cliente.nombre}
                 </button>

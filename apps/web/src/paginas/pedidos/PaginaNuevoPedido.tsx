@@ -1,16 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ClienteResumen, PedidoConCliente } from '@almacenity/tipos';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, ClipboardList } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesVentas, crearPedidoPorCliente } from '../../api/ventas';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { DescarteBorrador } from '../../componentes/formulario/DescarteBorrador';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { AvisoConflicto } from '../../componentes/pedidos/AvisoConflicto';
 import { CampoNota } from '../../componentes/pedidos/CampoNota';
@@ -55,9 +53,9 @@ function ResumenCreado({
         className="flex flex-col items-center gap-2 rounded-lg border border-borde bg-superficie p-6 text-center"
       >
         <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
-        <h1 className="text-titulo font-bold text-texto">
+        <Heading level={1}>
           Pedido #{pedido.numero} creado para {pedido.cliente.nombre}
-        </h1>
+        </Heading>
       </div>
       <section
         aria-label="Detalle del pedido creado"
@@ -92,15 +90,15 @@ function ResumenCreado({
         </div>
       </section>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Link to={rutaPedido(pedido.numero)} className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
+        <EnlaceBoton to={rutaPedido(pedido.numero)} variante="principal">
           Ver pedido
-        </Link>
-        <button type="button" onClick={alCrearOtro} className={CLASES_BOTON_SECUNDARIO}>
+        </EnlaceBoton>
+        <Boton onClick={alCrearOtro} variante="secundario">
           Crear otro pedido
-        </button>
-        <Link to={RUTA_PEDIDOS} className={`${CLASES_BOTON_SECUNDARIO} text-center`}>
+        </Boton>
+        <EnlaceBoton to={RUTA_PEDIDOS} variante="secundario">
           Volver a pedidos
-        </Link>
+        </EnlaceBoton>
       </div>
     </div>
   );
@@ -209,7 +207,7 @@ function FormularioNuevoPedido({ usuarioId }: { usuarioId: number }) {
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-6">
-      <h1 className="text-titulo font-bold text-texto">Nuevo pedido</h1>
+      <Heading level={1}>Nuevo pedido</Heading>
       <PasoCliente
         cliente={cliente}
         alElegir={function (elegido) {
@@ -228,23 +226,23 @@ function FormularioNuevoPedido({ usuarioId }: { usuarioId: number }) {
         alQuitar={quitar}
       />
       <section aria-labelledby="paso-confirmar" className="flex flex-col gap-3">
-        <h2 id="paso-confirmar" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="paso-confirmar" className="text-subtitulo font-semibold">
           3. Confirmar
-        </h2>
+        </Heading>
         <CampoNota valor={nota} alCambiar={asignarNota} />
         {conflicto && (
           <AvisoConflicto conflicto={conflicto} indicacion={INDICACIONES[conflicto.tipo]} />
         )}
         <ErroresApi error={error} />
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
-          <button
+          <Boton
             type="submit"
             disabled={enviando || cliente === null || disponibles.length === 0}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
+            icono={ClipboardList}
           >
-            <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
             {enviando ? 'Creando…' : 'Crear pedido'}
-          </button>
+          </Boton>
           {hayAlgo && (
             <DescarteBorrador
               mensaje="Se borrarán el cliente elegido, los productos y la nota de este pedido."

@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import type { TextoLegal, TextoPromociones } from '@almacenity/tipos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 
 const ETIQUETAS_TEXTOS: Record<TextoLegal['finalidad'], string> = {
   terminos: 'Acepto los términos y condiciones',
@@ -12,9 +12,7 @@ const NOMBRES_TEXTOS: Record<TextoLegal['finalidad'], string> = {
   aviso_tratamiento: 'Leer el aviso de tratamiento de datos',
 };
 
-const CLASES_ENLACE =
-  'flex min-h-12 items-center gap-2 text-cuerpo font-semibold text-texto-primario underline';
-const CLASES_CASILLA = 'flex min-h-12 items-center gap-2 text-cuerpo text-texto';
+const CLASES_CASILLA = 'flex min-h-control items-center gap-2 text-cuerpo text-texto';
 
 interface PropiedadesAceptaciones {
   textos: TextoLegal[];
@@ -31,10 +29,16 @@ export function AceptacionesLegales({ textos, aceptados, alCambiar }: Propiedade
       {textos.map(function (texto) {
         return (
           <div key={texto.finalidad} className="flex flex-col gap-1">
-            <a href={texto.url} target="_blank" rel="noreferrer" className={CLASES_ENLACE}>
-              <ExternalLink size={TAMANO_ICONO.control} aria-hidden="true" />
+            <EnlaceTexto
+              href={texto.url}
+              target="_blank"
+              rel="noreferrer"
+              subrayado
+              icono={ExternalLink}
+              className="flex min-h-control text-cuerpo font-semibold"
+            >
               {NOMBRES_TEXTOS[texto.finalidad]}
-            </a>
+            </EnlaceTexto>
             <label className={CLASES_CASILLA}>
               <input
                 type="checkbox"
@@ -65,10 +69,16 @@ export function CasillaPromociones({ texto, autorizada, alCambiar }: Propiedades
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="mb-2 text-cuerpo font-semibold text-texto">Promociones (opcional)</legend>
-      <a href={texto.url} target="_blank" rel="noreferrer" className={CLASES_ENLACE}>
-        <ExternalLink size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceTexto
+        href={texto.url}
+        target="_blank"
+        rel="noreferrer"
+        subrayado
+        icono={ExternalLink}
+        className="flex min-h-control text-cuerpo font-semibold"
+      >
         Leer la autorización de promociones
-      </a>
+      </EnlaceTexto>
       <label className={CLASES_CASILLA}>
         <input
           type="checkbox"

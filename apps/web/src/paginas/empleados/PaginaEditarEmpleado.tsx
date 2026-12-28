@@ -1,7 +1,12 @@
+import { ArrowLeft } from 'lucide-react';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { SolicitudActualizarEmpleado, UsuarioResumen } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { actualizarEmpleado, clavesEmpleados, obtenerEmpleado } from '../../api/empleados';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -10,7 +15,7 @@ import { AccionesCuenta } from '../../componentes/cuentas/AccionesCuenta';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
+import { CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { nombreDelRol } from '../../sesion/etiquetasRol';
 import { calcularCambios } from '../../utilidades/cambios';
 import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionConfirmada';
@@ -58,7 +63,9 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
       onSubmit={enviar}
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">Datos del empleado</h2>
+      <Heading level={2} className="text-cuerpo-destacado font-semibold">
+        Datos del empleado
+      </Heading>
       <div className="flex flex-col gap-1">
         <span className={CLASES_ETIQUETA}>Correo de acceso</span>
         <span className="break-all text-texto">{empleado.correo ?? 'Sin correo'}</span>
@@ -106,13 +113,13 @@ function FormularioEmpleado({ empleado }: PropiedadesFormulario) {
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && !hayCambios && <AvisoExito mensaje="Cambios guardados" />}
       <div>
-        <button
+        <Boton
           type="submit"
           disabled={!hayCambios || desactivacion.confirmando || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {mutacion.isPending ? 'Guardando…' : 'Guardar cambios'}
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -142,9 +149,9 @@ export function PaginaEditarEmpleado() {
     contenido = (
       <div className="flex flex-col gap-3">
         <p className="text-texto">El empleado no existe.</p>
-        <Link to="/empleados" className="font-semibold text-texto-primario underline">
+        <EnlaceTexto to="/empleados" subrayado className="font-semibold">
           Volver a la lista de empleados
-        </Link>
+        </EnlaceTexto>
       </div>
     );
   } else if (consulta.isError) {
@@ -168,12 +175,10 @@ export function PaginaEditarEmpleado() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">
-          {consulta.data ? consulta.data.nombre : 'Editar empleado'}
-        </h1>
-        <Link to="/empleados" className="text-cuerpo-pequeno font-medium text-texto underline">
+        <Heading level={1}>{consulta.data ? consulta.data.nombre : 'Editar empleado'}</Heading>
+        <EnlaceBoton to="/empleados" variante="texto" icono={ArrowLeft}>
           Volver
-        </Link>
+        </EnlaceBoton>
       </div>
       {contenido}
     </div>

@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type {
   CuotaFacturaConEstado,
   DetalleFacturaInterna,
@@ -8,15 +9,13 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileX, Printer } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, obtenerFactura } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
@@ -32,8 +31,6 @@ import { SeccionCobroFactura } from './SeccionCobroFactura';
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_NUMERO = /^[1-9]\d*$/;
 const MAXIMO_NUMERO = 2147483647;
-const CLASES_ENLACE_VOLVER =
-  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline print:hidden';
 const CLASES_SECCION =
   'flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 print:rounded-none print:border-0 print:p-0';
 
@@ -140,9 +137,13 @@ function CalendarioCuotas({ factura }: { factura: DetalleFacturaInterna }) {
   const destacada = factura.estado === 'pendiente' ? proxima : null;
   return (
     <section aria-labelledby="titulo-calendario-cuotas" className={`${CLASES_SECCION} @container`}>
-      <h2 id="titulo-calendario-cuotas" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading
+        level={2}
+        id="titulo-calendario-cuotas"
+        className="text-cuerpo-destacado font-semibold"
+      >
         Calendario de cuotas
-      </h2>
+      </Heading>
       <div className="flex min-w-0 flex-col gap-4">
         {factura.estado === 'pendiente' && (
           <ProximaCuota proxima={proxima} numeroCuotas={plan.numeroCuotas} />
@@ -349,12 +350,11 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <h1 className="text-titulo font-bold text-texto">Factura #{factura.numero}</h1>
+        <Heading level={1}>Factura #{factura.numero}</Heading>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
-        <button type="button" onClick={imprimir} className={`${CLASES_BOTON_SECUNDARIO} ml-auto`}>
-          <Printer size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton onClick={imprimir} variante="secundario" icono={Printer} className="ml-auto">
           Imprimir
-        </button>
+        </Boton>
       </div>
       {factura.estado === 'anulada' && (
         <p
@@ -385,12 +385,13 @@ function DetalleFactura({ factura }: { factura: DetalleFacturaInterna }) {
       </section>
       <CalendarioCuotas factura={factura} />
       <section aria-labelledby="titulo-lineas" className={CLASES_SECCION}>
-        <h2
+        <Heading
+          level={2}
           id="titulo-lineas"
-          className="text-cuerpo-destacado font-semibold text-texto print:hidden"
+          className="text-cuerpo-destacado font-semibold print:hidden"
         >
           Productos
-        </h2>
+        </Heading>
         <ul aria-label="Líneas de la factura" className="divide-y divide-borde print:hidden">
           {factura.lineas.map(function (linea) {
             return <LineaFactura key={linea.varianteId} linea={linea} />;
@@ -423,10 +424,12 @@ function FacturaInexistente() {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <FileX size={TAMANO_ICONO.vacio} className="text-texto-suave" aria-hidden="true" />
-      <h1 className="text-subtitulo font-semibold text-texto">No encontramos esta factura</h1>
-      <Link to={RUTA_FACTURAS} className={CLASES_BOTON_PRINCIPAL}>
+      <Heading level={1} className="text-subtitulo font-semibold">
+        No encontramos esta factura
+      </Heading>
+      <EnlaceBoton to={RUTA_FACTURAS} variante="principal">
         Ir a facturas
-      </Link>
+      </EnlaceBoton>
     </div>
   );
 }
@@ -476,10 +479,14 @@ export function PaginaFactura() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 print:max-w-none">
-      <Link to={rutaVolver} className={CLASES_ENLACE_VOLVER}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton
+        to={rutaVolver}
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start print:hidden"
+      >
         Volver a facturas
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </div>
   );

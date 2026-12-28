@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation } from 'react-router';
@@ -21,7 +22,7 @@ export function MarcoAcceso({ titulo, conPortada = false, children }: Propiedade
     <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
       <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
         {conPortada && <LogoPortada />}
-        <h1 className="text-titulo font-bold text-texto">{titulo}</h1>
+        <Heading level={1}>{titulo}</Heading>
         {children}
         {conPortada && <EnlaceVolverInicio />}
       </div>

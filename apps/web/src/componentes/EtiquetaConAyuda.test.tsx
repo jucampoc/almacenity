@@ -34,7 +34,7 @@ describe('EtiquetaConAyuda', function () {
     expect(botonInformacion()).toHaveAttribute('aria-expanded', 'false');
     expect(botonInformacion()).toHaveAttribute('aria-haspopup', 'dialog');
     expect(botonInformacion()).not.toHaveAttribute('aria-controls');
-    expect(botonInformacion()).toHaveClass('size-12');
+    expect(botonInformacion()).toHaveClass('size-control');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText(TEXTO)).not.toBeInTheDocument();
   });

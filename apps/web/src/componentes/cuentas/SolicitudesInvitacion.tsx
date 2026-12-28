@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, RotateCw, XCircle } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -6,6 +7,7 @@ import type {
   SolicitudCorregirInvitacion,
   SolicitudInvitacionResumen,
 } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import {
   anularSolicitudInvitacion,
   clavesSolicitudesInvitacion,
@@ -24,12 +26,6 @@ import { IndicadorCarga } from '../IndicadorCarga';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
 
 const ESTADOS: Record<EstadoSolicitudInvitacion, { texto: string; variante: VarianteEtiqueta }> = {
   solicitada: { texto: 'Solicitada', variante: 'informacion' },
@@ -126,12 +122,12 @@ function FormularioCorreccion({
       {campoRol?.({ valor: rolId, alCambiar: asignarRolId })}
       <ErroresApi error={error} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={pendiente} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={pendiente} variante="principal">
           {pendiente ? 'Enviando…' : 'Enviar corrección'}
-        </button>
-        <button type="button" onClick={alCancelar} className={CLASES_BOTON_SECUNDARIO}>
+        </Boton>
+        <Boton onClick={alCancelar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -247,56 +243,52 @@ export function SolicitudesInvitacion({ alcance, campoRol }: PropiedadesSolicitu
                 </dl>
                 {operable && corrigiendo !== solicitud.id && (
                   <div className="mt-auto flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                    <button
-                      type="button"
+                    <Boton
                       disabled={ocupado}
-                      className={CLASES_BOTON_SECUNDARIO}
+                      variante="secundario"
+                      icono={RotateCw}
                       onClick={function () {
                         reiniciarMutaciones();
                         reintento.mutate(solicitud.id);
                       }}
                     >
-                      <RotateCw size={TAMANO_ICONO.control} aria-hidden="true" />
                       Reintentar
-                    </button>
-                    <button
-                      type="button"
+                    </Boton>
+                    <Boton
                       disabled={ocupado}
-                      className={CLASES_BOTON_SECUNDARIO}
+                      variante="secundario"
+                      icono={Pencil}
                       onClick={function () {
                         reiniciarMutaciones();
                         asignarAnulando(null);
                         asignarCorrigiendo(solicitud.id);
                       }}
                     >
-                      <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
                       Corregir
-                    </button>
+                    </Boton>
                     {anulando === solicitud.id ? (
-                      <button
-                        type="button"
+                      <Boton
                         disabled={ocupado}
-                        className={CLASES_BOTON_PELIGRO}
+                        variante="peligro"
+                        icono={XCircle}
                         onClick={function () {
                           anulacion.mutate(solicitud.id);
                         }}
                       >
-                        <XCircle size={TAMANO_ICONO.control} aria-hidden="true" />
                         Confirmar anulación
-                      </button>
+                      </Boton>
                     ) : (
-                      <button
-                        type="button"
+                      <Boton
                         disabled={ocupado}
-                        className={CLASES_BOTON_SECUNDARIO}
+                        variante="secundario"
+                        icono={XCircle}
                         onClick={function () {
                           reiniciarMutaciones();
                           asignarAnulando(solicitud.id);
                         }}
                       >
-                        <XCircle size={TAMANO_ICONO.control} aria-hidden="true" />
                         Anular
-                      </button>
+                      </Boton>
                     )}
                   </div>
                 )}
@@ -336,12 +328,13 @@ export function SolicitudesInvitacion({ alcance, campoRol }: PropiedadesSolicitu
       aria-labelledby={`titulo-solicitudes-${alcance}`}
       className="@container flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6"
     >
-      <h2
+      <Heading
+        level={2}
         id={`titulo-solicitudes-${alcance}`}
-        className="text-cuerpo-destacado font-semibold text-texto"
+        className="text-cuerpo-destacado font-semibold"
       >
         Solicitudes de invitación
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto-suave">
         Aquí ves lo que pediste, no si se envió: por seguridad no se indica si el correo ya tenía
         una cuenta. Cuando la persona activa su cuenta, aparece en la lista.

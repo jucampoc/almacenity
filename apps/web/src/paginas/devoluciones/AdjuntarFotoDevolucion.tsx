@@ -2,10 +2,11 @@ import type { DetalleDevolucion } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { ImagePlus } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { subirFotoDevolucion } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_AYUDA, CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_AYUDA } from '../../componentes/formulario/estilos';
 import { clasificarArchivos, MAXIMO_FOTOS, TIPOS_ACEPTADOS } from '../productos/reglasFotos';
 
 interface PropiedadesAdjuntarFoto {
@@ -52,17 +53,16 @@ export function AdjuntarFotoDevolucion({ devolucion, alSubir }: PropiedadesAdjun
         tabIndex={-1}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
+        <Boton
           disabled={cupoAgotado || mutacion.isPending}
           onClick={function () {
             entrada.current?.click();
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={ImagePlus}
         >
-          <ImagePlus size={TAMANO_ICONO.control} aria-hidden="true" />
           {mutacion.isPending ? 'Subiendo foto…' : 'Adjuntar foto'}
-        </button>
+        </Boton>
         <span className={CLASES_AYUDA}>
           {cupoAgotado
             ? `Ya tiene el máximo de ${MAXIMO_FOTOS} fotos`
@@ -70,12 +70,9 @@ export function AdjuntarFotoDevolucion({ devolucion, alSubir }: PropiedadesAdjun
         </span>
       </div>
       {rechazo && (
-        <p
-          role="alert"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="alert" variante="advertencia">
           {rechazo}
-        </p>
+        </Aviso>
       )}
       <ErroresApi error={mutacion.error} />
     </div>

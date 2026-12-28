@@ -1,14 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoEntrega } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MapPin, Phone } from 'lucide-react';
+import { Aviso } from '../../componentes/Aviso';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
 import { ErrorApi, mensajesDeError } from '../../api/cliente';
 import { clavesVentas, invalidarListasVentas, obtenerTableroEntregas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -63,7 +64,9 @@ function TarjetaEntrega({ pedido, alCompletar, alFallar }: PropiedadesTarjeta) {
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-subtitulo font-semibold text-texto">Pedido #{pedido.numero}</h3>
+        <Heading level={3} className="text-subtitulo font-semibold">
+          Pedido #{pedido.numero}
+        </Heading>
         <EtiquetaEstadoPedido estado={pedido.estado} interna />
       </div>
       <div className="flex flex-col gap-1">
@@ -86,25 +89,25 @@ function TarjetaEntrega({ pedido, alCompletar, alFallar }: PropiedadesTarjeta) {
       <ProductosEntrega numero={pedido.numero} lineas={pedido.lineas} />
       <div className={cliente.telefono ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-2'}>
         {cliente.telefono && (
-          <a
+          <AnclaBoton
             href={enlaceTelefono(cliente.telefono)}
             aria-label={`Llamar a ${cliente.nombre}`}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
+            icono={Phone}
           >
-            <Phone size={TAMANO_ICONO.control} aria-hidden="true" />
             Llamar
-          </a>
+          </AnclaBoton>
         )}
-        <a
+        <AnclaBoton
           href={enlaceMapas(cliente.direccion)}
           target="_blank"
           rel="noreferrer"
           aria-label={`Ver en mapas la dirección de ${cliente.nombre}`}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={MapPin}
         >
-          <MapPin size={TAMANO_ICONO.control} aria-hidden="true" />
           Ver en mapas
-        </a>
+        </AnclaBoton>
       </div>
       <AccionesEntrega pedido={pedido} alCompletar={alCompletar} alFallar={alFallar} />
     </li>
@@ -121,9 +124,9 @@ interface PropiedadesGrupo extends Manejadores {
 function GrupoEntregas({ id, titulo, vacio, pedidos, alCompletar, alFallar }: PropiedadesGrupo) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id={id} className="text-subtitulo font-semibold">
         {titulo} <span className="text-texto-suave">({pedidos.length})</span>
-      </h2>
+      </Heading>
       {pedidos.length === 0 ? (
         <EstadoVacio mensaje={vacio} />
       ) : (
@@ -209,15 +212,12 @@ export function PaginaEntregas() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-titulo font-bold text-texto">Entregas</h1>
+      <Heading level={1}>Entregas</Heading>
       {exito && <AvisoExito mensaje={exito} />}
       {fallo && (
-        <p
-          role="alert"
-          className="rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-        >
+        <Aviso role="alert" variante="error">
           {fallo}
-        </p>
+        </Aviso>
       )}
       {contenido}
     </div>

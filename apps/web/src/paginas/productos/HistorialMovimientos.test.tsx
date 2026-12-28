@@ -6,6 +6,7 @@ import { ErrorApi } from '../../api/cliente';
 import { invalidarProductosYAlertas, listarMovimientos } from '../../api/inventario';
 import { ESCOBA, TOALLA } from '../../pruebas/inventario';
 import { HistorialMovimientos } from './HistorialMovimientos';
+import { varianteDeEtiqueta } from '../../pruebas/consultas';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -110,11 +111,11 @@ describe('HistorialMovimientos', function () {
     expect(normalizar(salida.textContent)).toBe(
       '8/10/2026, 9:30 a. m.SalidaAzul−11$ 14.000,5Encargada de pruebaProducto dañado',
     );
-    expect(within(salida).getByText('Salida')).toHaveClass('bg-error-suave');
+    expect(varianteDeEtiqueta(within(salida).getByText('Salida'))).toBe('red');
     expect(within(salida).getByText('−1')).toHaveClass('text-error-texto');
-    expect(within(ajuste).getByText('Ajuste')).toHaveClass('bg-borde');
+    expect(varianteDeEtiqueta(within(ajuste).getByText('Ajuste'))).toBe('neutral');
     expect(within(ajuste).getByText('+2')).toHaveClass('text-exito-texto');
-    expect(within(entrada).getByText('Entrada')).toHaveClass('bg-exito-suave');
+    expect(varianteDeEtiqueta(within(entrada).getByText('Entrada'))).toBe('green');
     expect(normalizar(entrada.textContent)).toContain('$ 14.000');
     const tarjetas = within(screen.getByRole('list', { name: 'Movimientos' })).getAllByRole(
       'listitem',
@@ -139,9 +140,9 @@ describe('HistorialMovimientos', function () {
     await abrir(usuario);
 
     const [devolucion, merma] = await waitFor(filas);
-    expect(within(devolucion).getByText('Devolución')).toHaveClass('bg-advertencia-suave');
+    expect(varianteDeEtiqueta(within(devolucion).getByText('Devolución'))).toBe('orange');
     expect(normalizar(devolucion.textContent)).toContain('—');
-    expect(within(merma).getByText('Merma')).toHaveClass('bg-error-suave');
+    expect(varianteDeEtiqueta(within(merma).getByText('Merma'))).toBe('red');
   });
 
   it('"Cargar más" pide la página siguiente con el cursor y desaparece cuando no hay más', async function () {

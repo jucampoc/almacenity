@@ -6,6 +6,7 @@ import { ErrorApi } from '../../api/cliente';
 import { cancelarPrecio, listarPrecios, programarPrecio } from '../../api/inventario';
 import { ESCOBA } from '../../pruebas/inventario';
 import { PrecioProducto } from './PrecioProducto';
+import { varianteDeEtiqueta } from '../../pruebas/consultas';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -230,9 +231,9 @@ describe('PrecioProducto', function () {
       '$ 10.5006/10/2026, 10:15 p. m.VigenteEncargada de prueba',
     );
     expect(normalizar(filas[2].textContent)).toBe('$ 9.9001/10/2026AnteriorEncargada de prueba');
-    expect(within(filas[0]).getByText('Programado')).toHaveClass('bg-informacion-suave');
-    expect(within(filas[1]).getByText('Vigente')).toHaveClass('bg-exito-suave');
-    expect(within(filas[2]).getByText('Anterior')).toHaveClass('bg-borde');
+    expect(varianteDeEtiqueta(within(filas[0]).getByText('Programado'))).toBe('blue');
+    expect(varianteDeEtiqueta(within(filas[1]).getByText('Vigente'))).toBe('green');
+    expect(varianteDeEtiqueta(within(filas[2]).getByText('Anterior'))).toBe('neutral');
     expect(screen.getByRole('list', { name: 'Historial de precios' })).toHaveTextContent(
       'Registró Encargada de prueba',
     );

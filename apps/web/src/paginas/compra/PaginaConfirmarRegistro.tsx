@@ -1,7 +1,8 @@
 import { PARAMETRO_EMPRESA_ENLACE, RUTA_COMPRA_CENTRAL } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { condicionesRegistroCliente, verificarRegistroCliente } from '../../api/compra';
 import { leerCompraEnCurso } from '../../compra/almacenamiento';
 import { versionDe } from '../../compra/textosLegales';
@@ -15,7 +16,6 @@ import { useEnlaceCuenta, type EnlaceCuenta } from '../../componentes/cuentas/us
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { AceptacionesLegales } from './textosLegales';
@@ -27,12 +27,12 @@ function CuentaCreada({ codigoEmpresa }: { codigoEmpresa: string }) {
   return (
     <MarcoPublico titulo="Tu cuenta está lista">
       {conCompra ? (
-        <Link
+        <EnlaceBoton
           to={`${RUTA_COMPRA_CENTRAL}?${PARAMETRO_EMPRESA_ENLACE}=${encodeURIComponent(codigoEmpresa)}`}
-          className={`${CLASES_BOTON_PRINCIPAL} text-center`}
+          variante="principal"
         >
           Continuar con tu compra
-        </Link>
+        </EnlaceBoton>
       ) : (
         <p role="status" className="text-cuerpo text-texto">
           Para terminar tu pedido, vuelve a la pestaña o al dispositivo donde empezaste la compra y
@@ -132,13 +132,9 @@ function FormularioRegistro({ enlace, alCrear }: PropiedadesFormulario) {
       />
       <AceptacionesLegales textos={textos} aceptados={aceptados} alCambiar={asignarAceptados} />
       <ErroresApi error={error} />
-      <button
-        type="submit"
-        disabled={enviando || !todosAceptados}
-        className={CLASES_BOTON_PRINCIPAL}
-      >
+      <Boton type="submit" disabled={enviando || !todosAceptados} variante="principal">
         {enviando ? 'Creando cuenta…' : 'Crear cuenta'}
-      </button>
+      </Boton>
     </form>
   );
 }

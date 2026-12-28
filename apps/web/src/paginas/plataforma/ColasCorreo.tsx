@@ -1,11 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Play } from 'lucide-react';
 import type { ColaCorreo } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesSoporte, listarColasCorreo, reanudarCola } from '../../api/soporte';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { Dato } from './Dato';
 import { FormularioDecision } from './FormularioDecision';
@@ -15,10 +15,10 @@ import { useOperador } from './useOperador';
 function TarjetaCola({ cola, alReanudar }: { cola: ColaCorreo; alReanudar?: () => void }) {
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <h3 className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={3} className="text-cuerpo-destacado font-semibold">
         {TEXTO_AMBITO_CORREO[cola.tipo]}
         {!cola.actual && ' (ya no está en uso)'}
-      </h3>
+      </Heading>
       <dl className="flex flex-col gap-2">
         <Dato etiqueta="Avisos en revisión por el plazo">{cola.avisos}</Dato>
         <Dato etiqueta="No enviar antes de">
@@ -33,14 +33,14 @@ function TarjetaCola({ cola, alReanudar }: { cola: ColaCorreo; alReanudar?: () =
         )}
       </dl>
       {alReanudar && (
-        <button
-          type="button"
+        <Boton
           onClick={alReanudar}
-          className={`${CLASES_BOTON_SECUNDARIO} mt-auto self-start`}
+          variante="secundario"
+          icono={Play}
+          className="mt-auto self-start"
         >
-          <Play size={TAMANO_ICONO.control} aria-hidden="true" />
           Reanudar cola
-        </button>
+        </Boton>
       )}
     </li>
   );
@@ -76,9 +76,9 @@ export function ColasCorreo() {
   return (
     <div className="flex flex-col gap-4">
       <section aria-labelledby="titulo-colas" className={CLASES_TARJETA}>
-        <h2 id="titulo-colas" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-colas" className="text-subtitulo font-semibold">
           Colas detenidas por el proveedor
-        </h2>
+        </Heading>
         <p className="max-w-3xl text-cuerpo text-texto-suave">
           Cuando pase el plazo y confirmes que el proveedor volvió a funcionar, reanuda la cola
           completa. Los avisos salen poco a poco: hasta {avisosPorMinuto} por minuto.

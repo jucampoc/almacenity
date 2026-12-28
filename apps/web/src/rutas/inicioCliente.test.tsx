@@ -197,7 +197,7 @@ describe('inicio y navegación del cliente', function () {
         ...within(menu).getAllByRole('link'),
         within(menu).getByRole('button'),
       ]) {
-        expect(control).toHaveClass('min-h-12');
+        expect(control).toHaveClass('min-h-control');
       }
 
       await usuario.click(within(menu).getByRole('link', { name: 'Mis pedidos' }));

@@ -5,6 +5,7 @@ import { ErrorApi } from '../../api/cliente';
 import { entregarPedido, iniciarEntrega, obtenerTableroEntregas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -140,7 +141,7 @@ describe('PaginaEntregas: acciones', function () {
     expect(deslizador(16)).toHaveAttribute('aria-valuenow', '0');
     expect(within(tarjeta(16)).getByText('Desliza para marcar entregado')).toBeInTheDocument();
     expect(within(tarjeta(15)).queryByRole('slider')).not.toBeInTheDocument();
-    expect(within(tarjeta(15)).getByRole('button').className).toContain('min-h-12');
+    expect(within(tarjeta(15)).getByRole('button').className).toContain('min-h-control');
     expect(deslizador(16).className).toContain('h-12');
   });
 
@@ -163,9 +164,7 @@ describe('PaginaEntregas: acciones', function () {
 
       await usuario.click(screen.getByRole('button', { name: 'Iniciar reparto pedido #15' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Iniciaste el reparto del pedido #15',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Iniciaste el reparto del pedido #15');
       expect(iniciarSimulado).toHaveBeenCalledWith(15);
       expect(
         await screen.findByRole('slider', { name: 'Marcar entregado pedido #15' }),
@@ -183,7 +182,7 @@ describe('PaginaEntregas: acciones', function () {
 
       await deslizar(usuario, 16, RECORRIDO);
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(await buscarEstado()).toHaveTextContent('Pedido #16 entregado');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
       expect(entregarSimulado).toHaveBeenCalledWith(16);
       await waitFor(function () {
@@ -199,7 +198,7 @@ describe('PaginaEntregas: acciones', function () {
 
       await deslizar(usuario, 16, RECORRIDO, 'TouchA');
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(await buscarEstado()).toHaveTextContent('Pedido #16 entregado');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -213,7 +212,7 @@ describe('PaginaEntregas: acciones', function () {
       expect(entregarSimulado).not.toHaveBeenCalled();
       await usuario.keyboard('{ArrowRight}');
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(await buscarEstado()).toHaveTextContent('Pedido #16 entregado');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -226,7 +225,7 @@ describe('PaginaEntregas: acciones', function () {
       expect(deslizador(16)).toHaveAttribute('aria-valuenow', '0');
       expect(deslizador(16)).toHaveAttribute('aria-disabled', 'false');
       expect(entregarSimulado).not.toHaveBeenCalled();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
       expect(tableroSimulado).toHaveBeenCalledTimes(1);
     });
   });
@@ -247,9 +246,7 @@ describe('PaginaEntregas: acciones', function () {
       expect(iniciarSimulado).toHaveBeenCalledTimes(1);
 
       espera.resolver({ ...EMPACADO_PROPIO, estado: 'en_reparto' });
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Iniciaste el reparto del pedido #15',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Iniciaste el reparto del pedido #15');
       expect(iniciarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -270,7 +267,7 @@ describe('PaginaEntregas: acciones', function () {
       });
       expect(iniciarSimulado).toHaveBeenCalledTimes(1);
       espera.resolver({ ...EMPACADO_PROPIO, estado: 'en_reparto' });
-      await screen.findByRole('status');
+      await buscarEstado();
     });
 
     it('durante el envío el control queda deshabilitado y un segundo deslizamiento no envía', async function () {
@@ -289,7 +286,7 @@ describe('PaginaEntregas: acciones', function () {
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
 
       espera.resolver({ ...EN_REPARTO, estado: 'entregado' });
-      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(await buscarEstado()).toHaveTextContent('Pedido #16 entregado');
       expect(entregarSimulado).toHaveBeenCalledTimes(1);
     });
   });
@@ -314,7 +311,7 @@ describe('PaginaEntregas: acciones', function () {
       await waitFor(function () {
         expect(screen.queryByRole('listitem', { name: 'Pedido #15' })).not.toBeInTheDocument();
       });
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
     });
 
     it('un 409 al entregar también refresca el tablero', async function () {
@@ -354,7 +351,7 @@ describe('PaginaEntregas: acciones', function () {
 
       await deslizar(usuario, 16, RECORRIDO);
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Pedido #16 entregado');
+      expect(await buscarEstado()).toHaveTextContent('Pedido #16 entregado');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(entregarSimulado).toHaveBeenCalledTimes(2);
     });
@@ -379,9 +376,7 @@ describe('PaginaEntregas: acciones', function () {
 
       await usuario.click(reintentar);
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Iniciaste el reparto del pedido #15',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Iniciaste el reparto del pedido #15');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(iniciarSimulado).toHaveBeenCalledTimes(2);
     });

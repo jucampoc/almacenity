@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,6 +8,7 @@ import {
   type SentidoSaldo,
   type SuscripcionHistorial,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   anularSaldo,
   clavesEmpresas,
@@ -17,12 +19,7 @@ import { Etiqueta } from '../../componentes/Etiqueta';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -121,16 +118,16 @@ function FormularioSaldo({
       />
       <ErroresApi error={registro.error} />
       <div className="flex flex-wrap gap-3">
-        <button
+        <Boton
           type="submit"
           disabled={sentido === '' || !montoCop || motivo.trim() === '' || registro.isPending}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           {registro.isPending ? 'Guardando…' : 'Guardar saldo'}
-        </button>
-        <button type="button" onClick={alCerrar} className={`${CLASES_BOTON_TEXTO} min-h-12`}>
+        </Boton>
+        <Boton onClick={alCerrar} variante="texto">
           Volver
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -208,7 +205,9 @@ export function SaldosSuscripcion({
   const [abierto, asignarAbierto] = useState(false);
   return (
     <div className="flex flex-col gap-3">
-      <h4 className="text-cuerpo font-semibold text-texto">Saldos del cierre</h4>
+      <Heading level={4} className="text-cuerpo font-semibold">
+        Saldos del cierre
+      </Heading>
       {suscripcion.saldos.length === 0 ? (
         <p className="text-cuerpo text-texto-suave">Sin saldos registrados.</p>
       ) : (
@@ -227,15 +226,15 @@ export function SaldosSuscripcion({
           }}
         />
       ) : (
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             asignarAbierto(true);
           }}
-          className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}
+          variante="texto"
+          className="self-start"
         >
           Registrar un saldo
-        </button>
+        </Boton>
       )}
     </div>
   );

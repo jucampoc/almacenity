@@ -1,6 +1,16 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { EstadoPrecio, PrecioHistorial, ProductoDetalle } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   cancelarPrecio,
   clavesInventario,
@@ -12,14 +22,7 @@ import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import {
   formatearFecha,
   formatearFechaHora,
@@ -100,52 +103,52 @@ function HistorialPrecios({ producto }: PropiedadesPrecio) {
             );
           })}
         </ul>
-        <table className="hidden w-full text-left text-cuerpo-pequeno md:table">
-          <thead className="bg-fondo text-texto-suave">
-            <tr>
-              <th className="px-3 py-2 text-right font-medium">Precio</th>
-              <th className="px-3 py-2 font-medium">Desde</th>
-              <th className="px-3 py-2 font-medium">Estado</th>
-              <th className="px-3 py-2 font-medium">Registró</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-borde">
-            {precios.map(function (precio) {
-              const estado = ESTADOS[precio.estado];
-              return (
-                <tr key={precio.id}>
-                  <td className="px-3 py-2 text-right font-medium">
-                    {formatearPesos(precio.precio)}
-                  </td>
-                  <td className="px-3 py-2 text-texto-suave">
-                    {formatearInicio(precio.vigenteDesde)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <Etiqueta variante={estado.variante}>{estado.texto}</Etiqueta>
-                  </td>
-                  <td className="px-3 py-2 text-texto-suave">{precio.usuario.nombre}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="hidden md:block">
+          <Table hasHover>
+            <TableHeader>
+              <TableRow isHeaderRow>
+                <TableHeaderCell className="text-right">Precio</TableHeaderCell>
+                <TableHeaderCell>Desde</TableHeaderCell>
+                <TableHeaderCell>Estado</TableHeaderCell>
+                <TableHeaderCell>Registró</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {precios.map(function (precio) {
+                const estado = ESTADOS[precio.estado];
+                return (
+                  <TableRow key={precio.id}>
+                    <TableCell className="text-right">{formatearPesos(precio.precio)}</TableCell>
+                    <TableCell className="text-texto-suave">
+                      {formatearInicio(precio.vigenteDesde)}
+                    </TableCell>
+                    <TableCell>
+                      <Etiqueta variante={estado.variante}>{estado.texto}</Etiqueta>
+                    </TableCell>
+                    <TableCell className="text-texto-suave">{precio.usuario.nombre}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
+      <Boton
         aria-expanded={abierto}
         aria-controls="historial-precios"
         onClick={function () {
           asignarAbierto(!abierto);
         }}
-        className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
+        variante="texto"
+        className="-ml-3 self-start"
       >
         {abierto ? 'Ocultar historial de precios' : 'Ver historial de precios'}
-      </button>
+      </Boton>
       {contenido}
     </div>
   );
@@ -209,9 +212,9 @@ export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioP
       aria-labelledby="titulo-precio"
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-precio" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-precio" className="text-cuerpo-destacado font-semibold">
         Precio
-      </h2>
+      </Heading>
       <div className="flex flex-col gap-1">
         <span className={CLASES_ETIQUETA}>Precio vigente</span>
         <span className="text-titulo-grande font-bold text-texto">
@@ -227,16 +230,16 @@ export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioP
               {formatearFechaLarga(programado.vigenteDesde)}
             </p>
             {editable && !confirmandoCancelacion && (
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   asignarAviso('');
                   asignarConfirmandoCancelacion(true);
                 }}
-                className={`${CLASES_BOTON_SECUNDARIO} px-3 py-1.5 text-cuerpo-pequeno`}
+                variante="secundario"
+                tamano="sm"
               >
                 Cancelar
-              </button>
+              </Boton>
             )}
           </div>
           {confirmandoCancelacion && (
@@ -249,26 +252,24 @@ export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioP
                 El precio de {formatearPesos(programado.precio)} no entrará en vigencia.
               </p>
               <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
+                <Boton
                   disabled={cancelacion.isPending}
                   onClick={function () {
                     cancelacion.mutate(programado.id);
                   }}
-                  className={CLASES_BOTON_PELIGRO}
+                  variante="peligro"
                 >
                   Confirmar cancelación
-                </button>
-                <button
-                  type="button"
+                </Boton>
+                <Boton
                   onClick={function () {
                     asignarConfirmandoCancelacion(false);
                     cancelacion.reset();
                   }}
-                  className={CLASES_BOTON_SECUNDARIO}
+                  variante="secundario"
                 >
                   Cancelar
-                </button>
+                </Boton>
               </div>
             </div>
           )}
@@ -285,9 +286,9 @@ export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioP
           noValidate
           className="flex flex-col gap-3 border-t border-borde pt-4"
         >
-          <h3 id="titulo-cambiar-precio" className="font-semibold text-texto">
+          <Heading level={3} id="titulo-cambiar-precio" className="font-semibold">
             Cambiar precio
-          </h3>
+          </Heading>
           <div className="grid gap-3 sm:grid-cols-2">
             <CampoMonto
               id="precio-nuevo"
@@ -319,13 +320,9 @@ export function PrecioProducto({ producto, editable = true }: PropiedadesPrecioP
           </div>
           <ErroresApi error={programacion.error} />
           <div>
-            <button
-              type="submit"
-              disabled={programacion.isPending}
-              className={CLASES_BOTON_PRINCIPAL}
-            >
+            <Boton type="submit" disabled={programacion.isPending} variante="principal">
               {programacion.isPending ? 'Guardando…' : 'Guardar precio'}
-            </button>
+            </Boton>
           </div>
         </form>
       ) : (

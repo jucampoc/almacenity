@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import type { RolEmpresa, SolicitudCrearUsuarioConCredenciales } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { crearUsuarioConCredenciales, clavesSolicitudesInvitacion } from '../../api/cuentas';
 import { clavesRoles } from '../../api/roles';
 import { clavesUsuarios } from '../../api/usuarios';
@@ -9,10 +11,6 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { SolicitudesInvitacion } from '../../componentes/cuentas/SolicitudesInvitacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { SelectorRol } from './SelectorRol';
 
 const CLASES_ASIGNABLES = ['empleado'] as const;
@@ -63,7 +61,7 @@ export function PaginaNuevoUsuario() {
 
   return (
     <div className="@container flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Crear empleado</h1>
+      <Heading level={1}>Crear empleado</Heading>
       <p className="text-cuerpo text-texto-suave">
         Crea sus credenciales de acceso. El empleado podrá cambiar la contraseña después de entrar.
         El correo es opcional y sirve para avisos o recuperación cuando se verifique.
@@ -143,12 +141,12 @@ export function PaginaNuevoUsuario() {
           {aviso && <AvisoExito mensaje={aviso} />}
           <ErroresApi error={mutacion.error} />
           <div className="flex flex-col gap-3 sm:flex-row">
-            <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+            <Boton type="submit" disabled={mutacion.isPending} variante="principal">
               {mutacion.isPending ? 'Creando…' : 'Crear empleado'}
-            </button>
-            <Link to="/usuarios" className={CLASES_BOTON_SECUNDARIO}>
+            </Boton>
+            <EnlaceBoton to="/usuarios" variante="secundario">
               Volver
-            </Link>
+            </EnlaceBoton>
           </div>
         </form>
         <SolicitudesInvitacion

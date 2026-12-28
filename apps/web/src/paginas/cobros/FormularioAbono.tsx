@@ -8,15 +8,13 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarPago } from '../../api/finanzas';
 import { aCentavos } from '../../carrito/lineas';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
   CLASES_CONTROL,
   CLASES_ERROR_CAMPO,
   CLASES_ETIQUETA,
@@ -166,7 +164,7 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
             return (
               <label
                 key={opcion}
-                className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 text-texto has-checked:border-primario has-checked:bg-primario-suave"
+                className="flex min-h-control items-center gap-3 rounded-md border border-borde px-3 text-texto has-checked:border-primario has-checked:bg-primario-suave"
               >
                 <input
                   type="radio"
@@ -203,17 +201,17 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
             asignarErrorMonto(undefined);
           }}
         />
-        <button
-          type="button"
+        <Boton
           disabled={ocupado}
           onClick={function () {
             asignarMonto(formatearMontoEditable(cobro.disponible));
             asignarErrorMonto(undefined);
           }}
-          className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}
+          variante="texto"
+          className="self-start"
         >
           Pagar saldo disponible ({formatearPesos(cobro.disponible)})
-        </button>
+        </Boton>
       </div>
       {conMotivo && referencia && (
         <CampoMotivo
@@ -261,25 +259,20 @@ export function FormularioAbono({ cobro, alRegistrar, alCancelar }: PropiedadesF
         <AvisoActualizacionCobro alReintentar={actualizacion.actualizar} />
       )}
       <div className="grid gap-2 sm:grid-cols-2">
-        <button
+        <Boton
           type="submit"
           disabled={ocupado || actualizacion.estado !== 'lista'}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {ocupado
             ? 'Registrando…'
             : actualizacion.estado === 'actualizando'
               ? 'Actualizando cobro…'
               : 'Registrar abono'}
-        </button>
-        <button
-          type="button"
-          disabled={ocupado}
-          onClick={alCancelar}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
+        </Boton>
+        <Boton disabled={ocupado} onClick={alCancelar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );

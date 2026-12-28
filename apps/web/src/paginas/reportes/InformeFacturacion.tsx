@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FiltroReporteVentas, ReporteVentas } from '@almacenity/tipos';
 import { EtiquetaConAyuda } from '../../componentes/EtiquetaConAyuda';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
@@ -67,39 +76,39 @@ function TablaSubtotales({ reporte, pagina, alCambiarPagina }: PropiedadesTabla)
         tabIndex={0}
         className="overflow-x-auto rounded-lg border border-borde bg-superficie"
       >
-        <table className="w-full text-left text-cuerpo-pequeno">
+        <Table hasHover>
           <caption className="px-3 pt-2 pb-1 text-left text-cuerpo font-semibold text-texto">
             Subtotales por día
           </caption>
-          <thead className="bg-fondo text-texto-suave">
-            <tr>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Día
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell scope="col">Día</TableHeaderCell>
+              <TableHeaderCell scope="col" className="text-right">
                 Facturas
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" className="text-right">
                 Total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {filas.map(function (dia) {
               return (
-                <tr key={dia.fecha} className="border-t border-borde">
-                  <th scope="row" className="px-3 py-2 font-normal whitespace-nowrap text-texto">
+                <TableRow key={dia.fecha}>
+                  <TableHeaderCell scope="row" className="font-normal whitespace-nowrap text-texto">
                     <time dateTime={dia.fecha}>{formatearDia(dia.fecha)}</time>
-                  </th>
-                  <td className="px-3 py-2 text-right text-texto tabular-nums">{dia.cantidad}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap text-texto tabular-nums">
+                  </TableHeaderCell>
+                  <TableCell className="text-right text-texto tabular-nums">
+                    {dia.cantidad}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap text-texto tabular-nums">
                     {formatearPesos(dia.total)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -125,9 +134,9 @@ export function InformeFacturacion({ filtro, habilitado }: PropiedadesInforme) {
   return (
     <section aria-labelledby="titulo-facturacion" className="flex flex-col gap-3">
       <div className="flex flex-col">
-        <h2 id="titulo-facturacion" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-facturacion" className="text-subtitulo font-semibold">
           Facturación por período
-        </h2>
+        </Heading>
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas emitidas, sin anuladas. Fechas en hora de Bogotá.
         </p>

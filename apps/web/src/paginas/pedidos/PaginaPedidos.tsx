@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import {
   ESTADOS_PEDIDO,
   type EstadoPedido,
@@ -8,17 +9,15 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Clock, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { BotonFiltro } from '../../componentes/BotonFiltro';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesVentas, listarPedidosEmpleado } from '../../api/ventas';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ESTADOS_PEDIDO_INTERNOS, esEstadoPedido } from '../../pedidos/estados';
@@ -39,11 +38,7 @@ const MAXIMO_ID = 2147483647;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
 const PEDIDOS_POR_PAGINA = 20;
 const CLASES_TARJETA =
-  'flex min-h-12 items-center gap-3 rounded-lg border p-4 hover:border-borde-interactivo';
-const CLASES_FILTRO =
-  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
-const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
-const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
+  'flex min-h-control items-center gap-3 rounded-lg border p-4 hover:border-borde-interactivo';
 
 function leerFecha(valor: string | null): string | undefined {
   if (!valor || !PATRON_FECHA.test(valor)) {
@@ -159,30 +154,24 @@ function FiltroEstado({ estado, alCambiar }: PropiedadesFiltroEstado) {
       aria-label="Filtrar por estado"
       className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
     >
-      <button
-        type="button"
-        aria-pressed={estado === undefined}
-        onClick={function () {
+      <BotonFiltro
+        etiqueta="Todos"
+        seleccionado={estado === undefined}
+        alElegir={function () {
           alCambiar(undefined);
         }}
-        className={estado === undefined ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-      >
-        Todos
-      </button>
+      />
       {ESTADOS_PEDIDO.map(function (opcion) {
         const seleccionado = opcion === estado;
         return (
-          <button
+          <BotonFiltro
             key={opcion}
-            type="button"
-            aria-pressed={seleccionado}
-            onClick={function () {
+            etiqueta={ESTADOS_PEDIDO_INTERNOS[opcion].etiqueta}
+            seleccionado={seleccionado}
+            alElegir={function () {
               alCambiar(opcion);
             }}
-            className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-          >
-            {ESTADOS_PEDIDO_INTERNOS[opcion].etiqueta}
-          </button>
+          />
         );
       })}
     </div>
@@ -271,9 +260,9 @@ function ListadoPedidos({ filtro, alVerTodos }: PropiedadesListado) {
       <EstadoVacio
         mensaje={mensajeVacio(filtro)}
         accion={
-          <button type="button" onClick={alVerTodos} className={CLASES_BOTON_SECUNDARIO}>
+          <Boton onClick={alVerTodos} variante="secundario">
             Ver todos los pedidos
-          </button>
+          </Boton>
         }
       />
     ) : (
@@ -358,11 +347,10 @@ export function PaginaPedidos() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Pedidos</h1>
-        <Link to="/pedidos/nuevo" className={CLASES_BOTON_PRINCIPAL}>
-          <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Heading level={1}>Pedidos</Heading>
+        <EnlaceBoton to="/pedidos/nuevo" variante="principal" icono={Plus}>
           Nuevo pedido
-        </Link>
+        </EnlaceBoton>
       </div>
       <SelectorClientePedido
         clienteId={puedeVer ? filtro.clienteId : undefined}

@@ -11,6 +11,7 @@ import { obtenerResumenAlertas } from '../../api/inventario';
 import { listarPedidosEmpleado } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { varianteDeEtiqueta } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -288,8 +289,10 @@ describe('PaginaPedidos: paginación y énfasis de pendientes', function () {
           expect(tarjeta).toHaveClass('border-l-4', 'border-l-advertencia', 'bg-advertencia-suave');
           expect(tarjeta).not.toHaveClass('bg-superficie');
           expect(within(tarjeta).getByText('Por revisar y facturar')).toBeInTheDocument();
-          expect(within(tarjeta).getByText('Pendiente')).toHaveClass('bg-advertencia-suave');
-          expect(within(tarjeta).getByText('Pendiente').querySelector('svg')).not.toBeNull();
+          expect(varianteDeEtiqueta(within(tarjeta).getByText('Pendiente'))).toBe('orange');
+          expect(
+            within(tarjeta).getByText('Pendiente').closest('.astryx-badge')!.querySelector('svg'),
+          ).not.toBeNull();
           expect(tarjeta).toHaveAccessibleName(/^Pedido #1, Pendiente, por revisar y facturar,/);
         } else {
           expect(tarjeta).not.toHaveAttribute('data-pendiente');

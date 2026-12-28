@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { FormularioContrasena } from '../../componentes/cuentas/FormularioContrasena';
 import { RUTA_INICIO } from '../../rutas/navegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -9,7 +10,7 @@ export function PaginaCambiarContrasena() {
   useTituloDocumento('Contraseña');
   return (
     <div className="flex w-full max-w-xl flex-col gap-4 md:gap-6">
-      <h1 className="text-titulo font-bold text-texto">Contraseña</h1>
+      <Heading level={1}>Contraseña</Heading>
       <FormularioContrasena origen={RUTA_INICIO} className={CLASES_TARJETA} />
     </div>
   );

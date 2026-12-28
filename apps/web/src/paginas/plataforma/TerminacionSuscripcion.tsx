@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LONGITUD_MOTIVO_SUSCRIPCION, type SuscripcionEmpresa } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   anularTerminacion,
   clavesEmpresas,
@@ -8,7 +10,6 @@ import {
 } from '../../api/empresasPlataforma';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PELIGRO } from '../../componentes/formulario/estilos';
 import { formatearDia } from '../reportes/formato';
 import { AccionConMotivo } from './AccionConMotivo';
 import { CLASES_TARJETA } from './textos';
@@ -36,9 +37,9 @@ export function TerminacionSuscripcion({
 
   return (
     <section aria-labelledby="titulo-terminacion" className={CLASES_TARJETA}>
-      <h2 id="titulo-terminacion" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-terminacion" className="text-subtitulo font-semibold">
         Terminar la suscripción
-      </h2>
+      </Heading>
       {suscripcion.terminaEl === null ? (
         <>
           <p className="text-cuerpo text-texto">
@@ -64,13 +65,13 @@ export function TerminacionSuscripcion({
               }}
             />
             <ErroresApi error={terminacion.error} />
-            <button
+            <Boton
               type="submit"
               disabled={motivo.trim() === '' || terminacion.isPending}
-              className={CLASES_BOTON_PELIGRO}
+              variante="peligro"
             >
               {terminacion.isPending ? 'Terminando…' : 'Terminar suscripción'}
-            </button>
+            </Boton>
           </form>
         </>
       ) : (

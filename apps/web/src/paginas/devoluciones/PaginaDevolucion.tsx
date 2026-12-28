@@ -1,13 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { DetalleDevolucion } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Undo2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesVentas, invalidarListasVentas, obtenerDevolucion } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { Etiqueta } from '../../componentes/Etiqueta';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
@@ -24,8 +26,6 @@ import { ResolucionDevolucion } from './ResolucionDevolucion';
 const ESTADO_NO_ENCONTRADO = 404;
 const PATRON_ID = /^[1-9]\d*$/;
 const MAXIMO_ID = 2147483647;
-const CLASES_ENLACE_VOLVER =
-  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline';
 const CLASES_SECCION = 'flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4';
 
 function leerId(valor: string | undefined): number | null {
@@ -49,10 +49,12 @@ function DevolucionInexistente({ rutaVolver }: { rutaVolver: string }) {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <Undo2 size={TAMANO_ICONO.vacio} className="text-texto-suave" aria-hidden="true" />
-      <h1 className="text-subtitulo font-semibold text-texto">No encontramos esta devolución</h1>
-      <Link to={rutaVolver} className={CLASES_BOTON_PRINCIPAL}>
+      <Heading level={1} className="text-subtitulo font-semibold">
+        No encontramos esta devolución
+      </Heading>
+      <EnlaceBoton to={rutaVolver} variante="principal">
         Ir a devoluciones
-      </Link>
+      </EnlaceBoton>
     </div>
   );
 }
@@ -85,7 +87,7 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-titulo font-bold text-texto">Devolución #{devolucion.id}</h1>
+        <Heading level={1}>Devolución #{devolucion.id}</Heading>
         <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
@@ -100,12 +102,13 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
           <Dato etiqueta="Fecha">{formatearFecha(devolucion.fecha)}</Dato>
           <Dato etiqueta="Pedido">
             {enlazarPedido ? (
-              <Link
+              <EnlaceTexto
                 to={rutaPedido(devolucion.pedido.numero)}
-                className="font-medium text-primario underline"
+                subrayado
+                className="font-medium"
               >
                 {pedido}
-              </Link>
+              </EnlaceTexto>
             ) : (
               pedido
             )}
@@ -130,9 +133,13 @@ function FichaDevolucion({ devolucion }: { devolucion: DetalleDevolucion }) {
         )}
       </section>
       <section aria-labelledby="titulo-fotos-devolucion" className={CLASES_SECCION}>
-        <h2 id="titulo-fotos-devolucion" className="text-cuerpo-destacado font-semibold text-texto">
+        <Heading
+          level={2}
+          id="titulo-fotos-devolucion"
+          className="text-cuerpo-destacado font-semibold"
+        >
           Fotos
-        </h2>
+        </Heading>
         <GaleriaFotosDevolucion
           devolucion={devolucion}
           alEliminar={devolucion.estado === 'pendiente' ? alEliminarFoto : undefined}
@@ -190,10 +197,9 @@ export function PaginaDevolucion() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Link to={rutaVolver} className={CLASES_ENLACE_VOLVER}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton to={rutaVolver} variante="texto" icono={ArrowLeft} className="-ml-3 self-start">
         Volver a devoluciones
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </div>
   );

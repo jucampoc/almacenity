@@ -1,10 +1,10 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
-import { TriangleAlert } from 'lucide-react';
 import type { AvisoSuscripcionPanel } from '@almacenity/tipos';
+import { Aviso } from './Aviso';
 import { obtenerAvisoSuscripcion } from '../api/suscripcion';
 import { formatearDia } from '../paginas/reportes/formato';
 import { useSesion } from '../sesion/useSesion';
-import { TAMANO_ICONO } from './iconos';
 
 const TITULOS: Record<AvisoSuscripcionPanel['tipo'], string> = {
   vencimiento: 'Hoy vence tu suscripción a Almacenity',
@@ -32,18 +32,22 @@ export function AvisoSuscripcion() {
     return null;
   }
   return (
-    <section
+    <Aviso
       role="status"
       aria-labelledby="titulo-aviso-suscripcion"
-      className="mb-4 flex items-start gap-3 rounded-lg bg-advertencia-suave p-4 text-advertencia-texto md:mb-6 print:hidden"
+      variante="advertencia"
+      className="mb-4 md:mb-6 print:hidden"
     >
-      <TriangleAlert size={TAMANO_ICONO.nav} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 id="titulo-aviso-suscripcion" className="text-cuerpo-destacado font-semibold">
+        <Heading
+          level={2}
+          id="titulo-aviso-suscripcion"
+          className="text-cuerpo-destacado font-semibold"
+        >
           {TITULOS[aviso.tipo]}
-        </h2>
+        </Heading>
         <p className="text-cuerpo">{explicar(aviso)}</p>
       </div>
-    </section>
+    </Aviso>
   );
 }

@@ -1,18 +1,17 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import type { RolEmpresa } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesRoles, eliminarRol, obtenerCatalogoPermisos, obtenerRol } from '../../api/roles';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_AYUDA,
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
+import { CLASES_AYUDA } from '../../componentes/formulario/estilos';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { FormularioRol } from './FormularioRol';
@@ -62,50 +61,49 @@ function EliminarRol({ rol }: PropiedadesEliminarRol) {
           ¿Eliminar el rol «{rol.nombre}»? Esta acción no se puede deshacer.
         </p>
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
+          <Boton
             disabled={mutacion.isPending}
             onClick={function () {
               mutacion.mutate();
             }}
-            className={CLASES_BOTON_PELIGRO}
+            variante="peligro"
+            icono={Trash2}
           >
-            <Trash2 size={TAMANO_ICONO.control} aria-hidden="true" />
             {mutacion.isPending ? 'Eliminando…' : 'Eliminar rol'}
-          </button>
-          <button
-            type="button"
+          </Boton>
+          <Boton
             onClick={function () {
               asignarConfirmando(false);
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Conservar el rol
-          </button>
+          </Boton>
         </div>
       </div>
     );
   } else {
     cuerpo = (
       <div>
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             mutacion.reset();
             asignarConfirmando(true);
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={Trash2}
         >
-          <Trash2 size={TAMANO_ICONO.control} aria-hidden="true" />
           Eliminar rol
-        </button>
+        </Boton>
       </div>
     );
   }
 
   return (
     <section className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 md:p-6">
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">Eliminar rol</h2>
+      <Heading level={2} className="text-cuerpo-destacado font-semibold">
+        Eliminar rol
+      </Heading>
       {cuerpo}
       <ErroresApi error={mutacion.error} />
     </section>
@@ -147,9 +145,9 @@ export function PaginaRol() {
     contenido = (
       <div className="flex flex-col gap-3">
         <p className="text-texto">Este rol no existe en tu empresa.</p>
-        <Link to="/usuarios/roles" className="font-semibold text-texto underline">
+        <EnlaceTexto to="/usuarios/roles" subrayado className="font-semibold">
           Volver a los roles
-        </Link>
+        </EnlaceTexto>
       </div>
     );
   } else if (consultaCatalogo.isError || consultaRol.isError) {
@@ -190,10 +188,10 @@ export function PaginaRol() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">{titulo}</h1>
-        <Link to="/usuarios/roles" className="text-cuerpo-pequeno font-medium text-texto underline">
+        <Heading level={1}>{titulo}</Heading>
+        <EnlaceBoton to="/usuarios/roles" variante="texto" icono={ArrowLeft}>
           Volver a los roles
-        </Link>
+        </EnlaceBoton>
       </div>
       {id === null && (
         <p className="max-w-prose text-cuerpo text-texto-suave">

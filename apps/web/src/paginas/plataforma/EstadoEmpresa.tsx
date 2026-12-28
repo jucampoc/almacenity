@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LONGITUD_MOTIVO_ESTADO_EMPRESA, type EmpresaPlataforma } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import {
   clavesEmpresas,
@@ -12,8 +14,6 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
@@ -54,9 +54,9 @@ export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
 
   return (
     <section aria-labelledby="titulo-estado" className={CLASES_TARJETA}>
-      <h2 id="titulo-estado" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-estado" className="text-subtitulo font-semibold">
         {suspendida ? 'Reactivar la empresa' : 'Suspender la empresa'}
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         {suspendida
           ? 'Al reactivarla, el personal y los clientes vuelven a entrar y la tienda vuelve a recibir pedidos.'
@@ -123,13 +123,13 @@ export function EstadoEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           </p>
         </div>
         <ErroresApi error={cambio.error} />
-        <button
+        <Boton
           type="submit"
           disabled={motivo.trim() === '' || cambio.isPending}
-          className={suspendida ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_PELIGRO}
+          variante={suspendida ? 'principal' : 'peligro'}
         >
           {cambio.isPending ? 'Guardando…' : suspendida ? 'Reactivar empresa' : 'Suspender empresa'}
-        </button>
+        </Boton>
       </form>
     </section>
   );

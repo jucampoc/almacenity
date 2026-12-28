@@ -1,6 +1,5 @@
 import { X } from 'lucide-react';
-import { CLASES_BOTON_TEXTO } from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
+import { Boton } from '../formulario/Boton';
 import type { DetalleDato } from './seleccion';
 
 interface PropiedadesPanelDetalle {
@@ -42,14 +41,9 @@ export function PanelDetalle({
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 text-cuerpo font-semibold break-words text-texto">{encabezado}</p>
             {fijado && (
-              <button
-                type="button"
-                onClick={alCerrar}
-                className={`${CLASES_BOTON_TEXTO} min-h-12 shrink-0`}
-              >
-                <X size={TAMANO_ICONO.control} aria-hidden="true" />
+              <Boton onClick={alCerrar} variante="texto" icono={X} className="shrink-0">
                 Cerrar detalle
-              </button>
+              </Boton>
             )}
           </div>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-cuerpo-pequeno sm:grid-cols-3">

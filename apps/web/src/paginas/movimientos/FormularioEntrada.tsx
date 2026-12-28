@@ -1,15 +1,12 @@
 import type { FormEvent } from 'react';
 import type { LineaEntrada, SolicitudRegistrarEntrada } from '@almacenity/tipos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarEntrada } from '../../api/inventario';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import {
   BuscadorVariantes,
   type VarianteElegida,
@@ -143,20 +140,14 @@ export function FormularioEntrada() {
         }}
       />
       {formulario.repetidasAlIniciar > 0 && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           {textoRepetidas(formulario.repetidasAlIniciar)}
-        </p>
+        </Aviso>
       )}
       {formulario.avisoDuplicado && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           {formulario.avisoDuplicado}
-        </p>
+        </Aviso>
       )}
 
       {lineas.length === 0 ? (
@@ -208,7 +199,7 @@ export function FormularioEntrada() {
                   <CampoMonto
                     id={`costo-${linea.varianteId}`}
                     etiqueta={`Costo unitario de ${nombre}`}
-                    claseEtiqueta="md:sr-only"
+                    etiquetaSoloEnCelular
                     valor={linea.costo}
                     error={errores[`costo-${linea.varianteId}`]}
                     alCambiar={function (valor) {
@@ -221,16 +212,16 @@ export function FormularioEntrada() {
                       {valorSubtotal === null ? '—' : formatearPesos(valorSubtotal)}
                     </span>
                   </div>
-                  <button
-                    type="button"
+                  <Boton
                     aria-label={`Quitar ${nombre}`}
                     onClick={function () {
                       formulario.quitar(linea.varianteId);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-cuerpo-pequeno`}
+                    variante="secundario"
+                    tamano="sm"
                   >
                     Quitar
-                  </button>
+                  </Boton>
                 </li>
               );
             })}
@@ -265,13 +256,13 @@ export function FormularioEntrada() {
       <ErroresApi error={mutacion.error} />
 
       <div className="flex flex-wrap gap-3">
-        <button
+        <Boton
           type="submit"
           disabled={lineas.length === 0 || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {mutacion.isPending ? 'Registrando…' : 'Registrar entrada'}
-        </button>
+        </Boton>
         {formulario.hayContenido && (
           <DescarteBorrador
             mensaje="Se borrarán las líneas y la nota de esta entrada."

@@ -8,6 +8,7 @@ import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha, formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, textoVisible } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -104,7 +105,7 @@ function seleccionadas() {
       return boton.getAttribute('aria-pressed') === 'true';
     })
     .map(function (boton) {
-      return boton.textContent;
+      return textoVisible(boton);
     });
 }
 
@@ -171,7 +172,7 @@ describe('PaginaDevoluciones', function () {
         within(grupo())
           .getAllByRole('button')
           .map(function (boton) {
-            return boton.textContent;
+            return textoVisible(boton);
           }),
       ).toEqual(['Todas', 'Pendientes', 'Aprobadas', 'Rechazadas']);
       expect(seleccionadas()).toEqual(['Todas']);
@@ -236,7 +237,7 @@ describe('PaginaDevoluciones', function () {
       listarSimulado.mockRejectedValueOnce(new ErrorApi(500, ['Error del servidor']));
       renderizarComo(ENCARGADA, '/devoluciones');
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Cargando devoluciones…');
+      expect(await buscarEstado()).toHaveTextContent('Cargando devoluciones…');
       const alerta = await screen.findByRole('alert');
       expect(alerta).toHaveTextContent('Error del servidor');
 

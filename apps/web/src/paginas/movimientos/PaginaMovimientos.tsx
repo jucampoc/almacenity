@@ -1,5 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ComponentType } from 'react';
 import { useSearchParams } from 'react-router';
+import { Pestanas } from '../../componentes/Pestanas';
 import { FormularioAjuste } from './FormularioAjuste';
 import { FormularioEntrada } from './FormularioEntrada';
 import { FormularioSalida } from './FormularioSalida';
@@ -39,37 +41,19 @@ export function PaginaMovimientos() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Entradas y salidas</h1>
-      <div
-        role="tablist"
-        aria-label="Tipo de movimiento"
-        className="flex gap-2 border-b border-borde"
-      >
-        {PESTANAS.map(function (pestana) {
-          const seleccionada = pestana.id === activa.id;
-          return (
-            <button
-              key={pestana.id}
-              id={`pestana-${pestana.id}`}
-              type="button"
-              role="tab"
-              aria-selected={seleccionada}
-              aria-controls={`panel-${pestana.id}`}
-              tabIndex={seleccionada ? 0 : -1}
-              onClick={function () {
-                elegir(pestana.id);
-              }}
-              className={
-                seleccionada
-                  ? '-mb-px border-b-2 border-primario px-3 py-2 text-cuerpo-pequeno font-semibold text-texto'
-                  : 'px-3 py-2 text-cuerpo-pequeno text-texto-suave hover:text-texto'
-              }
-            >
-              {pestana.etiqueta}
-            </button>
-          );
-        })}
-      </div>
+      <Heading level={1}>Entradas y salidas</Heading>
+      <Pestanas
+        etiqueta="Tipo de movimiento"
+        opciones={PESTANAS}
+        activa={activa.id}
+        idPestana={function (id) {
+          return `pestana-${id}`;
+        }}
+        idPanel={function (id) {
+          return `panel-${id}`;
+        }}
+        alElegir={elegir}
+      />
       <div role="tabpanel" id={`panel-${activa.id}`} aria-labelledby={`pestana-${activa.id}`}>
         <Formulario key={activa.id} />
       </div>

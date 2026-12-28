@@ -1,9 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ArrowRight, Check } from 'lucide-react';
 import { useRef } from 'react';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useInicioDePagina } from '../../utilidades/useInicioDePagina';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -30,24 +28,25 @@ function Presentacion() {
       className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 md:grid-cols-2 md:px-6 lg:gap-16 lg:pt-16 lg:pb-8"
     >
       <div className="flex flex-col gap-5">
-        <h1
+        <Heading
+          level={1}
           id="titulo-portada"
           className="text-portada text-balance text-primario-presionado lg:text-portada-grande"
         >
           Tu bodega en orden, del estante a la entrega
-        </h1>
+        </Heading>
         <p className="max-w-prose text-cuerpo-destacado text-texto-suave">
           Almacenity es un sistema web para bodegas. Reúne inventario, catálogo, pedidos,
           facturación interna, entregas y cobros para que todo tu equipo trabaje con la misma
           información.
         </p>
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <a href="#contratar" className={CLASES_BOTON_PRINCIPAL}>
+          <AnclaBoton href="#contratar" variante="principal">
             Ver cómo contratar
-          </a>
-          <a href="#recorrido" className={CLASES_BOTON_SECUNDARIO}>
+          </AnclaBoton>
+          <AnclaBoton href="#recorrido" variante="secundario">
             Ver cómo funciona
-          </a>
+          </AnclaBoton>
         </div>
       </div>
       <div className="mx-auto w-full max-w-sm md:max-w-none">
@@ -62,9 +61,9 @@ function QueEs() {
     <section id="que-es" aria-labelledby="titulo-que-es" className="scroll-mt-20">
       <div className={`${CLASES_CONTENEDOR} grid gap-8 lg:grid-cols-5 lg:gap-16`}>
         <div data-entrada className="flex flex-col gap-4 lg:col-span-2">
-          <h2 id="titulo-que-es" className={CLASES_TITULO_SECCION}>
+          <Heading level={2} id="titulo-que-es" className={CLASES_TITULO_SECCION}>
             Lo que hoy está en papel y en chats, en un solo sistema
-          </h2>
+          </Heading>
           <p className="max-w-prose text-cuerpo-destacado text-texto-suave">
             Está pensado para bodegas que venden a tiendas y otros clientes frecuentes, con personas
             que reciben mercancía, empacan, reparten y cobran.
@@ -105,9 +104,9 @@ function Funciones() {
   return (
     <section id="funciones" aria-labelledby="titulo-funciones" className="scroll-mt-20">
       <div className={`${CLASES_CONTENEDOR} flex flex-col gap-8`}>
-        <h2 id="titulo-funciones" data-entrada className={CLASES_TITULO_SECCION}>
+        <Heading level={2} id="titulo-funciones" data-entrada className={CLASES_TITULO_SECCION}>
           Qué puedes hacer con Almacenity
-        </h2>
+        </Heading>
         <ul data-entrada className="grid gap-4 md:grid-cols-2 lg:gap-6">
           {AREAS_FUNCIONES.map(function ({ titulo, icono: Icono, funciones }) {
             return (
@@ -115,14 +114,14 @@ function Funciones() {
                 key={titulo}
                 className="flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-5 lg:p-6"
               >
-                <h3 className="flex items-center gap-3 text-subtitulo text-texto">
+                <Heading level={3} className="flex items-center gap-3 text-subtitulo">
                   <Icono
                     size={TAMANO_ICONO.nav}
                     aria-hidden="true"
                     className="shrink-0 text-texto-primario"
                   />
                   {titulo}
-                </h3>
+                </Heading>
                 <ul className="flex flex-col gap-3">
                   {funciones.map(function (funcion) {
                     return (
@@ -155,9 +154,9 @@ function Roles() {
     <section aria-labelledby="titulo-roles" className="border-t border-borde bg-superficie">
       <div className={`${CLASES_CONTENEDOR} grid gap-8 lg:grid-cols-5 lg:gap-16`}>
         <div data-entrada className="flex flex-col gap-4 lg:col-span-2">
-          <h2 id="titulo-roles" className={CLASES_TITULO_SECCION}>
+          <Heading level={2} id="titulo-roles" className={CLASES_TITULO_SECCION}>
             Cada persona ve lo que necesita
-          </h2>
+          </Heading>
           <p className="max-w-prose text-cuerpo-destacado text-texto-suave">
             Empieza con estos roles y ajusta sus permisos, o crea otros para tu equipo.
           </p>

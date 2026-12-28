@@ -1,5 +1,5 @@
-import { Link } from 'react-router';
-import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { RUTA_LOGO_MARCA } from '../../componentes/navegacion/MarcaAplicacion';
 import { PERFIL_PROFESIONAL } from './contenido';
 import { RUTA_PLANES, RUTA_PORTADA } from './sitio';
@@ -25,22 +25,23 @@ export function PiePortada() {
             </p>
           </div>
           <nav aria-label="Páginas públicas" className="-mx-2 flex flex-wrap gap-2">
-            <Link to={RUTA_PORTADA} className={`${CLASES_BOTON_TEXTO} min-h-12`}>
+            <EnlaceBoton to={RUTA_PORTADA} variante="texto">
               Qué es Almacenity
-            </Link>
-            <Link to={RUTA_PLANES} className={`${CLASES_BOTON_TEXTO} min-h-12`}>
+            </EnlaceBoton>
+            <EnlaceBoton to={RUTA_PLANES} variante="texto">
               Planes
-            </Link>
+            </EnlaceBoton>
           </nav>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-borde pt-4">
           <p className="text-cuerpo text-texto">{PERFIL_PROFESIONAL.nombre}</p>
-          <a
+          <AnclaBoton
             href={PERFIL_PROFESIONAL.linkedin}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Ver perfil en LinkedIn de ${PERFIL_PROFESIONAL.nombre} (se abre en una pestaña nueva)`}
-            className={`${CLASES_BOTON_TEXTO} -mx-2 min-h-12`}
+            variante="texto"
+            className="-mx-3"
           >
             <img
               src="/linkedin.png"
@@ -50,7 +51,7 @@ export function PiePortada() {
               className="h-6 w-7 shrink-0 object-contain"
             />
             Ver perfil en LinkedIn
-          </a>
+          </AnclaBoton>
         </div>
       </div>
     </footer>

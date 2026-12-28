@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FiltroReporteVentas } from '@almacenity/tipos';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
@@ -103,7 +104,7 @@ export function PaginaReportes({ seccion }: { seccion: SeccionReportes }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h1 className="text-titulo font-bold text-texto">Reportes</h1>
+        <Heading level={1}>Reportes</Heading>
         <SubmenuSecciones
           etiqueta="Secciones de reportes"
           entradas={NAVEGACION}

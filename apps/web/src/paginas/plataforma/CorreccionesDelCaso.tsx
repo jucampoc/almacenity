@@ -1,10 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { Link2 } from 'lucide-react';
-import { Link } from 'react-router';
 import type { DetalleCasoReclamo } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesSoporte, listarCorrecciones } from '../../api/soporte';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { EnlacesCorrecciones } from './EnlacesCorrecciones';
 import { CLASES_TARJETA, PERMISO_REVISAR, RUTA_REVINCULAR, admiteRevinculacion } from './textos';
 import { useOperador } from './useOperador';
@@ -35,22 +34,23 @@ export function CorreccionesDelCaso({ caso }: { caso: DetalleCasoReclamo }) {
   }
   return (
     <section aria-labelledby="titulo-correcciones" className={CLASES_TARJETA}>
-      <h2 id="titulo-correcciones" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-correcciones" className="text-subtitulo font-semibold">
         Revincular el perfil
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto-suave">
         Es una operación excepcional, aparte de este reclamo: el perfil pasa a la cuenta que
         demostró control de su contacto. Los pedidos siguen en el perfil.
       </p>
       <EnlacesCorrecciones filtro={filtro} />
       {sePuedeProponer && (
-        <Link
+        <EnlaceBoton
           to={`${RUTA_REVINCULAR}/${caso.id}`}
-          className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+          variante="secundario"
+          icono={Link2}
+          className="self-start"
         >
-          <Link2 size={TAMANO_ICONO.control} aria-hidden="true" />
           Proponer la revinculación
-        </Link>
+        </EnlaceBoton>
       )}
     </section>
   );

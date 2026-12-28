@@ -1,9 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { MAXIMO_FOTOS, TIPOS_ACEPTADOS, type Subida } from './reglasFotos';
 
 interface PropiedadesSelectorFotos {
@@ -49,25 +47,22 @@ export function SelectorFotosNuevoProducto({
         className="sr-only"
         tabIndex={-1}
       />
-      <button
-        type="button"
+      <Boton
         disabled={deshabilitado || seleccionadas.length >= MAXIMO_FOTOS}
         onClick={function () {
           entradaArchivos.current?.click();
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+        variante="secundario"
+        className="self-start"
       >
         Agregar fotos
-      </button>
+      </Boton>
       {rechazos.length > 0 && (
-        <ul
-          role="alert"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="alert" variante="advertencia">
           {rechazos.map(function (mensaje) {
             return <li key={mensaje}>{mensaje}</li>;
           })}
-        </ul>
+        </Aviso>
       )}
       {seleccionadas.length > 0 && (
         <ul aria-label="Fotos seleccionadas" className="flex flex-col gap-1">
@@ -75,17 +70,16 @@ export function SelectorFotosNuevoProducto({
             return (
               <li key={foto.clave} className="flex items-center justify-between gap-3">
                 <span className="truncate text-cuerpo-pequeno text-texto">{foto.nombre}</span>
-                <button
-                  type="button"
+                <Boton
                   disabled={deshabilitado}
                   aria-label={`Quitar ${foto.nombre}`}
                   onClick={function () {
                     alQuitar(foto.clave);
                   }}
-                  className={CLASES_BOTON_TEXTO}
+                  variante="texto"
                 >
                   Quitar
-                </button>
+                </Boton>
               </li>
             );
           })}

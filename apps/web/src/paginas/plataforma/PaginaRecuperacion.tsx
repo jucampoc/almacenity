@@ -1,21 +1,23 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { ArrowLeft } from 'lucide-react';
+import { useParams } from 'react-router';
 import type {
   DecisionAprobacion,
   DecisionRevisionRecuperacion,
   DetalleRecuperacion,
 } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import {
   aprobarRecuperacion,
   clavesSoporte,
   obtenerRecuperacion,
   revisarRecuperacion,
 } from '../../api/soporte';
+import { Aviso } from '../../componentes/Aviso';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -44,9 +46,9 @@ function fechaONo(fecha: string | null, sinFecha: string): string {
 function DatosSolicitud({ solicitud }: PropiedadesSolicitud) {
   return (
     <section aria-labelledby="titulo-datos" className={CLASES_TARJETA}>
-      <h2 id="titulo-datos" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-datos" className="text-subtitulo font-semibold">
         Pruebas de la solicitud
-      </h2>
+      </Heading>
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Dato etiqueta="Empresa">{solicitud.empresa}</Dato>
         <Dato etiqueta="Tipo de cuenta">
@@ -107,9 +109,9 @@ function Decision({ titulo, motivo, persona, fecha }: PropiedadesDecision) {
 function Decisiones({ solicitud: { revision, aprobacion } }: PropiedadesSolicitud) {
   return (
     <section aria-labelledby="titulo-decisiones" className={CLASES_TARJETA}>
-      <h2 id="titulo-decisiones" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-decisiones" className="text-subtitulo font-semibold">
         Decisiones
-      </h2>
+      </Heading>
       {revision ? (
         <ol className="flex flex-col gap-4">
           <Decision
@@ -213,13 +215,9 @@ function AccionSolicitud({ solicitud, alFallarEnvio }: PropiedadesAccion) {
 
 function Advertencia({ texto }: { texto: string }) {
   return (
-    <p
-      role="status"
-      className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-    >
-      <TriangleAlert size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="status" variante="advertencia">
       {texto}
-    </p>
+    </Aviso>
   );
 }
 
@@ -253,7 +251,7 @@ export function PaginaRecuperacion() {
     contenido = (
       <>
         <header className="flex flex-wrap items-center gap-3">
-          <h1 className="text-titulo font-bold text-texto">Solicitud {solicitud.id}</h1>
+          <Heading level={1}>Solicitud {solicitud.id}</Heading>
           <Etiqueta variante={VARIANTE_ESTADO_RECUPERACION[solicitud.estado]}>
             {TEXTO_ESTADO_RECUPERACION[solicitud.estado]}
           </Etiqueta>
@@ -282,13 +280,14 @@ export function PaginaRecuperacion() {
 
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={RUTA_RECUPERACIONES}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a las recuperaciones
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </>
   );

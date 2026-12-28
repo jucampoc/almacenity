@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type {
   DetalleFacturaInterna,
   EventoExcepcionPago,
@@ -78,7 +79,9 @@ function EventoDeExcepcion({ evento }: { evento: EventoExcepcionPago }) {
 function DatosReembolso({ reembolso }: { reembolso: ReembolsoPago }) {
   return (
     <section aria-label="Reembolso" className="flex flex-col gap-2 rounded-md bg-fondo p-3">
-      <h4 className="font-semibold text-texto">Reembolso</h4>
+      <Heading level={4} className="font-semibold">
+        Reembolso
+      </Heading>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-cuerpo-pequeno">
         <Dato etiqueta="Monto" valor={formatearPesos(reembolso.monto)} />
         <Dato etiqueta="Medio" valor={ETIQUETAS_MEDIO[reembolso.medioSalida]} />
@@ -200,9 +203,9 @@ export function ExcepcionesFactura({ factura }: { factura: DetalleFacturaInterna
   }
   return (
     <section aria-labelledby="titulo-pagos-anulados" className={`${CLASES_SECCION} print:hidden`}>
-      <h2 id="titulo-pagos-anulados" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-pagos-anulados" className="text-cuerpo-destacado font-semibold">
         Pagos de la factura anulada
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         {puedeResolver
           ? 'Registra qué pasó con el dinero de cada pago. Las acciones disponibles las define el sistema según el estado del pago.'

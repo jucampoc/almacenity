@@ -11,6 +11,7 @@ import {
   type AlcanceSolicitudes,
 } from '../../api/cuentas';
 import { SolicitudesInvitacion, type CampoRolCorreccion } from './SolicitudesInvitacion';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
@@ -141,7 +142,7 @@ describe('SolicitudesInvitacion (D250, D251)', function () {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(mensaje);
+    expect(await buscarEstado()).toHaveTextContent(mensaje);
     expect(reintentar).toHaveBeenCalledWith('tienda', solicitud({}).id);
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ['seguridad', 'solicitudes-invitacion'] });
   });
@@ -158,7 +159,7 @@ describe('SolicitudesInvitacion (D250, D251)', function () {
     expect(anular).not.toHaveBeenCalled();
     await usuario.click(screen.getByRole('button', { name: 'Confirmar anulación' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(mensaje);
+    expect(await buscarEstado()).toHaveTextContent(mensaje);
     expect(anular).toHaveBeenCalledWith('empresa', solicitud({}).id);
   });
 
@@ -176,7 +177,7 @@ describe('SolicitudesInvitacion (D250, D251)', function () {
     await usuario.type(screen.getByLabelText('Teléfono (opcional)'), '3001234567');
     await usuario.click(screen.getByRole('button', { name: 'Enviar corrección' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Recibimos la corrección.');
+    expect(await buscarEstado()).toHaveTextContent('Recibimos la corrección.');
     expect(corregir).toHaveBeenCalledWith('tienda', solicitud({}).id, {
       nombre: 'Ana',
       correo: 'ana@bodega.test',

@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useEffect, useState, type ReactNode } from 'react';
 import { KeyRound, Smartphone } from 'lucide-react';
 import { useNavigate } from 'react-router';
@@ -8,6 +9,7 @@ import type {
   RegistroTotpCuenta,
   RespuestaAccesoMfa,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   confirmarTotpIngreso,
   estadoIngreso,
@@ -22,12 +24,6 @@ import {
 import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CodigosRecuperacion } from '../../componentes/mfa/CodigosRecuperacion';
 import { FormularioCodigoMfa } from '../../componentes/mfa/FormularioCodigoMfa';
 import { RegistroTotp } from '../../componentes/mfa/RegistroTotp';
@@ -192,10 +188,10 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
         ) : (
           <>
             {passkeysDisponibles() && (
-              <button
-                type="button"
+              <Boton
                 disabled={ocupado}
-                className={CLASES_BOTON_PRINCIPAL}
+                variante="principal"
+                icono={KeyRound}
                 onClick={function () {
                   void conPasskey(async function () {
                     const opciones = await opcionesRegistroIngreso(ingresoToken);
@@ -207,14 +203,13 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
                   });
                 }}
               >
-                <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
                 Crear una llave de acceso
-              </button>
+              </Boton>
             )}
-            <button
-              type="button"
+            <Boton
               disabled={ocupado}
-              className={CLASES_BOTON_SECUNDARIO}
+              variante="secundario"
+              icono={Smartphone}
               onClick={function () {
                 asignarError(null);
                 asignarOcupado(true);
@@ -226,9 +221,8 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
                   });
               }}
             >
-              <Smartphone size={TAMANO_ICONO.control} aria-hidden="true" />
               Usar una app de autenticación
-            </button>
+            </Boton>
           </>
         )}
         <ErroresApi error={error} />
@@ -239,10 +233,10 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
       <div className="flex flex-col gap-4">
         <p className="text-cuerpo text-texto">Confirma que eres tú con uno de tus factores.</p>
         {estado.passkeys > 0 && passkeysDisponibles() && (
-          <button
-            type="button"
+          <Boton
             disabled={ocupado}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
+            icono={KeyRound}
             onClick={function () {
               void conPasskey(async function () {
                 const opciones = await opcionesPasskeyIngreso(ingresoToken);
@@ -254,9 +248,8 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
               });
             }}
           >
-            <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
             Usar mi llave de acceso
-          </button>
+          </Boton>
         )}
         <ErroresApi error={error} />
         {estado.totp && !conRecuperacion && (
@@ -285,15 +278,15 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
             }}
           />
         ) : (
-          <button
-            type="button"
-            className={`${CLASES_BOTON_TEXTO} self-start`}
+          <Boton
+            variante="texto"
+            className="self-start"
             onClick={function () {
               asignarConRecuperacion(true);
             }}
           >
             Usar un código de recuperación
-          </button>
+          </Boton>
         )}
         <p className="text-cuerpo-pequeno text-texto-suave">{AVISO_SIN_FACTORES}</p>
       </div>
@@ -303,9 +296,9 @@ export function PasoVerificacionMfa({ origen }: { origen: string }) {
   return (
     <Marco conPortada>
       {contenido}
-      <button type="button" onClick={cancelar} className={`${CLASES_BOTON_TEXTO} self-center`}>
+      <Boton onClick={cancelar} variante="texto" className="self-center">
         Cancelar e iniciar sesión de nuevo
-      </button>
+      </Boton>
     </Marco>
   );
 }
@@ -315,7 +308,7 @@ function Marco({ conPortada = false, children }: { conPortada?: boolean; childre
     <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
       <div className="flex w-full max-w-md flex-col gap-6 rounded-lg border border-borde bg-superficie p-6">
         {conPortada && <LogoPortada />}
-        <h1 className="text-titulo font-bold text-texto">Verificación en dos pasos</h1>
+        <Heading level={1}>Verificación en dos pasos</Heading>
         {children}
         {conPortada && <EnlaceVolverInicio />}
       </div>

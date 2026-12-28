@@ -1,14 +1,16 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { ESTADOS_SOLICITUD_SEPARACION, type EstadoSolicitudSeparacion } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesSoporte, listarSolicitudesSeparacion } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -76,9 +78,9 @@ export function PaginaSolicitudes() {
                 className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-cuerpo-destacado font-semibold text-texto">
+                  <Heading level={2} className="text-cuerpo-destacado font-semibold">
                     Solicitud {solicitud.id}
-                  </h2>
+                  </Heading>
                   <Etiqueta variante={VARIANTE_ESTADO_SOLICITUD[solicitud.estado]}>
                     {TEXTO_ESTADO_SOLICITUD[solicitud.estado]}
                   </Etiqueta>
@@ -87,14 +89,14 @@ export function PaginaSolicitudes() {
                 <p className="text-cuerpo-pequeno text-texto-suave">
                   Solicitada el {formatearFechaHora(solicitud.solicitadaEn)}
                 </p>
-                <Link
+                <EnlaceTexto
                   to={`${RUTA_SOLICITUDES}/${solicitud.id}`}
                   aria-label={`Ver la solicitud ${solicitud.id}`}
-                  className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+                  iconoFinal={ChevronRight}
+                  className="mt-auto flex min-h-control text-boton"
                 >
                   Ver solicitud
-                  <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-                </Link>
+                </EnlaceTexto>
               </li>
             );
           })}
@@ -115,16 +117,17 @@ export function PaginaSolicitudes() {
 
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={RUTA_CORRECCIONES}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a las correcciones
-      </Link>
+      </EnlaceBoton>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Solicitudes de separación</h1>
+          <Heading level={1}>Solicitudes de separación</Heading>
           <p className="text-cuerpo text-texto-suave">
             Las pide la cuenta vinculada al perfil. Solo se atienden cuando las confirma con su
             correo de acceso.

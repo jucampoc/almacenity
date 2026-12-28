@@ -17,6 +17,7 @@ import {
 } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -190,10 +191,10 @@ describe('PaginaEntregas: despacho', function () {
       await abrir();
 
       for (const numero of [22, 15]) {
-        expect(selector(numero).className).toContain('min-h-12');
+        expect(selector(numero).className).toContain('min-h-control');
         expect(selector(numero).className).toContain('w-full');
         for (const boton of within(tarjeta(numero)).getAllByRole('button')) {
-          expect(boton.className).toContain('min-h-12');
+          expect(boton.className).toContain('min-h-control');
         }
       }
     });
@@ -224,9 +225,7 @@ describe('PaginaEntregas: despacho', function () {
       await usuario.selectOptions(selector(22), 'Beto Mensajero');
       await usuario.click(screen.getByRole('button', { name: 'Asignar pedido #22' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Pedido #22 asignado a Beto Mensajero',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Pedido #22 asignado a Beto Mensajero');
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
       expect(asignarSimulado).toHaveBeenCalledWith(22, 9);
       await waitFor(function () {
@@ -264,9 +263,7 @@ describe('PaginaEntregas: despacho', function () {
       expect(reasignar).toBeEnabled();
       await usuario.click(reasignar);
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Pedido #15 reasignado a Beto Mensajero',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Pedido #15 reasignado a Beto Mensajero');
       expect(asignarSimulado).toHaveBeenCalledWith(15, 9);
       await waitFor(function () {
         expect(tarjeta(15)).toHaveTextContent('Repartidor: Beto Mensajero');
@@ -299,9 +296,7 @@ describe('PaginaEntregas: despacho', function () {
 
       await usuario.click(screen.getByRole('button', { name: 'Quitar asignación del pedido #15' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'El pedido #15 quedó sin asignar',
-      );
+      expect(await buscarEstado()).toHaveTextContent('El pedido #15 quedó sin asignar');
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
       expect(asignarSimulado).toHaveBeenCalledWith(15, null);
       expect(
@@ -329,9 +324,7 @@ describe('PaginaEntregas: despacho', function () {
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
 
       espera.resolver(respuesta(LIBRE, ANA));
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Pedido #22 asignado a Ana Repartidora',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Pedido #22 asignado a Ana Repartidora');
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -352,7 +345,7 @@ describe('PaginaEntregas: despacho', function () {
       });
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
       espera.resolver(respuesta(DE_ANA, null));
-      await screen.findByRole('status');
+      await buscarEstado();
     });
 
     it('mientras quita la asignación no permite reasignar', async function () {
@@ -373,7 +366,7 @@ describe('PaginaEntregas: despacho', function () {
       expect(asignarSimulado).toHaveBeenCalledTimes(1);
       expect(asignarSimulado).toHaveBeenCalledWith(15, null);
       espera.resolver(respuesta(DE_ANA, null));
-      await screen.findByRole('status');
+      await buscarEstado();
     });
   });
 
@@ -401,7 +394,7 @@ describe('PaginaEntregas: despacho', function () {
       await waitFor(function () {
         expect(within(tarjeta(15)).queryByRole('button')).not.toBeInTheDocument();
       });
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
     });
 
     it('si otra persona reasignó el pedido, el 409 refresca la elección con el repartidor nuevo', async function () {
@@ -462,9 +455,7 @@ describe('PaginaEntregas: despacho', function () {
 
       await usuario.click(reintentar);
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Pedido #22 asignado a Beto Mensajero',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Pedido #22 asignado a Beto Mensajero');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(asignarSimulado).toHaveBeenCalledTimes(2);
     });

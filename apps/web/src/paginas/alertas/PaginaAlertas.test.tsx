@@ -8,6 +8,7 @@ import { actualizarVariante, listarAlertas, listarCategorias } from '../../api/i
 import { PaginaMovimientos } from '../movimientos/PaginaMovimientos';
 import { PaginaAlertas } from './PaginaAlertas';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
+import { varianteDeEtiqueta } from '../../pruebas/consultas';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -134,9 +135,9 @@ describe('PaginaAlertas', function () {
     renderizar();
 
     const olla = await screen.findByRole('listitem', { name: 'Olla de aluminio 20 cm' });
-    expect(within(olla).getByText('Agotado')).toHaveClass('bg-error-suave');
+    expect(varianteDeEtiqueta(within(olla).getByText('Agotado'))).toBe('red');
     const trapero = screen.getByRole('listitem', { name: 'Trapero de algodón' });
-    expect(within(trapero).getByText('Bajo mínimo')).toHaveClass('bg-advertencia-suave');
+    expect(varianteDeEtiqueta(within(trapero).getByText('Bajo mínimo'))).toBe('orange');
     const barra = within(trapero).getByRole('progressbar', {
       name: 'Disponible de Trapero de algodón',
     });

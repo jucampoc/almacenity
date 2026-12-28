@@ -1,15 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ESTADOS_FACTURA, type EstadoFactura, type ResumenFacturaListado } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { Link, useLocation } from 'react-router';
+import { BotonFiltro } from '../../componentes/BotonFiltro';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesVentas, listarFacturas } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -27,10 +26,6 @@ const PATRON_ID = /^[1-9]\d*$/;
 const MAXIMO_ID = 2147483647;
 const PATRON_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const MENSAJE_RANGO_INVALIDO = 'La fecha desde no puede ser posterior a la fecha hasta';
-const CLASES_FILTRO =
-  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
-const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
-const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
 
 const FILTROS: { valor: EstadoFactura | undefined; etiqueta: string; vacio: string }[] = [
   { valor: undefined, etiqueta: 'Todas', vacio: 'No hay facturas pendientes ni pagadas' },
@@ -86,12 +81,12 @@ function TarjetaFactura({ factura, busqueda }: PropiedadesTarjetaFactura) {
       <Link
         to={rutaFactura(factura.numero, busqueda)}
         aria-label={`Ver factura #${factura.numero}`}
-        className="flex min-h-12 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+        className="flex min-h-control flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-cuerpo-destacado font-semibold text-texto">
+          <Heading level={2} className="text-cuerpo-destacado font-semibold">
             Factura #{factura.numero}
-          </h2>
+          </Heading>
           <Etiqueta variante={estado.variante}>{estado.etiqueta}</Etiqueta>
         </div>
         <p className="break-words text-texto">{factura.cliente.nombre}</p>
@@ -199,16 +194,16 @@ export function PaginaFacturas() {
           />
         ) : (
           consulta.hasNextPage && (
-            <button
-              type="button"
+            <Boton
               disabled={consulta.isFetchingNextPage}
               onClick={function () {
                 void consulta.fetchNextPage();
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+              variante="secundario"
+              className="self-center"
             >
               {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-            </button>
+            </Boton>
           )
         )}
       </>
@@ -217,7 +212,7 @@ export function PaginaFacturas() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Facturas</h1>
+      <Heading level={1}>Facturas</Heading>
       <div
         role="group"
         aria-label="Filtrar por estado"
@@ -226,17 +221,14 @@ export function PaginaFacturas() {
         {FILTROS.map(function (filtro) {
           const seleccionado = filtro === filtroActivo;
           return (
-            <button
+            <BotonFiltro
               key={filtro.etiqueta}
-              type="button"
-              aria-pressed={seleccionado}
-              onClick={function () {
+              etiqueta={filtro.etiqueta}
+              seleccionado={seleccionado}
+              alElegir={function () {
                 actualizarParametro(PARAMETRO_ESTADO, filtro.valor ?? '');
               }}
-              className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-            >
-              {filtro.etiqueta}
-            </button>
+            />
           );
         })}
       </div>

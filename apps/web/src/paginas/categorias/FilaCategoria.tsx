@@ -2,7 +2,8 @@ import type { CategoriaConConteo } from '@almacenity/tipos';
 import { useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   eliminarCategoria,
   moverProductosCategoria,
@@ -10,14 +11,7 @@ import {
 } from '../../api/inventario';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import {
   invalidarCategorias,
   MAXIMO_NOMBRE_CATEGORIA,
@@ -104,16 +98,12 @@ function Renombrar({
       />
       <ErroresApi error={error} />
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={guardando || !nombre.trim()}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={guardando || !nombre.trim()} variante="principal">
           {guardando ? 'Guardando…' : 'Guardar'}
-        </button>
-        <button type="button" onClick={alCancelar} className={CLASES_BOTON_SECUNDARIO}>
+        </Boton>
+        <Boton onClick={alCancelar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -178,14 +168,9 @@ function Eliminar({
   }
 
   const cancelar = (
-    <button
-      type="button"
-      disabled={ocupada}
-      onClick={alCancelar}
-      className={CLASES_BOTON_SECUNDARIO}
-    >
+    <Boton disabled={ocupada} onClick={alCancelar} variante="secundario">
       Cancelar
-    </button>
+    </Boton>
   );
   const progreso = ocupada && (
     <p role="status" className="text-cuerpo-pequeno text-texto-suave">
@@ -202,17 +187,16 @@ function Eliminar({
         <ErroresApi error={error} />
         {progreso}
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
+          <Boton
             disabled={ocupada}
             onClick={function () {
               asignarError(null);
               void eliminar([]);
             }}
-            className={CLASES_BOTON_PELIGRO}
+            variante="peligro"
           >
             {etapa === 'eliminando' ? 'Eliminando…' : 'Confirmar eliminación'}
-          </button>
+          </Boton>
           {cancelar}
         </div>
       </div>
@@ -261,20 +245,19 @@ function Eliminar({
       <ErroresApi error={error} />
       {progreso}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
+        <Boton
           disabled={ocupada || destinoId === null}
           onClick={function () {
             void moverYEliminar();
           }}
-          className={CLASES_BOTON_PELIGRO}
+          variante="peligro"
         >
           {etapa === 'moviendo'
             ? 'Moviendo productos…'
             : etapa === 'eliminando'
               ? 'Eliminando…'
               : 'Mover y eliminar'}
-        </button>
+        </Boton>
         {cancelar}
       </div>
     </div>
@@ -309,35 +292,34 @@ export function FilaCategoria({ categoria, otras, alAviso }: PropiedadesFila) {
             <span className="text-cuerpo-destacado font-semibold text-texto">
               {categoria.nombre}
             </span>
-            <Link
+            <EnlaceTexto
               to={rutaProductosDeCategoria(categoria.id)}
-              className="inline-flex min-h-12 items-center self-start text-cuerpo-pequeno text-texto-primario underline"
+              subrayado
+              className="min-h-control self-start text-cuerpo-pequeno"
             >
               {conteo}
-            </Link>
+            </EnlaceTexto>
           </div>
           {modo === 'ver' && (
             <div className="flex gap-2">
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   asignarModo('renombrar');
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
+                icono={Pencil}
               >
-                <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
                 Renombrar
-              </button>
-              <button
-                type="button"
+              </Boton>
+              <Boton
                 onClick={function () {
                   asignarModo('eliminar');
                 }}
-                className={CLASES_BOTON_PELIGRO}
+                variante="peligro"
+                icono={Trash2}
               >
-                <Trash2 size={TAMANO_ICONO.control} aria-hidden="true" />
                 Eliminar
-              </button>
+              </Boton>
             </div>
           )}
         </div>

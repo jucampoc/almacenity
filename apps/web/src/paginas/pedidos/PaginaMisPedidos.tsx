@@ -1,14 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ESTADOS_PEDIDO, type ResumenPedidoCliente } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
+import { BotonFiltro } from '../../componentes/BotonFiltro';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesVentas, listarMisPedidos } from '../../api/ventas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ESTADOS_PEDIDO_CLIENTE, esEstadoPedido } from '../../pedidos/estados';
@@ -17,11 +17,6 @@ import { formatearPesos } from '../../utilidades/formato';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { PARAMETRO_ESTADO, rutaMiPedido, type EstadoDesdeMisPedidos } from './navegacion';
-
-const CLASES_FILTRO =
-  'min-h-12 shrink-0 rounded-full border-[1.5px] px-4 text-cuerpo-pequeno whitespace-nowrap';
-const CLASES_FILTRO_ACTIVO = `${CLASES_FILTRO} border-primario-hover bg-primario-suave font-semibold text-on-primario-suave`;
-const CLASES_FILTRO_INACTIVO = `${CLASES_FILTRO} border-borde-interactivo bg-superficie font-medium text-texto`;
 
 function describirCantidades(pedido: ResumenPedidoCliente): string {
   const unidades = pedido.unidades === 1 ? '1 unidad' : `${pedido.unidades} unidades`;
@@ -41,7 +36,7 @@ function TarjetaPedido({ pedido, estado }: PropiedadesTarjeta) {
         to={rutaMiPedido(pedido.numero)}
         state={estado}
         aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_CLIENTE[pedido.estado].etiqueta}, ${formatearPesos(pedido.total)}`}
-        className="flex min-h-12 items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
+        className="flex min-h-control items-center gap-3 rounded-lg border border-borde bg-superficie p-4 hover:border-borde-interactivo"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -114,24 +109,23 @@ export function PaginaMisPedidos() {
       <EstadoVacio
         mensaje="No tienes pedidos en este estado"
         accion={
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               actualizarParametro(PARAMETRO_ESTADO, '');
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Ver todos mis pedidos
-          </button>
+          </Boton>
         }
       />
     ) : (
       <EstadoVacio
         mensaje="Aún no tienes pedidos"
         accion={
-          <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+          <EnlaceBoton to="/catalogo" variante="principal">
             Ver el catálogo
-          </Link>
+          </EnlaceBoton>
         }
       />
     );
@@ -144,16 +138,16 @@ export function PaginaMisPedidos() {
           })}
         </ul>
         {consulta.hasNextPage && (
-          <button
-            type="button"
+          <Boton
             disabled={consulta.isFetchingNextPage}
             onClick={function () {
               void consulta.fetchNextPage();
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+            variante="secundario"
+            className="self-center"
           >
             {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </button>
+          </Boton>
         )}
       </>
     );
@@ -161,36 +155,30 @@ export function PaginaMisPedidos() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Mis pedidos</h1>
+      <Heading level={1}>Mis pedidos</Heading>
       <div
         role="group"
         aria-label="Filtrar por estado"
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
       >
-        <button
-          type="button"
-          aria-pressed={estado === undefined}
-          onClick={function () {
+        <BotonFiltro
+          etiqueta="Todos"
+          seleccionado={estado === undefined}
+          alElegir={function () {
             actualizarParametro(PARAMETRO_ESTADO, '');
           }}
-          className={estado === undefined ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-        >
-          Todos
-        </button>
+        />
         {ESTADOS_PEDIDO.map(function (opcion) {
           const seleccionado = opcion === estado;
           return (
-            <button
+            <BotonFiltro
               key={opcion}
-              type="button"
-              aria-pressed={seleccionado}
-              onClick={function () {
+              etiqueta={ESTADOS_PEDIDO_CLIENTE[opcion].etiqueta}
+              seleccionado={seleccionado}
+              alElegir={function () {
                 actualizarParametro(PARAMETRO_ESTADO, opcion);
               }}
-              className={seleccionado ? CLASES_FILTRO_ACTIVO : CLASES_FILTRO_INACTIVO}
-            >
-              {ESTADOS_PEDIDO_CLIENTE[opcion].etiqueta}
-            </button>
+            />
           );
         })}
       </div>

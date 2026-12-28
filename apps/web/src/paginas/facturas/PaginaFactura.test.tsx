@@ -10,6 +10,7 @@ import { listarFacturas, obtenerFactura } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -461,7 +462,7 @@ describe('PaginaFactura', function () {
 
       renderizarComo(ENCARGADA, '/facturas/8');
 
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando la factura…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando la factura…');
     });
 
     it('muestra el error y Reintentar vuelve a consultar', async function () {
@@ -662,7 +663,7 @@ describe('PaginaFactura', function () {
       );
       renderizarComo(ENCARGADA, '/facturas/8');
 
-      expect(screen.getByRole('status')).toBeInTheDocument();
+      expect(obtenerEstado()).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
     });
 

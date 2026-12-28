@@ -1,15 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { DetalleDevolucion, ResolucionEstadoDevolucion } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { CircleCheck, CircleX } from 'lucide-react';
 import { useState } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { resolverDevolucion } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 
 const TEXTOS: Record<
@@ -71,26 +67,24 @@ export function ResolucionDevolucion({ devolucion, alResolver }: PropiedadesReso
   if (confirmando === null) {
     return (
       <section aria-label="Resolver devolución" className="flex flex-wrap gap-3">
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             abrir('aprobada');
           }}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
+          icono={CircleCheck}
         >
-          <CircleCheck size={TAMANO_ICONO.control} aria-hidden="true" />
           Aprobar
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           onClick={function () {
             abrir('rechazada');
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={CircleX}
         >
-          <CircleX size={TAMANO_ICONO.control} aria-hidden="true" />
           Rechazar
-        </button>
+        </Boton>
       </section>
     );
   }
@@ -103,36 +97,35 @@ export function ResolucionDevolucion({ devolucion, alResolver }: PropiedadesReso
       aria-describedby="consecuencia-resolver-devolucion"
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
-      <h2
+      <Heading
+        level={2}
         id="titulo-resolver-devolucion"
-        className="text-cuerpo-destacado font-semibold text-texto"
+        className="text-cuerpo-destacado font-semibold"
       >
         {textos.titulo}
-      </h2>
+      </Heading>
       <p id="consecuencia-resolver-devolucion" className="text-cuerpo text-texto">
         {describirConsecuencia(devolucion, confirmando)}
       </p>
       <ErroresApi error={mutacion.error} />
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
+        <Boton
           disabled={mutacion.isPending}
           onClick={confirmar}
-          className={confirmando === 'aprobada' ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_PELIGRO}
+          variante={confirmando === 'aprobada' ? 'principal' : 'peligro'}
         >
           {mutacion.isPending ? textos.enviando : textos.confirmar}
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           disabled={mutacion.isPending}
           onClick={function () {
             asignarConfirmando(null);
             mutacion.reset();
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Volver
-        </button>
+        </Boton>
       </div>
     </section>
   );

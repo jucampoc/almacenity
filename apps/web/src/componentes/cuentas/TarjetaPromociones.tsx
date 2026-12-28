@@ -1,5 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
+import { EnlaceTexto } from '../formulario/EnlaceTexto';
+import { Boton } from '../formulario/Boton';
 import {
   autorizarPromociones,
   clavesPromociones,
@@ -8,8 +11,6 @@ import {
 } from '../../api/compra';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
 
 interface PropiedadesTarjetaPromociones {
   className: string;
@@ -54,39 +55,38 @@ export function TarjetaPromociones({ className }: PropiedadesTarjetaPromociones)
             ? `Recibes promociones por correo desde ${formatearFechaHora(estado.otorgadaEn)}.`
             : 'No recibes promociones. Es opcional y no afecta tus compras.'}
         </p>
-        <a
+        <EnlaceTexto
           href={texto.url}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-12 items-center gap-2 text-cuerpo font-semibold text-texto-primario underline"
+          subrayado
+          icono={ExternalLink}
+          className="flex min-h-control text-cuerpo font-semibold"
         >
-          <ExternalLink size={TAMANO_ICONO.control} aria-hidden="true" />
           Leer la autorización de promociones
-        </a>
+        </EnlaceTexto>
         <ErroresApi error={cambio.error} />
         <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-center">
           {estado.autorizada ? (
-            <button
-              type="button"
+            <Boton
               disabled={cambio.isPending}
               onClick={function () {
                 cambio.mutate(null);
               }}
-              className={CLASES_BOTON_SECUNDARIO}
+              variante="secundario"
             >
               Dejar de recibir promociones
-            </button>
+            </Boton>
           ) : (
-            <button
-              type="button"
+            <Boton
               disabled={cambio.isPending}
               onClick={function () {
                 cambio.mutate(texto.version);
               }}
-              className={CLASES_BOTON_PRINCIPAL}
+              variante="principal"
             >
               Recibir promociones por correo
-            </button>
+            </Boton>
           )}
         </div>
       </>
@@ -95,9 +95,9 @@ export function TarjetaPromociones({ className }: PropiedadesTarjetaPromociones)
 
   return (
     <section aria-labelledby="titulo-promociones" className={className}>
-      <h2 id="titulo-promociones" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-promociones" className="text-cuerpo-destacado font-semibold">
         Promociones
-      </h2>
+      </Heading>
       {contenido}
     </section>
   );

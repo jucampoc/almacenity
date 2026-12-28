@@ -2,13 +2,9 @@ import type { DetalleDevolucion } from '@almacenity/tipos';
 import { useMutation } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { eliminarFotoDevolucion } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 
 function minuscula(texto: string): string {
   return `${texto.charAt(0).toLowerCase()}${texto.slice(1)}`;
@@ -81,39 +77,33 @@ export function GaleriaFotosDevolucion({ devolucion, alEliminar }: PropiedadesGa
                   <span className="text-error-texto">¿Eliminar esta foto?</span>
                   <ErroresApi error={mutacion.error} />
                   <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
+                    <Boton
                       disabled={mutacion.isPending}
                       onClick={function () {
                         confirmar(foto.id);
                       }}
-                      className={CLASES_BOTON_PELIGRO}
+                      variante="peligro"
                     >
                       {mutacion.isPending ? 'Eliminando…' : 'Confirmar'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={mutacion.isPending}
-                      onClick={cancelar}
-                      className={CLASES_BOTON_SECUNDARIO}
-                    >
+                    </Boton>
+                    <Boton disabled={mutacion.isPending} onClick={cancelar} variante="secundario">
                       Cancelar
-                    </button>
+                    </Boton>
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
+                <Boton
                   disabled={mutacion.isPending}
                   onClick={function () {
                     abrir(foto.id);
                   }}
                   aria-label={`Eliminar ${minuscula(descripcion)}`}
-                  className={`${CLASES_BOTON_SECUNDARIO} text-cuerpo-pequeno`}
+                  variante="secundario"
+                  tamano="sm"
+                  icono={Trash2}
                 >
-                  <Trash2 size={TAMANO_ICONO.etiqueta} aria-hidden="true" />
                   Eliminar foto
-                </button>
+                </Boton>
               ))}
           </li>
         );

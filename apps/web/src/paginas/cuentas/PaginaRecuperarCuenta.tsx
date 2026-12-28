@@ -1,14 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { CODIGO_GUARDADO_REQUERIDO } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { confirmarRecuperacion, solicitarRecuperacion } from '../../api/cuentas';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { CodigosRecuperacion } from '../../componentes/mfa/CodigosRecuperacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
@@ -124,11 +121,10 @@ export function PaginaRecuperarCuenta() {
           />
         )}
         <ErroresApi error={error} />
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={enviando} variante="principal">
           {enviando ? 'Enviando…' : 'Enviar a revisión'}
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           disabled={enviando}
           onClick={function () {
             asignarPedida(null);
@@ -136,10 +132,10 @@ export function PaginaRecuperarCuenta() {
             asignarCodigoGuardado('');
             asignarError(null);
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Pedir otro código
-        </button>
+        </Boton>
       </form>
     );
   } else {
@@ -178,9 +174,9 @@ export function PaginaRecuperarCuenta() {
           }}
         />
         <ErroresApi error={error} />
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={enviando} variante="principal">
           {enviando ? 'Enviando…' : 'Enviar código'}
-        </button>
+        </Boton>
       </form>
     );
   }

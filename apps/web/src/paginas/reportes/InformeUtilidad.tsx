@@ -1,5 +1,15 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FiltroReporteVentas, ReporteUtilidad } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
+import { Aviso } from '../../componentes/Aviso';
 import { clavesReportes, obtenerReporteUtilidad } from '../../api/reportes';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
@@ -59,12 +69,9 @@ function ResumenUtilidad({ reporte, rango, pagina, alCambiarPagina }: Propiedade
   return (
     <>
       {reporte.lineasSinCosto > 0 && (
-        <p
-          role="note"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="note" variante="advertencia">
           {describirLineasSinCosto(reporte.lineasSinCosto)}
-        </p>
+        </Aviso>
       )}
       <dl aria-label="Resumen de utilidad" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Cifra etiqueta="Ventas brutas" valor={formatearPesos(reporte.ventasBrutas)} />
@@ -91,32 +98,30 @@ function ResumenUtilidad({ reporte, rango, pagina, alCambiarPagina }: Propiedade
         serie="utilidad"
         datos={columnasUtilidad(reporte.dias)}
       />
-      <div className="overflow-x-auto">
-        <table className="w-full rounded-lg border border-borde bg-superficie text-left text-cuerpo-pequeno">
+      <div className="overflow-x-auto rounded-lg border border-borde bg-superficie">
+        <Table hasHover>
           <caption className="pb-1 text-left text-cuerpo font-semibold text-texto">
             Utilidad por día
           </caption>
-          <thead className="bg-fondo text-texto-suave">
-            <tr>
-              <th scope="col" className="px-3 py-2 font-medium">
-                Día
-              </th>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell scope="col">Día</TableHeaderCell>
               {COLUMNAS.map(function (columna) {
                 return (
-                  <th key={columna} scope="col" className="px-3 py-2 text-right font-medium">
+                  <TableHeaderCell key={columna} scope="col" className="text-right">
                     {columna}
-                  </th>
+                  </TableHeaderCell>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {filas.map(function (dia) {
               return (
-                <tr key={dia.fecha} className="border-t border-borde">
-                  <th scope="row" className="px-3 py-2 font-normal whitespace-nowrap text-texto">
+                <TableRow key={dia.fecha}>
+                  <TableHeaderCell scope="row" className="font-normal whitespace-nowrap text-texto">
                     <time dateTime={dia.fecha}>{formatearDia(dia.fecha)}</time>
-                  </th>
+                  </TableHeaderCell>
                   {[
                     dia.ventasBrutas,
                     dia.creditosAprobados,
@@ -125,19 +130,19 @@ function ResumenUtilidad({ reporte, rango, pagina, alCambiarPagina }: Propiedade
                     dia.utilidadBruta,
                   ].map(function (valor, indice) {
                     return (
-                      <td
+                      <TableCell
                         key={COLUMNAS[indice]}
-                        className="px-3 py-2 text-right whitespace-nowrap text-texto tabular-nums"
+                        className="text-right whitespace-nowrap text-texto tabular-nums"
                       >
                         {formatearPesos(valor)}
-                      </td>
+                      </TableCell>
                     );
                   })}
-                </tr>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -200,9 +205,9 @@ export function InformeUtilidad({ filtro, habilitado }: PropiedadesInforme) {
   return (
     <section aria-labelledby="titulo-utilidad" className="flex flex-col gap-3">
       <div className="flex flex-col">
-        <h2 id="titulo-utilidad" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-utilidad" className="text-subtitulo font-semibold">
           Utilidad bruta
-        </h2>
+        </Heading>
         <p className="text-cuerpo-pequeno text-texto-suave">
           Pedidos entregados en el período, por fecha de entrega. Las devoluciones se descuentan en
           la fecha en que se aprobaron y su costo no se recupera.

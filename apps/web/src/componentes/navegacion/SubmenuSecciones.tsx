@@ -22,7 +22,7 @@ export function SubmenuSecciones({
   const { search } = useLocation();
   return (
     <nav aria-label={etiqueta} className="min-w-0">
-      <ul className="flex gap-2 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-borde)]">
+      <ul className="flex gap-2 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
         {entradas.map(function (entrada) {
           const activa = entrada.clave === actual;
           return (
@@ -30,7 +30,7 @@ export function SubmenuSecciones({
               <Link
                 to={{ pathname: entrada.ruta, search: conservarBusqueda ? search : '' }}
                 aria-current={activa ? 'page' : undefined}
-                className={`flex min-h-12 items-center border-b-2 px-4 text-cuerpo whitespace-nowrap ${
+                className={`flex min-h-control items-center border-b-2 px-4 text-cuerpo whitespace-nowrap ${
                   activa
                     ? 'border-primario font-semibold text-primario'
                     : 'border-transparent text-texto-suave hover:text-texto'

@@ -1,13 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarCuentaCliente } from '../../api/compra';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 
@@ -31,33 +29,29 @@ export function AccesoCompra({ codigoEmpresa, rutaRetorno, otraEmpresa }: Propie
 
   return (
     <section aria-labelledby="titulo-acceso" className="flex flex-col gap-4">
-      <h2 id="titulo-acceso" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-acceso" className="text-subtitulo font-semibold">
         Tu cuenta de cliente
-      </h2>
+      </Heading>
       {otraEmpresa && (
-        <p
-          role="note"
-          className="rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto"
-        >
+        <Aviso role="note" variante="informacion">
           En esta pestaña tienes abierta la sesión de otra empresa. Para comprar en esta tienda,
           entra con tu cuenta de cliente de esta tienda; la sesión de la otra empresa sigue abierta
           en sus pestañas.
-        </p>
+        </Aviso>
       )}
       <div role="group" aria-label="Elige cómo continuar" className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={entrar} className={CLASES_BOTON_SECUNDARIO}>
+        <Boton onClick={entrar} variante="secundario">
           Ya tengo cuenta
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           aria-pressed={registro}
           onClick={function () {
             asignarRegistro(true);
           }}
-          className={registro ? CLASES_BOTON_PRINCIPAL : CLASES_BOTON_SECUNDARIO}
+          variante={registro ? 'principal' : 'secundario'}
         >
           Crear cuenta
-        </button>
+        </Boton>
       </div>
       {registro && <RegistroCompra codigoEmpresa={codigoEmpresa} alEntrar={entrar} />}
     </section>
@@ -137,9 +131,9 @@ function FormularioCorreo({ codigoEmpresa, alSolicitar }: PropiedadesFormularioC
         }}
       />
       <ErroresApi error={error} />
-      <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton type="submit" disabled={enviando} variante="principal">
         {enviando ? 'Enviando…' : 'Enviar enlace'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -178,23 +172,22 @@ function EnlaceEnviado({ codigoEmpresa, registro, alEntrar, alVolver }: Propieda
         cierres: aquí sigue tu compra.
       </p>
       <ErroresApi error={error} />
-      <button type="button" onClick={alEntrar} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton onClick={alEntrar} variante="principal">
         Ya creé mi cuenta
-      </button>
+      </Boton>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-        <button
-          type="button"
+        <Boton
           disabled={enviando}
           onClick={function () {
             void reenviar();
           }}
-          className={CLASES_BOTON_TEXTO}
+          variante="texto"
         >
           {enviando ? 'Enviando…' : 'Enviar otro enlace'}
-        </button>
-        <button type="button" onClick={alVolver} className={CLASES_BOTON_TEXTO}>
+        </Boton>
+        <Boton onClick={alVolver} variante="texto">
           Usar otro correo
-        </button>
+        </Boton>
       </div>
     </div>
   );

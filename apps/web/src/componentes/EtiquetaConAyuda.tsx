@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { CLASES_BOTON_TEXTO } from './formulario/estilos';
+import { Boton } from './formulario/Boton';
 import { TAMANO_ICONO } from './iconos';
 import { calcularPosicionPopover } from './posicionPopover';
 
@@ -114,7 +114,7 @@ export function EtiquetaConAyuda({ etiqueta, tema, explicacion }: PropiedadesEti
           asignarAbierta(!abierta);
         }}
         onKeyDown={alTeclear}
-        className="-my-3 inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-texto-suave hover:text-primario"
+        className="-my-3 inline-flex size-control shrink-0 cursor-pointer items-center justify-center rounded-full text-texto-suave hover:bg-realce hover:text-texto"
       >
         <Info size={TAMANO_ICONO.etiqueta} aria-hidden="true" />
       </button>
@@ -138,17 +138,17 @@ export function EtiquetaConAyuda({ etiqueta, tema, explicacion }: PropiedadesEti
             <p id={idTexto} className="break-words">
               {explicacion}
             </p>
-            <button
-              type="button"
+            <Boton
               onClick={function () {
                 cerrar(true);
               }}
               aria-label={`Cerrar información sobre ${tema}`}
-              className={`${CLASES_BOTON_TEXTO} min-h-12 self-end`}
+              variante="texto"
+              icono={X}
+              className="self-end"
             >
-              <X size={TAMANO_ICONO.etiqueta} aria-hidden="true" />
               Cerrar
-            </button>
+            </Boton>
           </div>,
           document.body,
         )}

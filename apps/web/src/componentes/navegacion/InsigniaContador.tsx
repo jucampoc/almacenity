@@ -14,7 +14,7 @@ export function InsigniaContador({ total, singular, plural }: PropiedadesInsigni
     <>
       <span
         aria-hidden="true"
-        className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-peligro px-1.5 text-etiqueta font-bold text-on-peligro tabular-nums"
+        className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-peligro px-1.5 text-etiqueta font-semibold text-on-peligro tabular-nums"
       >
         {total > MAXIMO_VISIBLE ? `${MAXIMO_VISIBLE}+` : total}
       </span>

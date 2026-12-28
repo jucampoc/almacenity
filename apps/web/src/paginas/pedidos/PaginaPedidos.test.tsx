@@ -13,6 +13,7 @@ import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado, textoVisible } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -115,7 +116,7 @@ describe('PaginaPedidos: listado', function () {
     listarSimulado.mockReturnValue(new Promise(function () {}));
     renderizarComo(ENCARGADA, '/pedidos');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Cargando pedidos…');
+    expect(await buscarEstado()).toHaveTextContent('Cargando pedidos…');
     expect(screen.getByRole('link', { name: 'Nuevo pedido' })).toBeInTheDocument();
     expect(screen.getByLabelText('Buscar cliente o pedido')).toBeInTheDocument();
   });
@@ -267,7 +268,7 @@ describe('PaginaPedidos: sin permiso de consulta', function () {
       '/pedidos/nuevo',
     );
     expect(screen.getByLabelText('Ir al pedido #')).toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(consultarEstado()).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Pedidos' })).not.toBeInTheDocument();
     expect(screen.queryByText('Aún no hay pedidos')).not.toBeInTheDocument();
     expect(listarSimulado).not.toHaveBeenCalled();
@@ -305,7 +306,7 @@ describe('PaginaPedidos: filtro por estado', function () {
         return boton.getAttribute('aria-pressed') === 'true';
       })
       .map(function (boton) {
-        return boton.textContent;
+        return textoVisible(boton);
       });
   }
 
@@ -317,7 +318,7 @@ describe('PaginaPedidos: filtro por estado', function () {
       within(grupo())
         .getAllByRole('button')
         .map(function (boton) {
-          return boton.textContent;
+          return textoVisible(boton);
         }),
     ).toEqual(ETIQUETAS);
     expect(seleccionadas()).toEqual(['Todos']);
@@ -558,7 +559,7 @@ describe('PaginaPedidos: filtro por fechas', function () {
     expect(campo('Hasta')).toHaveAttribute('aria-invalid', 'true');
     expect(campo('Desde')).toHaveAccessibleDescription(MENSAJE_RANGO);
     expect(screen.queryByRole('list', { name: 'Pedidos' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(consultarEstado()).not.toBeInTheDocument();
     expect(listarSimulado).not.toHaveBeenCalled();
   });
 

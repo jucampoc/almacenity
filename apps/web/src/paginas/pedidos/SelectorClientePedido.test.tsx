@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ErrorApi } from '../../api/cliente';
 import { buscarClientesPedidos, obtenerClientePedido } from '../../api/ventas';
 import { SelectorClientePedido } from './SelectorClientePedido';
+import { consultarEstado, obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -334,14 +335,14 @@ describe('SelectorClientePedido', function () {
       );
       const { alCambiar } = renderizar(4);
 
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando cliente…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando cliente…');
 
       resolver(ESQUINA);
 
       await waitFor(function () {
         expect(campo()).toHaveValue('Tienda La Esquina');
       });
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
       expect(obtenerSimulado).toHaveBeenCalledWith(4);
       expect(alCambiar).not.toHaveBeenCalled();
       expect(buscarSimulado).not.toHaveBeenCalled();

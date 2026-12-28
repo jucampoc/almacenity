@@ -1,14 +1,12 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { ProductoDetalle } from '@almacenity/tipos';
 import { tieneDescuento } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { actualizarProducto, clavesInventario } from '../../api/inventario';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { CampoDescuento } from '../../componentes/precios/CampoDescuento';
 import { VistaPreviaDescuento } from '../../componentes/precios/VistaPreviaDescuento';
 import {
@@ -73,9 +71,9 @@ export function DescuentoProducto({ producto, editable }: PropiedadesDescuentoPr
         aria-labelledby="titulo-descuento"
         className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde md:p-6"
       >
-        <h2 id="titulo-descuento" className="text-cuerpo-destacado font-semibold text-texto">
+        <Heading level={2} id="titulo-descuento" className="text-cuerpo-destacado font-semibold">
           Descuento
-        </h2>
+        </Heading>
         <VistaPreviaDescuento
           titulo="Precio con descuento"
           precioNormal={producto.precioVigente}
@@ -91,9 +89,9 @@ export function DescuentoProducto({ producto, editable }: PropiedadesDescuentoPr
       aria-labelledby="titulo-descuento"
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-descuento" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-descuento" className="text-cuerpo-destacado font-semibold">
         Descuento
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Se aplica al precio normal vigente de todas las variantes, también a un precio programado
         cuando entre en vigor. Los pedidos ya creados conservan su precio.
@@ -114,22 +112,13 @@ export function DescuentoProducto({ producto, editable }: PropiedadesDescuentoPr
       <ErroresApi error={mutacion.error} />
       {aviso && !hayCambios && <AvisoExito mensaje={aviso} />}
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={!hayCambios || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={!hayCambios || mutacion.isPending} variante="principal">
           {mutacion.isPending ? 'Guardando…' : 'Guardar descuento'}
-        </button>
+        </Boton>
         {base !== null && (
-          <button
-            type="button"
-            disabled={mutacion.isPending}
-            onClick={quitar}
-            className={CLASES_BOTON_SECUNDARIO}
-          >
+          <Boton disabled={mutacion.isPending} onClick={quitar} variante="secundario">
             Quitar descuento
-          </button>
+          </Boton>
         )}
       </div>
     </form>

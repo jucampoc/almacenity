@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { TAMANO_ICONO } from './iconos';
-import { CLASES_BOTON_SECUNDARIO } from './formulario/estilos';
+import { Boton } from './formulario/Boton';
 
 interface PropiedadesControlesPaginacion {
   etiqueta: string;
@@ -17,33 +16,31 @@ export function ControlesPaginacion({
 }: PropiedadesControlesPaginacion) {
   return (
     <nav aria-label={etiqueta} className="flex items-center justify-between gap-2">
-      <button
-        type="button"
+      <Boton
         aria-label="Página anterior"
         disabled={pagina <= 1}
         onClick={function () {
           alCambiar(pagina - 1);
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} px-3`}
+        variante="secundario"
+        icono={ChevronLeft}
       >
-        <ChevronLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         <span className="hidden sm:inline">Anterior</span>
-      </button>
+      </Boton>
       <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave tabular-nums">
         Página {pagina} de {total}
       </p>
-      <button
-        type="button"
+      <Boton
         aria-label="Página siguiente"
         disabled={pagina >= total}
         onClick={function () {
           alCambiar(pagina + 1);
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} px-3`}
+        variante="secundario"
+        iconoFinal={ChevronRight}
       >
         <span className="hidden sm:inline">Siguiente</span>
-        <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-      </button>
+      </Boton>
     </nav>
   );
 }

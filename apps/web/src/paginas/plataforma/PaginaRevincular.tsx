@@ -1,10 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesSoporte, obtenerCaso, revincularPerfil } from '../../api/soporte';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -54,9 +55,9 @@ export function PaginaRevincular() {
       contenido = (
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
           <section aria-labelledby="titulo-vinculo" className={CLASES_TARJETA}>
-            <h2 id="titulo-vinculo" className="text-subtitulo font-semibold text-texto">
+            <Heading level={2} id="titulo-vinculo" className="text-subtitulo font-semibold">
               Qué cambia
-            </h2>
+            </Heading>
             <p className="text-cuerpo text-texto">
               El perfil pasa a la cuenta que demostró control de su contacto
               {caso.perfilDeOtraCuenta && ' y la cuenta que lo tiene hoy deja de verlo'}. Los
@@ -98,14 +99,15 @@ export function PaginaRevincular() {
 
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={`${RUTA_RECLAMOS}/${numero}`}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver al caso
-      </Link>
-      <h1 className="text-titulo font-bold text-texto">Revincular a otra cuenta</h1>
+      </EnlaceBoton>
+      <Heading level={1}>Revincular a otra cuenta</Heading>
       {contenido}
     </>
   );

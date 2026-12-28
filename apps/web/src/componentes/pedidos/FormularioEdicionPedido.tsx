@@ -1,6 +1,7 @@
 import type { PedidoCliente, SolicitudEditarPedido } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../formulario/Boton';
 import { clavesCatalogo, listarVariantesCarrito } from '../../api/catalogo';
 import { clasificarErrorEdicion, type Conflicto } from '../../pedidos/conflictos';
 import {
@@ -10,7 +11,6 @@ import {
 } from '../../pedidos/lineasPedido';
 import { useLineasPedido } from '../../pedidos/useLineasPedido';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../formulario/estilos';
 import { MensajeError } from '../MensajeError';
 import { AvisoConflicto } from './AvisoConflicto';
 import { CampoNota } from './CampoNota';
@@ -117,16 +117,12 @@ function EdicionCargada<P extends PedidoEditable>({
       )}
       <ErroresApi error={error} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="submit"
-          disabled={guardando || disponibles.length === 0}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={guardando || disponibles.length === 0} variante="principal">
           {guardando ? 'Guardando…' : 'Guardar cambios'}
-        </button>
-        <button type="button" onClick={alCerrar} className={CLASES_BOTON_SECUNDARIO}>
+        </Boton>
+        <Boton onClick={alCerrar} variante="secundario">
           Cancelar edición
-        </button>
+        </Boton>
       </div>
     </form>
   );

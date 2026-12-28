@@ -20,6 +20,7 @@ import { clavesVentas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado, textoVisible } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -260,7 +261,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       ]);
 
       expect(disparador()).toHaveTextContent('Registrar abono o pago');
-      expect(disparador().className).toContain('min-h-12');
+      expect(disparador().className).toContain('min-h-control');
       expect(disparador()).toHaveAttribute('aria-haspopup', 'dialog');
       expect(within(tarjeta(32)).queryByRole('button')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -315,7 +316,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(registrarSimulado).not.toHaveBeenCalled();
         expect(disparador()).toHaveFocus();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(consultarEstado()).not.toBeInTheDocument();
       },
     );
 
@@ -373,12 +374,13 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
 
       await abrirDialogo(usuario);
 
-      const barra = within(dialogo()).getByRole('tablist', { name: 'Cobro' }).parentElement!;
+      const barra = within(dialogo()).getByRole('tablist', { name: 'Cobro' }).parentElement!
+        .parentElement!;
       expect(
         within(barra)
           .getAllByRole('tab')
           .map(function (tab) {
-            return tab.textContent;
+            return textoVisible(tab);
           }),
       ).toEqual(['Registrar abono', 'Historial']);
       expect(within(barra).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
@@ -730,7 +732,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
         'El pago supera lo que falta por cobrar de la factura ($ 500)',
       );
       expect(dialogo()).toBeInTheDocument();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
     });
 
     it.each([
@@ -802,7 +804,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
 
       espera.resolver(respuesta({ monto: 10000, medio: 'transferencia', claveIdempotencia: 'x' }));
 
-      expect(await screen.findByRole('status')).toBeInTheDocument();
+      expect(await buscarEstado()).toBeInTheDocument();
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -823,7 +825,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       });
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
       espera.resolver(respuesta({ monto: 10000, medio: 'efectivo', claveIdempotencia: 'x' }));
-      await screen.findByRole('status');
+      await buscarEstado();
     });
   });
 
@@ -839,7 +841,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
 
       await enviar(usuario);
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado()).toHaveTextContent(
         'Cobro de $ 10.000 en efectivo registrado en la factura #31. Quedó confirmado a tu nombre y el saldo de la factura ya bajó.',
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -889,7 +891,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       await completar(usuario, '10.000', 'Transferencia');
 
       await enviar(usuario);
-      await screen.findByRole('status');
+      await buscarEstado();
 
       const claves = invalidar.mock.calls.map(function ([filtro]) {
         return filtro?.queryKey;
@@ -903,7 +905,7 @@ describe('PaginaCobros: registro de cobros en un diálogo', function () {
       await abrirDialogo(usuario);
       await completar(usuario, '10.000', 'Efectivo');
       await enviar(usuario);
-      await screen.findByRole('status');
+      await buscarEstado();
 
       await abrirDialogo(usuario);
       await completar(usuario, '10.000', 'Efectivo');

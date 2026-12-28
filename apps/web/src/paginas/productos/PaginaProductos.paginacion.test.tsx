@@ -193,7 +193,7 @@ describe('PaginaProductos: paginación', function () {
       'aria-live',
       'polite',
     );
-    expect(boton('Página siguiente')).toHaveClass('min-h-12');
+    expect(boton('Página siguiente')).toHaveClass('min-h-control');
   });
 
   it('al cambiar un filtro vuelve a la primera página', async function () {

@@ -1,9 +1,10 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Boton } from '../../componentes/formulario/Boton';
 import { asignarCodigoEmpresa, clavesEmpresas } from '../../api/empresasPlataforma';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { CLASES_TARJETA } from './textos';
 
 export function CodigoEmpresa({ empresaId }: { empresaId: number }) {
@@ -20,9 +21,9 @@ export function CodigoEmpresa({ empresaId }: { empresaId: number }) {
 
   return (
     <section aria-labelledby="titulo-codigo" className={CLASES_TARJETA}>
-      <h2 id="titulo-codigo" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-codigo" className="text-subtitulo font-semibold">
         Asignar el código de empresa
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         El personal lo escribe para entrar. Una vez asignado no se puede cambiar.
       </p>
@@ -48,13 +49,13 @@ export function CodigoEmpresa({ empresaId }: { empresaId: number }) {
           }}
         />
         <ErroresApi error={asignacion.error} />
-        <button
+        <Boton
           type="submit"
           disabled={codigo.trim() === '' || asignacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {asignacion.isPending ? 'Asignando…' : 'Asignar código'}
-        </button>
+        </Boton>
       </form>
     </section>
   );

@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoPorEmpacar } from '@almacenity/tipos';
 import { PackageCheck } from 'lucide-react';
 import { DeslizarParaConfirmar } from '../../componentes/DeslizarParaConfirmar';
@@ -64,7 +65,7 @@ export function RevisionFinal({
         </ul>
         <label
           htmlFor={idCasilla}
-          className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border border-borde-interactivo p-3 text-cuerpo text-texto has-disabled:cursor-not-allowed"
+          className="flex min-h-control cursor-pointer items-center gap-3 rounded-md border border-borde-interactivo p-3 text-cuerpo text-texto has-disabled:cursor-not-allowed"
         >
           <input
             id={idCasilla}
@@ -106,9 +107,9 @@ export function RevisionFinal({
       aria-labelledby={idTitulo}
       className="flex flex-col gap-3 rounded-lg border border-borde bg-fondo p-4"
     >
-      <h3 id={idTitulo} className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={3} id={idTitulo} className="text-cuerpo-destacado font-semibold">
         Revisión final
-      </h3>
+      </Heading>
       {cuerpo}
     </section>
   );

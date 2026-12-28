@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   PARAMETRO_EMPRESA_ENLACE,
@@ -7,7 +8,11 @@ import {
 } from '@almacenity/tipos';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
+import { Aviso } from '../../componentes/Aviso';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import {
   clavesPromociones,
   consumirTraspasoCompra,
@@ -26,10 +31,6 @@ import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { rutaMiPedido } from '../pedidos/navegacion';
 import { leerEmpresaPestana } from '../../sesion/almacenamiento';
@@ -66,7 +67,7 @@ function TraspasoVencido({ error }: { error: unknown }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
       <TriangleAlert size={TAMANO_ICONO.vacio} className="text-advertencia" aria-hidden="true" />
-      <h1 className="text-titulo font-bold text-texto">El enlace de compra no es válido</h1>
+      <Heading level={1}>El enlace de compra no es válido</Heading>
       {error ? (
         <ErroresApi error={error} />
       ) : (
@@ -86,9 +87,9 @@ function ResumenCompra({ lineas }: { lineas: LineaCompra[] }) {
       aria-labelledby="titulo-resumen"
       className="flex flex-col rounded-lg border border-borde bg-superficie px-4 py-3"
     >
-      <h2 id="titulo-resumen" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-resumen" className="text-subtitulo font-semibold">
         Tu pedido
-      </h2>
+      </Heading>
       <ul aria-label="Productos del pedido" className="divide-y divide-borde">
         {lineas.map(function (linea) {
           const variante = linea.variante;
@@ -144,22 +145,22 @@ function PedidoRecibido({ terminado }: { terminado: PedidoTerminado }) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
       <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
-      <h1 className="text-titulo font-bold text-texto">Pedido #{pedido.numero} recibido</h1>
+      <Heading level={1}>Pedido #{pedido.numero} recibido</Heading>
       <p className="text-texto-suave">
         {`Total ${formatearPesos(pedido.total)}. La bodega revisará tu pedido y te confirmará la factura.`}
       </p>
       <div className="flex w-full flex-col gap-2">
         {urlTienda && (
-          <a href={urlTienda} className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
+          <AnclaBoton href={urlTienda} variante="principal">
             Volver a la tienda
-          </a>
+          </AnclaBoton>
         )}
-        <Link
+        <EnlaceBoton
           to={rutaMiPedido(pedido.numero)}
-          className={`${urlTienda ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL} text-center`}
+          variante={urlTienda ? 'secundario' : 'principal'}
         >
           Ver mi pedido
-        </Link>
+        </EnlaceBoton>
       </div>
     </div>
   );
@@ -168,20 +169,15 @@ function PedidoRecibido({ terminado }: { terminado: PedidoTerminado }) {
 function AvisoCuentaNoCliente() {
   const { cerrarSesion } = useSesion();
   return (
-    <div
-      role="note"
-      className="flex flex-col gap-3 rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto"
-    >
-      <p className="font-semibold">Necesitas una cuenta de cliente para hacer este pedido</p>
-      <p>Entraste con una cuenta del personal. Cierra sesión y entra con tu cuenta de cliente.</p>
-      <button
-        type="button"
-        onClick={cerrarSesion}
-        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
-      >
-        Cerrar sesión
-      </button>
-    </div>
+    <Aviso role="note" variante="informacion">
+      <div className="flex flex-col gap-3">
+        <p className="font-semibold">Necesitas una cuenta de cliente para hacer este pedido</p>
+        <p>Entraste con una cuenta del personal. Cierra sesión y entra con tu cuenta de cliente.</p>
+        <Boton onClick={cerrarSesion} variante="secundario" className="self-start">
+          Cerrar sesión
+        </Boton>
+      </div>
+    </Aviso>
   );
 }
 
@@ -316,7 +312,9 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
 
   return (
     <div className="@container">
-      <h1 className="mb-4 text-titulo font-bold text-texto">Finalizar compra</h1>
+      <Heading level={1} className="mb-4 font-bold">
+        Finalizar compra
+      </Heading>
       <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @3xl:items-start">
         <div className="flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 sm:p-6">
           {etapa}

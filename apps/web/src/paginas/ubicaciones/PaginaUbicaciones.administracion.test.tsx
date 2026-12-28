@@ -17,6 +17,7 @@ import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { ContextoSesion } from '../../sesion/contexto';
 import { PaginaUbicaciones } from './PaginaUbicaciones';
+import { textoVisible } from '../../pruebas/consultas';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -79,7 +80,7 @@ function pestanas() {
   return within(screen.getByRole('tablist', { name: 'Vista' }))
     .getAllByRole('tab')
     .map(function (pestana) {
-      return pestana.textContent?.replace(/ \(\d+\)$/, '');
+      return textoVisible(pestana).replace(/ \(\d+\)$/, '');
     });
 }
 

@@ -1,13 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
+import { Boton } from '../formulario/Boton';
 import { cambiarContrasenaPropia } from '../../api/seguridad';
 import { AVISO_CONTRASENA_CAMBIADA, type EstadoInicioSesion } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../formulario/estilos';
 
 const MENSAJE_CONTRASENAS_DISTINTAS = 'La confirmación no coincide con la contraseña nueva';
 const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center';
@@ -106,9 +107,9 @@ function Campos({ origen }: { origen: string }) {
       </fieldset>
       <ErroresApi error={error} />
       <div className={CLASES_ACCIONES}>
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={enviando} variante="principal">
           {enviando ? 'Cambiando…' : 'Cambiar contraseña'}
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -117,9 +118,9 @@ function Campos({ origen }: { origen: string }) {
 export function FormularioContrasena({ origen, className }: { origen: string; className: string }) {
   return (
     <section aria-labelledby="titulo-contrasena" className={className}>
-      <h2 id="titulo-contrasena" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-contrasena" className="text-cuerpo-destacado font-semibold">
         Cambiar contraseña
-      </h2>
+      </Heading>
       <Campos origen={origen} />
     </section>
   );

@@ -1,8 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ArrowLeft } from 'lucide-react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import type { FiltroProductos, ProductoResumen, UbicacionConConteo } from '@almacenity/tipos';
+import { Pestanas } from '../../componentes/Pestanas';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesInventario, listarProductos, listarUbicaciones } from '../../api/inventario';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
@@ -10,18 +13,12 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { AdministrarUbicaciones } from './AdministrarUbicaciones';
 import { AsignarUbicacion } from './AsignarUbicacion';
 import { textoUbicacion } from './sugerencias';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 
 const FILTRO_SIN_UBICACION: FiltroProductos = { activo: true, sinUbicacion: true };
 const TARJETAS_POR_PAGINA = 9;
@@ -105,15 +102,15 @@ function TarjetaProducto({ producto, aviso, alTerminar }: PropiedadesTarjeta) {
             }}
           />
         ) : (
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               asignarAbierto(true);
             }}
-            className={`${CLASES_BOTON_PRINCIPAL} w-full py-3 text-cuerpo-destacado`}
+            variante="principal"
+            className="w-full"
           >
             {producto.ubicacion ? 'Cambiar ubicación' : 'Asignar ubicación'}
-          </button>
+          </Boton>
         )}
       </div>
     </li>
@@ -219,13 +216,12 @@ function ContenidoCaja({ ubicacionId, ubicaciones, alVolver }: PropiedadesCaja) 
   });
   return (
     <div className="flex flex-col gap-3">
-      <button type="button" onClick={alVolver} className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <Boton onClick={alVolver} variante="texto" icono={ArrowLeft} className="-ml-3 self-start">
         Volver a las cajas
-      </button>
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">
+      </Boton>
+      <Heading level={2} className="text-cuerpo-destacado font-semibold">
         {ubicacion ? textoUbicacion(ubicacion) : 'Caja'}
-      </h2>
+      </Heading>
       <ListaProductos
         consulta={consulta}
         vacio="Esta caja está vacía"
@@ -272,7 +268,9 @@ function VistaPorCaja() {
       {agruparPorCuarto(consulta.data).map(function ([cuarto, cajas]) {
         return (
           <section key={cuarto} aria-label={cuarto} className="flex flex-col gap-2">
-            <h2 className="text-cuerpo-destacado font-semibold text-texto">{cuarto}</h2>
+            <Heading level={2} className="text-cuerpo-destacado font-semibold">
+              {cuarto}
+            </Heading>
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
               {cajas.map(function (ubicacion) {
                 return (
@@ -346,6 +344,12 @@ export function PaginaUbicaciones() {
       return vista.id === parametros.get('vista');
     }) ?? vistas[0];
 
+  const opcionesVista = vistas.map(function (vista) {
+    const contador =
+      vista.id === 'sin-ubicacion' && sinUbicacion.data ? ` (${sinUbicacion.data.length})` : '';
+    return { id: vista.id, etiqueta: `${vista.etiqueta}${contador}` };
+  });
+
   function elegir(id: string) {
     asignarParametros(
       function () {
@@ -357,38 +361,19 @@ export function PaginaUbicaciones() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Ubicaciones</h1>
-      <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-borde">
-        {vistas.map(function (vista) {
-          const seleccionada = vista.id === activa.id;
-          const contador =
-            vista.id === 'sin-ubicacion' && sinUbicacion.data
-              ? ` (${sinUbicacion.data.length})`
-              : '';
-          return (
-            <button
-              key={vista.id}
-              id={`vista-${vista.id}`}
-              type="button"
-              role="tab"
-              aria-selected={seleccionada}
-              aria-controls={`panel-${vista.id}`}
-              tabIndex={seleccionada ? 0 : -1}
-              onClick={function () {
-                elegir(vista.id);
-              }}
-              className={
-                seleccionada
-                  ? '-mb-px border-b-2 border-primario px-3 py-3 text-cuerpo-pequeno font-semibold text-texto'
-                  : 'px-3 py-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
-              }
-            >
-              {vista.etiqueta}
-              {contador}
-            </button>
-          );
-        })}
-      </div>
+      <Heading level={1}>Ubicaciones</Heading>
+      <Pestanas
+        etiqueta="Vista"
+        opciones={opcionesVista}
+        activa={activa.id}
+        idPestana={function (id) {
+          return `vista-${id}`;
+        }}
+        idPanel={function (id) {
+          return `panel-${id}`;
+        }}
+        alElegir={elegir}
+      />
       <div role="tabpanel" id={`panel-${activa.id}`} aria-labelledby={`vista-${activa.id}`}>
         {activa.id === 'sin-ubicacion' && <VistaSinUbicacion />}
         {activa.id === 'por-caja' && <VistaPorCaja />}

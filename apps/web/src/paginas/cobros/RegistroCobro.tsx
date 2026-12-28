@@ -9,17 +9,12 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarPago } from '../../api/finanzas';
 import { aCentavos } from '../../carrito/lineas';
 import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_ERROR_CAMPO,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { formatearMontoEditable, interpretarMonto } from '../../utilidades/montos';
 import { useActualizacionCobro } from './actualizacionCobro';
@@ -158,15 +153,15 @@ export function RegistroCobro({
 
   if (!abierto) {
     return (
-      <button
-        type="button"
+      <Boton
         aria-label={`Registrar cobro de la factura #${factura.numero}`}
         onClick={abrir}
-        className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+        variante="principal"
+        icono={Wallet}
+        className="w-full"
       >
-        <Wallet size={TAMANO_ICONO.control} aria-hidden="true" />
         Registrar cobro
-      </button>
+      </Boton>
     );
   }
 
@@ -199,7 +194,7 @@ export function RegistroCobro({
         <div className="grid grid-cols-2 gap-2">
           {MEDIOS_PAGO.map(function (opcion) {
             return (
-              <label key={opcion} className="flex min-h-12 items-center gap-3 text-texto">
+              <label key={opcion} className="flex min-h-control items-center gap-3 text-texto">
                 <input
                   type="radio"
                   name={idMedio}
@@ -245,25 +240,20 @@ export function RegistroCobro({
         <AvisoActualizacionCobro alReintentar={actualizacion.actualizar} />
       )}
       <div className="grid gap-2 sm:grid-cols-2">
-        <button
+        <Boton
           type="submit"
           disabled={ocupado || actualizacion.estado !== 'lista'}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {ocupado
             ? 'Registrando…'
             : actualizacion.estado === 'actualizando'
               ? 'Actualizando cobro…'
               : 'Registrar cobro'}
-        </button>
-        <button
-          type="button"
-          disabled={ocupado}
-          onClick={cerrar}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
+        </Boton>
+        <Boton disabled={ocupado} onClick={cerrar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );

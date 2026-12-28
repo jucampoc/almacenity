@@ -1,3 +1,4 @@
+import { Aviso } from '../../componentes/Aviso';
 import { formatearPesos } from '../../utilidades/formato';
 import { formatearPorcentaje } from '../../utilidades/porcentajes';
 import { calcularCobros } from './calculos';
@@ -7,12 +8,12 @@ export function AhorroAnual({ plan }: { plan: PlanComercial }) {
   const { doceMensualidades, ahorroAnual, porcentajeAhorro } = calcularCobros(plan);
   return (
     <div className="flex flex-col gap-5">
-      <div className="rounded-md bg-exito-suave p-4 text-exito-texto">
+      <Aviso variante="exito">
         <p className="text-titulo tabular-nums">Ahorras {formatearPesos(ahorroAnual)} al año</p>
         <p className="text-cuerpo font-medium">
           {formatearPorcentaje(porcentajeAhorro)} menos que pagar mes a mes.
         </p>
-      </div>
+      </Aviso>
       <ul className="flex flex-col gap-4">
         <li className="flex flex-col gap-2">
           <p className="flex items-baseline justify-between gap-4 text-cuerpo text-texto-suave">

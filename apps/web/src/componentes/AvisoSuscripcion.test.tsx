@@ -5,6 +5,7 @@ import { obtenerAvisoSuscripcion } from '../api/suscripcion';
 import { crearSesion, type UsuarioDePrueba } from '../pruebas/sesion';
 import { ContextoSesion } from '../sesion/contexto';
 import { AvisoSuscripcion } from './AvisoSuscripcion';
+import { consultarEstado, obtenerEstado } from '../pruebas/consultas';
 
 vi.mock('../api/suscripcion', { spy: true });
 
@@ -39,7 +40,7 @@ describe('AvisoSuscripcion', function () {
     });
     renderizar(DUENO);
     expect(await screen.findByRole('heading', { name: titulo })).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('5/12/2026');
+    expect(obtenerEstado()).toHaveTextContent('5/12/2026');
   });
 
   it('sin aviso, o si la consulta falla, no muestra nada', async function () {
@@ -50,7 +51,7 @@ describe('AvisoSuscripcion', function () {
     await waitFor(function () {
       expect(obtenerAvisoSuscripcion).toHaveBeenCalledTimes(2);
     });
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(consultarEstado()).not.toBeInTheDocument();
   });
 
   it('no lo consulta para el resto del personal', function () {

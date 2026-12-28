@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -5,6 +6,7 @@ import {
   type ResultadoCobroSuscripcion,
   type SuscripcionEmpresa,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesEmpresas,
   obtenerPeriodoPorCobrar,
@@ -13,7 +15,6 @@ import {
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 import { hoyEnZona } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -107,13 +108,13 @@ function FormularioCobro({
         </p>
       )}
       <ErroresApi error={periodo.error ?? cobro.error} />
-      <button
+      <Boton
         type="submit"
         disabled={!periodo.data || referencia.trim() === '' || cobro.isPending}
-        className={CLASES_BOTON_PRINCIPAL}
+        variante="principal"
       >
         {cobro.isPending ? 'Registrando…' : 'Registrar cobro'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -128,9 +129,9 @@ export function CobroEmpresa({
   const [registrado, asignarRegistrado] = useState<ResultadoCobroSuscripcion | null>(null);
   return (
     <section aria-labelledby="titulo-cobro" className={CLASES_TARJETA}>
-      <h2 id="titulo-cobro" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-cobro" className="text-subtitulo font-semibold">
         Registrar un cobro
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Cada cobro cubre un periodo completo por el precio pactado. No se registran pagos parciales.
       </p>

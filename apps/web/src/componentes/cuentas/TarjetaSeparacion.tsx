@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -5,6 +6,7 @@ import type {
   RespuestaSolicitudEnviada,
   SolicitudRetirarSeparacion,
 } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import {
   clavesSeparacion,
   confirmarSeparacion,
@@ -17,11 +19,6 @@ import { formatearFechaHora } from '../../utilidades/fechas';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../formulario/estilos';
 import { CodigosRecuperacion } from '../mfa/CodigosRecuperacion';
 
 type AlRecibirReemplazo = (codigo: string) => void;
@@ -62,9 +59,9 @@ function ConfirmarSolicitud() {
         }}
       />
       <ErroresApi error={confirmacion.error} />
-      <button type="submit" disabled={confirmacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton type="submit" disabled={confirmacion.isPending} variante="principal">
         {confirmacion.isPending ? 'Confirmando…' : 'Confirmar la solicitud'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -141,28 +138,28 @@ function FormularioReautenticado({
               await solicitud.mutateAsync({ contrasena, reautenticacion }).catch(function () {});
             }}
           />
-          <button
-            type="button"
+          <Boton
             disabled={solicitud.isPending}
-            className={`${CLASES_BOTON_TEXTO} self-start`}
+            variante="texto"
+            className="self-start"
             onClick={function () {
               asignarPidiendoFactor(false);
             }}
           >
             Cancelar
-          </button>
+          </Boton>
         </>
       )}
       <ErroresApi error={solicitud.error} />
       {!pidiendoFactor && (
-        <button
+        <Boton
           type="submit"
           form={`${id}-formulario`}
           disabled={!habilitado || contrasena === '' || bloqueado}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           {solicitud.isPending ? 'Enviando…' : textoBoton}
-        </button>
+        </Boton>
       )}
     </div>
   );
@@ -191,7 +188,7 @@ function PedirSeparacion({
       }}
       alReemplazar={alReemplazar}
     >
-      <label className="flex min-h-12 items-start gap-3 text-cuerpo text-texto">
+      <label className="flex min-h-control items-start gap-3 text-cuerpo text-texto">
         <input
           type="checkbox"
           required
@@ -217,15 +214,15 @@ function RetirarSolicitud({
   const [abierto, asignarAbierto] = useState(false);
   if (!abierto) {
     return (
-      <button
-        type="button"
-        className={`${CLASES_BOTON_TEXTO} self-start`}
+      <Boton
+        variante="texto"
+        className="self-start"
         onClick={function () {
           asignarAbierto(true);
         }}
       >
         Ya no quiero separarlo
-      </button>
+      </Boton>
     );
   }
   return (
@@ -242,15 +239,15 @@ function RetirarSolicitud({
         alEnviar={retirarSeparacion}
         alReemplazar={alReemplazar}
       />
-      <button
-        type="button"
-        className={`${CLASES_BOTON_TEXTO} self-start`}
+      <Boton
+        variante="texto"
+        className="self-start"
         onClick={function () {
           asignarAbierto(false);
         }}
       >
         Conservar la solicitud
-      </button>
+      </Boton>
     </div>
   );
 }
@@ -317,9 +314,9 @@ export function TarjetaSeparacion({ className }: { className: string }) {
 
   return (
     <section aria-labelledby="titulo-separacion" className={className}>
-      <h2 id="titulo-separacion" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-separacion" className="text-cuerpo-destacado font-semibold">
         Este perfil no es mío
-      </h2>
+      </Heading>
       {reemplazo && (
         <CodigosRecuperacion
           codigos={[reemplazo]}

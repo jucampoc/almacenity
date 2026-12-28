@@ -1,12 +1,11 @@
 import { MailCheck } from 'lucide-react';
 import { useState } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { confirmarCambioCorreo } from '../../api/cuentas';
 import { EnlaceIncompleto } from '../../componentes/cuentas/EnlaceIncompleto';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 export function PaginaConfirmarCorreo() {
@@ -48,17 +47,16 @@ export function PaginaConfirmarCorreo() {
           siendo el anterior.
         </p>
         <ErroresApi error={error} />
-        <button
-          type="button"
+        <Boton
           disabled={enviando}
           onClick={function () {
             void confirmar();
           }}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
+          icono={MailCheck}
         >
-          <MailCheck size={TAMANO_ICONO.control} aria-hidden="true" />
           {enviando ? 'Confirmando…' : 'Confirmar correo nuevo'}
-        </button>
+        </Boton>
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ErrorApi } from '../api/cliente';
 import { verificarCorreoOperador } from '../api/plataforma';
 import { PaginaVerificarCorreo } from './PaginaVerificarCorreo';
+import { buscarEstado } from '../pruebas/consultas';
 
 vi.mock('../api/plataforma', function () {
   return { verificarCorreoOperador: vi.fn() };
@@ -44,7 +45,7 @@ describe('PaginaVerificarCorreo', function () {
     await usuario.click(screen.getByRole('button', { name: 'Verificar correo' }));
 
     expect(verificarSimulado).toHaveBeenCalledWith(TOKEN);
-    expect(await screen.findByRole('status')).toHaveTextContent('Tu correo quedó verificado.');
+    expect(await buscarEstado()).toHaveTextContent('Tu correo quedó verificado.');
     expect(screen.queryByRole('button', { name: 'Verificar correo' })).not.toBeInTheDocument();
   });
 
@@ -55,9 +56,7 @@ describe('PaginaVerificarCorreo', function () {
 
     await usuario.click(screen.getByRole('button', { name: 'Verificar correo' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'El enlace no es válido o ya venció.',
-    );
+    expect(await buscarEstado()).toHaveTextContent('El enlace no es válido o ya venció.');
   });
 
   it('muestra el error de la API y permite reintentar', async function () {

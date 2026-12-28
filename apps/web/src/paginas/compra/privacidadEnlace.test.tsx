@@ -74,7 +74,7 @@ describe('el token del enlace no sale de la página (D233)', function () {
     await usuario.click(screen.getByLabelText(/Acepto los términos/));
     await usuario.click(screen.getByLabelText(/Acepto el aviso/));
     for (const enlace of container.querySelectorAll('a[target="_blank"]')) {
-      expect(enlace).toHaveAttribute('rel', 'noreferrer');
+      expect(enlace).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
     }
     for (const recurso of container.querySelectorAll('[src]')) {
       expect(recurso.getAttribute('src')).toMatch(/^\/(?!\/)/);

@@ -170,10 +170,10 @@ describe('DisenoAplicacion', function () {
     expect(nombresDeEnlaces(panel)).toEqual([
       'Categorías',
       'Ubicaciones',
-      'Facturas',
       'Devoluciones',
       'Catálogo',
       'Entregas',
+      'Facturas',
       'Cobros',
       'Correo de acceso',
       'Contraseña',
@@ -240,7 +240,7 @@ describe('DisenoAplicacion', function () {
         expect(logo).toHaveAttribute('alt', '');
         expect(logo).toHaveAttribute('width', '32');
         expect(logo).toHaveAttribute('height', '32');
-        expect(marca).toHaveClass('min-h-12');
+        expect(marca).toHaveClass('min-h-control');
       },
     );
 

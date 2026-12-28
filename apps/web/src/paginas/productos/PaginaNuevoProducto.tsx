@@ -1,12 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import type {
   Categoria,
   ProductoDetalle,
   SolicitudCrearProducto,
   SolicitudVarianteNueva,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { mensajesDeError } from '../../api/cliente';
 import {
   clavesInventario,
@@ -20,13 +23,7 @@ import { CampoMonto } from '../../componentes/formulario/CampoMonto';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { interpretarMonto } from '../../utilidades/montos';
 import { interpretarPorcentaje, MENSAJE_PORCENTAJE_INVALIDO } from '../../utilidades/porcentajes';
 import { CampoDescuento } from '../../componentes/precios/CampoDescuento';
@@ -151,29 +148,28 @@ function SelectorCategoria({ categoriaId, alCambiar }: PropiedadesSelectorCatego
               }}
               className={`${CLASES_CONTROL} min-w-0 flex-1`}
             />
-            <button
-              type="button"
+            <Boton
               disabled={mutacion.isPending}
               onClick={function () {
                 mutacion.mutate(nombre);
               }}
-              className={CLASES_BOTON_PRINCIPAL}
+              variante="principal"
             >
               {mutacion.isPending ? 'Creando…' : 'Crear categoría'}
-            </button>
+            </Boton>
           </div>
           <ErroresApi error={mutacion.error} />
         </div>
       ) : (
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             asignarCreando(true);
           }}
-          className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
+          variante="texto"
+          className="-ml-3 self-start"
         >
           Nueva categoría
-        </button>
+        </Boton>
       )}
     </div>
   );
@@ -398,17 +394,18 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
     });
     return (
       <div className="flex max-w-3xl flex-col gap-4">
-        <h1 className="text-titulo font-bold text-texto">Nuevo producto</h1>
+        <Heading level={1}>Nuevo producto</Heading>
         <section
           aria-labelledby="titulo-fotos-producto-creado"
           className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
         >
-          <h2
+          <Heading
+            level={2}
             id="titulo-fotos-producto-creado"
-            className="text-cuerpo-destacado font-semibold text-texto"
+            className="text-cuerpo-destacado font-semibold"
           >
             Producto {codigo} creado
-          </h2>
+          </Heading>
           {subiendoFotos ? (
             <p role="status" className="text-texto-suave">
               Subiendo fotos…
@@ -422,26 +419,24 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
           )}
           <ListaSubidas subidas={fotos} />
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
+            <Boton
               disabled={subiendoFotos}
               onClick={function () {
                 void subirFotos(productoCreado, pendientes);
               }}
-              className={CLASES_BOTON_PRINCIPAL}
+              variante="principal"
             >
               Reintentar fotos pendientes
-            </button>
-            <button
-              type="button"
+            </Boton>
+            <Boton
               disabled={subiendoFotos}
               onClick={function () {
                 finalizar(productoCreado, AVISO_PRODUCTO_CREADO);
               }}
-              className={CLASES_BOTON_SECUNDARIO}
+              variante="secundario"
             >
               Continuar sin estas fotos
-            </button>
+            </Boton>
           </div>
         </section>
       </div>
@@ -450,7 +445,7 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Nuevo producto</h1>
+      <Heading level={1}>Nuevo producto</Heading>
       {aviso && <AvisoExito mensaje={aviso} />}
       <form
         onSubmit={enviar}
@@ -594,28 +589,28 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
                       actualizarFila(fila.clave, { stockMinimo: evento.target.value });
                     }}
                   />
-                  <button
-                    type="button"
+                  <Boton
                     disabled={filas.length <= MINIMO_VARIANTES}
                     aria-label={`Quitar variante ${numero}`}
                     onClick={function () {
                       quitarFila(fila.clave);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} @5xl:mt-6`}
+                    variante="secundario"
+                    className="@5xl:mt-6"
                   >
                     Quitar
-                  </button>
+                  </Boton>
                 </div>
               );
             })}
-            <button
-              type="button"
+            <Boton
               disabled={filas.length >= MAXIMO_VARIANTES}
               onClick={agregarFila}
-              className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+              variante="secundario"
+              className="self-start"
             >
               Agregar variante
-            </button>
+            </Boton>
           </fieldset>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -666,15 +661,12 @@ function FormularioNuevoProducto({ aviso, alCrearSinFicha }: PropiedadesFormular
         />
         <ErroresApi error={mutacion.error} />
         <div className="flex gap-3">
-          <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+          <Boton type="submit" disabled={mutacion.isPending} variante="principal">
             {mutacion.isPending ? 'Guardando…' : 'Crear producto'}
-          </button>
-          <Link
-            to={puedeVerProductos ? '/productos' : RUTA_INICIO}
-            className={CLASES_BOTON_SECUNDARIO}
-          >
+          </Boton>
+          <EnlaceBoton to={puedeVerProductos ? '/productos' : RUTA_INICIO} variante="secundario">
             Cancelar
-          </Link>
+          </EnlaceBoton>
         </div>
       </form>
     </div>

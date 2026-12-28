@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { completarEntradaGoogle, completarVinculoGoogle } from '../../api/google';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { textosPendientesDe } from '../../sesion/aceptaciones';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { borrarIntentoGoogle, leerIntentoGoogle } from '../../sesion/intentoGoogle';
@@ -113,13 +113,9 @@ export function PaginaGoogle() {
           </p>
         )}
         {intento && (
-          <Link
-            to={intento.regreso}
-            replace
-            className={`${CLASES_BOTON_PRINCIPAL} flex items-center justify-center`}
-          >
+          <EnlaceBoton to={intento.regreso} replace variante="principal">
             {mensaje ? 'Continuar' : 'Volver'}
-          </Link>
+          </EnlaceBoton>
         )}
       </>
     );

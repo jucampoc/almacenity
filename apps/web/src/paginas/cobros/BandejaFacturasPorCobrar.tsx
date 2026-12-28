@@ -1,18 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FacturaPorCobrarListada, RespuestaRegistrarPago } from '@almacenity/tipos';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Pestanas } from '../../componentes/Pestanas';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesFinanzas, listarFacturasPorCobrar } from '../../api/finanzas';
 import { clavesVentas } from '../../api/ventas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
@@ -113,9 +110,9 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
       className="@container flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-cuerpo-pequeno font-semibold text-texto-suave">
+        <Heading level={3} className="text-cuerpo-pequeno font-semibold text-texto-suave">
           Factura #{factura.numero}
-        </h3>
+        </Heading>
         <p className="break-words text-cuerpo-destacado font-semibold text-texto">
           {factura.cliente.nombre}
         </p>
@@ -145,19 +142,19 @@ function TarjetaCobro({ factura, alRegistrar }: PropiedadesTarjetaCobro) {
               Los pagos pendientes ya cubren el saldo; no se puede registrar otro cobro.
             </p>
           ) : (
-            <button
+            <Boton
               ref={disparador}
-              type="button"
               aria-label={`Registrar abono o pago de la factura #${factura.numero}`}
               aria-haspopup="dialog"
               onClick={function () {
                 asignarDialogoAbierto(true);
               }}
-              className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+              variante="principal"
+              icono={Wallet}
+              className="w-full"
             >
-              <Wallet size={TAMANO_ICONO.control} aria-hidden="true" />
               Registrar abono o pago
-            </button>
+            </Boton>
           )}
           {dialogoAbierto && (
             <DialogoCobroFactura
@@ -182,10 +179,6 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
   const registraTodas = useTienePermiso('cobros.registrar_todos');
   const [texto, asignarTexto] = useState('');
   const [pestana, asignarPestana] = useState<PestanaFacturas>('pendientes');
-  const pestanas = useRef<Record<PestanaFacturas, HTMLButtonElement | null>>({
-    pendientes: null,
-    completadas: null,
-  });
   const busqueda = useValorDiferido(texto.trim(), ESPERA_BUSQUEDA_MS);
   const busquedaAnterior = useRef(busqueda);
   const clave = clavesFinanzas.listaFacturasPorCobrar({ busqueda });
@@ -220,18 +213,6 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
     },
     [busqueda, clienteConsultas],
   );
-
-  function elegirPestana(siguiente: PestanaFacturas) {
-    asignarPestana(siguiente);
-    pestanas.current[siguiente]?.focus();
-  }
-
-  function alPresionarPestana(evento: KeyboardEvent<HTMLButtonElement>) {
-    if (evento.key === 'ArrowRight' || evento.key === 'ArrowLeft') {
-      evento.preventDefault();
-      elegirPestana(pestana === 'pendientes' ? 'completadas' : 'pendientes');
-    }
-  }
 
   function limpiarBusqueda() {
     asignarTexto('');
@@ -292,9 +273,9 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       <EstadoVacio
         mensaje={`Ninguna factura por cobrar coincide con “${busqueda}”`}
         accion={
-          <button type="button" onClick={limpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
+          <Boton onClick={limpiarBusqueda} variante="secundario">
             Limpiar búsqueda
-          </button>
+          </Boton>
         }
       />
     );
@@ -327,16 +308,16 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
           />
         ) : (
           consulta.hasNextPage && (
-            <button
-              type="button"
+            <Boton
               disabled={consulta.isFetchingNextPage}
               onClick={function () {
                 void consulta.fetchNextPage();
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-center`}
+              variante="secundario"
+              className="w-full sm:w-auto sm:self-center"
             >
               {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-            </button>
+            </Boton>
           )
         )}
       </>
@@ -348,9 +329,9 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
       aria-labelledby="titulo-facturas-por-cobrar"
       className="@container flex min-w-0 flex-col gap-4"
     >
-      <h2 id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-facturas-por-cobrar" className="text-subtitulo font-semibold">
         Facturas por cobrar
-      </h2>
+      </Heading>
       {soloConsulta && (
         <p className="text-cuerpo-pequeno text-texto-suave">
           Facturas de pedidos entregados por todos los repartidores.
@@ -361,40 +342,18 @@ export function BandejaFacturasPorCobrar({ soloConsulta }: { soloConsulta: boole
         </p>
       )}
       {exito && <AvisoExito mensaje={exito} />}
-      <div
-        role="tablist"
-        aria-label="Estado de las facturas"
-        className="flex gap-1 border-b border-borde"
-      >
-        {PESTANAS_FACTURAS.map(function (opcion) {
-          const seleccionada = opcion.id === pestana;
-          return (
-            <button
-              key={opcion.id}
-              ref={function (elemento) {
-                pestanas.current[opcion.id] = elemento;
-              }}
-              id={`pestana-facturas-${opcion.id}`}
-              type="button"
-              role="tab"
-              aria-selected={seleccionada}
-              aria-controls={`panel-facturas-${opcion.id}`}
-              tabIndex={seleccionada ? 0 : -1}
-              onClick={function () {
-                elegirPestana(opcion.id);
-              }}
-              onKeyDown={alPresionarPestana}
-              className={
-                seleccionada
-                  ? '-mb-px min-h-12 border-b-2 border-primario px-3 text-cuerpo-pequeno font-semibold text-texto'
-                  : 'min-h-12 px-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
-              }
-            >
-              {opcion.etiqueta}
-            </button>
-          );
-        })}
-      </div>
+      <Pestanas
+        etiqueta="Estado de las facturas"
+        opciones={PESTANAS_FACTURAS}
+        activa={pestana}
+        idPestana={function (id) {
+          return `pestana-facturas-${id}`;
+        }}
+        idPanel={function (id) {
+          return `panel-facturas-${id}`;
+        }}
+        alElegir={asignarPestana}
+      />
       <div
         role="tabpanel"
         id={`panel-facturas-${pestana}`}

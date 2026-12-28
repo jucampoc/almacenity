@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type FormEvent } from 'react';
 import type { ProductoResumen, SolicitudAsignarUbicacion } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   asignarUbicacion,
   clavesInventario,
@@ -9,13 +11,7 @@ import {
   quitarUbicacion,
 } from '../../api/inventario';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { guardarUltimaUbicacion, leerUltimaUbicacion } from '../../utilidades/ultimaUbicacion';
 import { sugerirCajas, sugerirCuartos, textoUbicacion } from './sugerencias';
 
@@ -148,20 +144,20 @@ export function AsignarUbicacion({
       aria-labelledby={idPanel}
       className="flex flex-col gap-3 rounded-md border border-borde bg-fondo p-3"
     >
-      <h3 id={idPanel} className="font-semibold text-texto">
+      <Heading level={3} id={idPanel} className="font-semibold">
         Ubicación de {producto.nombre}
-      </h3>
+      </Heading>
       {ultima && (
-        <button
-          type="button"
+        <Boton
           disabled={ocupado}
           onClick={function () {
             asignacion.mutate(ultima);
           }}
-          className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+          variante="principal"
+          className="w-full"
         >
           Usar {textoUbicacion(ultima)}
-        </button>
+        </Boton>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <CampoConSugerencias
@@ -183,12 +179,12 @@ export function AsignarUbicacion({
       </div>
       <ErroresApi error={asignacion.error ?? quitada.error} />
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={ocupado} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={ocupado} variante="principal">
           {asignacion.isPending ? 'Guardando…' : 'Guardar ubicación'}
-        </button>
-        <button type="button" onClick={alCancelar} className={CLASES_BOTON_SECUNDARIO}>
+        </Boton>
+        <Boton onClick={alCancelar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
       {producto.ubicacion &&
         (confirmandoQuitar ? (
@@ -201,37 +197,35 @@ export function AsignarUbicacion({
               {producto.nombre} quedará sin ubicación.
             </p>
             <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
+              <Boton
                 disabled={ocupado}
                 onClick={function () {
                   quitada.mutate();
                 }}
-                className={CLASES_BOTON_PELIGRO}
+                variante="peligro"
               >
                 Confirmar
-              </button>
-              <button
-                type="button"
+              </Boton>
+              <Boton
                 onClick={function () {
                   asignarConfirmandoQuitar(false);
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
               >
                 No quitar
-              </button>
+              </Boton>
             </div>
           </div>
         ) : (
-          <button
-            type="button"
+          <Boton
+            variante="texto"
             onClick={function () {
               asignarConfirmandoQuitar(true);
             }}
-            className="-ml-2 inline-flex min-h-10 items-center gap-2 self-start rounded-sm px-2 text-boton text-error-texto hover:underline"
+            className="-ml-3 self-start text-error-texto"
           >
             Quitar ubicación
-          </button>
+          </Boton>
         ))}
     </form>
   );

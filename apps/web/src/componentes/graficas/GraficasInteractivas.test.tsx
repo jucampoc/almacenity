@@ -250,7 +250,7 @@ describe('GraficaBarras interactiva', function () {
 
     const botones = within(screen.getByRole('list', { name: 'Productos' })).getAllByRole('button');
     expect(botones).toHaveLength(2);
-    expect(botones[0]).toHaveClass('min-h-12');
+    expect(botones[0]).toHaveClass('min-h-control');
 
     await usuario.click(botones[1]);
 

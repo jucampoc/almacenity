@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { KeyRound, Smartphone } from 'lucide-react';
 import type { RegistroTotpCuenta } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesSoporte,
   confirmarTotpOperador,
@@ -18,12 +19,6 @@ import {
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CodigosRecuperacion } from '../../componentes/mfa/CodigosRecuperacion';
 import { FormularioCodigoMfa } from '../../componentes/mfa/FormularioCodigoMfa';
 import { RegistroTotp } from '../../componentes/mfa/RegistroTotp';
@@ -86,9 +81,9 @@ export function FormularioOperador({ alEntrar }: { alEntrar: () => void }) {
         }}
       />
       <ErroresApi error={error} />
-      <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton type="submit" disabled={enviando} variante="principal">
         {enviando ? 'Ingresando…' : 'Ingresar'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -167,10 +162,10 @@ export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOpe
         ) : (
           <>
             {passkeysDisponibles() && (
-              <button
-                type="button"
+              <Boton
                 disabled={ocupado}
-                className={CLASES_BOTON_PRINCIPAL}
+                variante="principal"
+                icono={KeyRound}
                 onClick={function () {
                   void intentar(async function () {
                     const opciones = await opcionesRegistroOperador();
@@ -178,23 +173,21 @@ export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOpe
                   });
                 }}
               >
-                <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
                 Crear una llave de acceso
-              </button>
+              </Boton>
             )}
-            <button
-              type="button"
+            <Boton
               disabled={ocupado}
-              className={CLASES_BOTON_SECUNDARIO}
+              variante="secundario"
+              icono={Smartphone}
               onClick={function () {
                 void intentar(async function () {
                   asignarRegistroTotp(await nuevoTotpOperador());
                 });
               }}
             >
-              <Smartphone size={TAMANO_ICONO.control} aria-hidden="true" />
               Usar una app de autenticación
-            </button>
+            </Boton>
           </>
         )}
         <ErroresApi error={error} />
@@ -207,10 +200,10 @@ export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOpe
     <div className="flex flex-col gap-4">
       <p className="text-cuerpo text-texto">Confirma que eres tú con uno de tus factores.</p>
       {passkeys > 0 && passkeysDisponibles() && (
-        <button
-          type="button"
+        <Boton
           disabled={ocupado}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
+          icono={KeyRound}
           onClick={function () {
             void intentar(async function () {
               const opciones = await opcionesPasskeyOperador();
@@ -218,9 +211,8 @@ export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOpe
             });
           }}
         >
-          <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
           Usar mi llave de acceso
-        </button>
+        </Boton>
       )}
       <ErroresApi error={error} />
       {conTotp && !conRecuperacion && (
@@ -245,15 +237,15 @@ export function MfaOperador({ alCompletar, alMostrarCodigos }: PropiedadesMfaOpe
           }}
         />
       ) : (
-        <button
-          type="button"
-          className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}
+        <Boton
+          variante="texto"
+          className="self-start"
           onClick={function () {
             asignarConRecuperacion(true);
           }}
         >
           Usar un código de recuperación
-        </button>
+        </Boton>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import { obtenerFactura } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -247,7 +248,7 @@ describe('PaginaFactura: registrar cobros', function () {
       await usuario.click(within(formulario).getByRole('radio', { name: 'Efectivo' }));
       await usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
 
-      expect(await within(seccion()).findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado(seccion())).toHaveTextContent(
         /Cobro de .*12\.000 en efectivo registrado en la factura #8\. Quedó confirmado a tu nombre y el saldo de la factura ya bajó\./,
       );
       expect(registrarSimulado).toHaveBeenCalledTimes(1);
@@ -278,9 +279,7 @@ describe('PaginaFactura: registrar cobros', function () {
       await usuario.click(within(formulario).getByRole('radio', { name: 'Transferencia' }));
       await usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
 
-      expect(await within(seccion()).findByRole('status')).toHaveTextContent(
-        'Queda pendiente de confirmación.',
-      );
+      expect(await buscarEstado(seccion())).toHaveTextContent('Queda pendiente de confirmación.');
       expect(registrarSimulado.mock.calls[0][1]).toMatchObject({
         monto: 30000,
         medio: 'transferencia',
@@ -314,7 +313,7 @@ describe('PaginaFactura: registrar cobros', function () {
 
       await usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
 
-      await within(seccion()).findByRole('status');
+      await buscarEstado(seccion());
       expect(seccion().textContent).toContain(`Disponible para cobrar${formatearPesos(25000)}`);
     });
 
@@ -348,7 +347,7 @@ describe('PaginaFactura: registrar cobros', function () {
       );
       await usuario.click(within(formulario).getByRole('button', { name: 'Registrar cobro' }));
 
-      expect(await within(seccion()).findByRole('status')).toBeInTheDocument();
+      expect(await buscarEstado(seccion())).toBeInTheDocument();
       expect(registrarSimulado).toHaveBeenCalledTimes(2);
       expect(registrarSimulado.mock.calls[1][1].claveIdempotencia).toBe(
         registrarSimulado.mock.calls[0][1].claveIdempotencia,
@@ -382,7 +381,7 @@ describe('PaginaFactura: registrar cobros', function () {
       expect(await within(formulario).findByRole('alert')).toHaveTextContent(
         'El pago supera lo que falta por cobrar de la factura',
       );
-      expect(within(seccion()).queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado(seccion())).not.toBeInTheDocument();
     });
   });
 

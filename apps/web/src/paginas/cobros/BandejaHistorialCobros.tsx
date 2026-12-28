@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type {
   FiltroHistorialCobros,
   PagoHistorialCobro,
@@ -6,14 +7,11 @@ import type {
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesFinanzas, listarHistorialCobros } from '../../api/finanzas';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -204,15 +202,14 @@ export function BandejaHistorialCobros() {
       <EstadoVacio
         mensaje={`${vista.sinCoincidencias} “${busqueda}”`}
         accion={
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               asignarTexto('');
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Limpiar búsqueda
-          </button>
+          </Boton>
         }
       />
     );
@@ -248,16 +245,16 @@ export function BandejaHistorialCobros() {
           />
         ) : (
           consulta.hasNextPage && (
-            <button
-              type="button"
+            <Boton
               disabled={consulta.isFetchingNextPage}
               onClick={function () {
                 void consulta.fetchNextPage();
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-center`}
+              variante="secundario"
+              className="w-full sm:w-auto sm:self-center"
             >
               {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-            </button>
+            </Boton>
           )
         )}
       </>
@@ -271,9 +268,9 @@ export function BandejaHistorialCobros() {
     >
       <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="titulo-historial-cobros" className="text-subtitulo font-semibold text-texto">
+          <Heading level={2} id="titulo-historial-cobros" className="text-subtitulo font-semibold">
             Historial de cobros
-          </h2>
+          </Heading>
           <p className="text-cuerpo-pequeno text-texto-suave">
             Cada pago registrado en las facturas, del más reciente al más antiguo.
           </p>
@@ -307,7 +304,7 @@ export function BandejaHistorialCobros() {
               return (
                 <label
                   key={opcion.id}
-                  className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 text-cuerpo text-texto has-checked:border-primario has-checked:bg-primario-suave"
+                  className="flex min-h-control items-center gap-3 rounded-md border border-borde px-3 text-cuerpo text-texto has-checked:border-primario has-checked:bg-primario-suave"
                 >
                   <input
                     type="radio"

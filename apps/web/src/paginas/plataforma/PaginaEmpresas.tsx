@@ -1,7 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Plus } from 'lucide-react';
-import { Link } from 'react-router';
 import {
   ESTADOS_OPERATIVOS_EMPRESA,
   LONGITUD_NOMBRE_EMPRESA,
@@ -10,17 +10,14 @@ import {
   type EstadoOperativoEmpresa,
   type FiltroSuscripcion,
 } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesEmpresas, listarEmpresas } from '../../api/empresasPlataforma';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -65,9 +62,9 @@ function porNombre(empresas: EmpresaPlataforma[]): EmpresaPlataforma[] {
 function TarjetaEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
   return (
     <li className="relative flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 focus-within:border-primario hover:border-primario">
-      <h2 className="break-words text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} className="break-words text-cuerpo-destacado font-semibold">
         {empresa.nombre}
-      </h2>
+      </Heading>
       <EtiquetasEmpresa empresa={empresa} />
       <dl className="flex flex-col gap-2">
         <Dato etiqueta="Suscripción">
@@ -77,14 +74,14 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
         <Dato etiqueta="Subdominio">{empresa.subdominio}</Dato>
         <Dato etiqueta="Creada">{formatearFechaHora(empresa.creadoEn)}</Dato>
       </dl>
-      <Link
+      <EnlaceTexto
         to={`${RUTA_EMPRESAS}/${empresa.id}`}
         aria-label={`Gestionar ${empresa.nombre}`}
-        className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario after:absolute after:inset-0 hover:underline"
+        iconoFinal={ChevronRight}
+        className="mt-auto flex min-h-control text-boton after:absolute after:inset-0"
       >
         Gestionar empresa
-        <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-      </Link>
+      </EnlaceTexto>
     </li>
   );
 }
@@ -163,14 +160,13 @@ function ListaEmpresas() {
     <>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Empresas</h1>
+          <Heading level={1}>Empresas</Heading>
           <p className="text-cuerpo text-texto-suave">Empresas registradas en Almacenity.</p>
         </div>
         {permisos.includes(PERMISO_EMPRESAS_CREAR) && (
-          <Link to={RUTA_NUEVA_EMPRESA} className={CLASES_BOTON_PRINCIPAL}>
-            <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
+          <EnlaceBoton to={RUTA_NUEVA_EMPRESA} variante="principal" icono={Plus}>
             Nueva empresa
-          </Link>
+          </EnlaceBoton>
         )}
       </header>
       <div

@@ -1,13 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { LONGITUD_NOMBRE_EMPRESA } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesEmpresas, crearEmpresa } from '../../api/empresasPlataforma';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { SinPermisoEmpresas } from './SinPermisoEmpresas';
 import { CLASES_TARJETA, PERMISO_EMPRESAS_CREAR, RUTA_EMPRESAS } from './textos';
@@ -41,11 +42,10 @@ export function PaginaNuevaEmpresa() {
 
   return (
     <>
-      <Link to={RUTA_EMPRESAS} className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton to={RUTA_EMPRESAS} variante="texto" icono={ArrowLeft} className="self-start">
         Volver a las empresas
-      </Link>
-      <h1 className="text-titulo font-bold text-texto">Nueva empresa</h1>
+      </EnlaceBoton>
+      <Heading level={1}>Nueva empresa</Heading>
       <form
         className={`${CLASES_TARJETA} max-w-2xl`}
         onSubmit={function (evento: FormEvent<HTMLFormElement>) {
@@ -89,9 +89,9 @@ export function PaginaNuevaEmpresa() {
           }}
         />
         <ErroresApi error={creacion.error} />
-        <button type="submit" disabled={creacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={creacion.isPending} variante="principal">
           {creacion.isPending ? 'Creando…' : 'Crear empresa'}
-        </button>
+        </Boton>
       </form>
     </>
   );

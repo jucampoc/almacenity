@@ -1,17 +1,17 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ImageOff, PackageX } from 'lucide-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { FiltroCatalogo, ProductoCatalogo } from '@almacenity/tipos';
+import { BotonFiltro } from '../../componentes/BotonFiltro';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesCatalogo, listarCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
 import { useCarrito } from '../../carrito/useCarrito';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoDesdeCatalogo } from '../../utilidades/navegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
@@ -55,14 +55,15 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
 
   if (producto.varianteId === null) {
     return (
-      <Link
+      <EnlaceBoton
         to={`/catalogo/${producto.id}`}
         state={estado}
         aria-label={`Elegir variante de ${producto.nombre}`}
-        className={`${CLASES_BOTON_SECUNDARIO} w-full`}
+        variante="secundario"
+        className="w-full"
       >
         Elegir
-      </Link>
+      </EnlaceBoton>
     );
   }
   if (producto.agotado) {
@@ -96,14 +97,14 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
 
   return (
     <div className="flex flex-col gap-1">
-      <button
-        type="button"
+      <Boton
         aria-label={`Añadir ${producto.nombre} al carrito`}
         onClick={anadir}
-        className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+        variante="principal"
+        className="w-full"
       >
         Añadir
-      </button>
+      </Boton>
       <span role="status" className="min-h-4 text-center text-cuerpo-pequeno text-exito-texto">
         {aviso}
       </span>
@@ -260,9 +261,9 @@ export function PaginaCatalogo() {
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
         <p className="text-texto-suave">No encontramos productos</p>
         {hayFiltros && (
-          <button type="button" onClick={limpiarFiltros} className={CLASES_BOTON_SECUNDARIO}>
+          <Boton onClick={limpiarFiltros} variante="secundario">
             Limpiar filtros
-          </button>
+          </Boton>
         )}
       </div>
     );
@@ -277,16 +278,16 @@ export function PaginaCatalogo() {
           })}
         </ul>
         {consulta.hasNextPage && (
-          <button
-            type="button"
+          <Boton
             disabled={consulta.isFetchingNextPage}
             onClick={function () {
               void consulta.fetchNextPage();
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+            variante="secundario"
+            className="self-center"
           >
             {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </button>
+          </Boton>
         )}
       </>
     );
@@ -294,7 +295,7 @@ export function PaginaCatalogo() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Catálogo</h1>
+      <Heading level={1}>Catálogo</Heading>
       <section
         aria-label="Filtros del catálogo"
         className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
@@ -311,7 +312,7 @@ export function PaginaCatalogo() {
             }}
             className={`${CLASES_CONTROL} md:max-w-xl md:flex-1`}
           />
-          <label className="flex min-h-12 items-center gap-2 self-start text-cuerpo-pequeno text-texto md:self-auto">
+          <label className="flex min-h-control items-center gap-2 self-start text-cuerpo-pequeno text-texto md:self-auto">
             <input
               type="checkbox"
               role="switch"
@@ -333,24 +334,17 @@ export function PaginaCatalogo() {
             function (categoria) {
               const seleccionada = categoria.id === categoriaId;
               return (
-                <button
+                <BotonFiltro
                   key={categoria.id ?? 'todas'}
-                  type="button"
-                  aria-pressed={seleccionada}
-                  onClick={function () {
+                  etiqueta={categoria.nombre}
+                  seleccionado={seleccionada}
+                  alElegir={function () {
                     actualizarParametro(
                       PARAMETRO_CATEGORIA,
                       categoria.id === undefined ? '' : String(categoria.id),
                     );
                   }}
-                  className={
-                    seleccionada
-                      ? 'min-h-12 shrink-0 rounded-full border-[1.5px] border-primario-hover bg-primario-suave px-4 text-cuerpo-pequeno font-semibold text-on-primario-suave'
-                      : 'min-h-12 shrink-0 rounded-full border-[1.5px] border-borde-interactivo bg-superficie px-4 text-cuerpo-pequeno font-medium text-texto'
-                  }
-                >
-                  {categoria.nombre}
-                </button>
+                />
               );
             },
           )}

@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { LONGITUD_MOTIVO_SOPORTE } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesSoporte,
   obtenerMfaOperador,
@@ -13,12 +15,9 @@ import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { passkeysDisponibles, usarPasskey } from '../../componentes/mfa/webauthn';
 import { errorDeFactor } from './factores';
 
@@ -86,9 +85,9 @@ export function FormularioDecision<T extends string>({
       aria-labelledby="titulo-decision"
       className="flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6"
     >
-      <h2 id="titulo-decision" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-decision" className="text-subtitulo font-semibold">
         {titulo}
-      </h2>
+      </Heading>
       <form
         className="flex flex-col gap-4"
         onSubmit={function (evento: FormEvent<HTMLFormElement>) {
@@ -104,7 +103,7 @@ export function FormularioDecision<T extends string>({
             return (
               <label
                 key={opcion.valor}
-                className="flex min-h-12 items-start gap-3 rounded-md border border-borde p-3 has-checked:border-primario has-checked:bg-primario-suave"
+                className="flex min-h-control items-start gap-3 rounded-md border border-borde p-3 has-checked:border-primario has-checked:bg-primario-suave"
               >
                 <input
                   type="radio"
@@ -152,17 +151,16 @@ export function FormularioDecision<T extends string>({
         </p>
         <ErroresApi error={registro.error ?? factores.error} />
         {conPasskey && (
-          <button
-            type="button"
+          <Boton
             disabled={!listo || registro.isPending}
             onClick={function () {
               registro.mutate('passkey');
             }}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
+            icono={KeyRound}
           >
-            <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
             Confirmar con mi llave de acceso
-          </button>
+          </Boton>
         )}
         {conTotp && (
           <>
@@ -178,13 +176,13 @@ export function FormularioDecision<T extends string>({
                 asignarCodigo(evento.target.value);
               }}
             />
-            <button
+            <Boton
               type="submit"
               disabled={!listo || codigo.trim() === '' || registro.isPending}
-              className={conPasskey ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL}
+              variante={conPasskey ? 'secundario' : 'principal'}
             >
               {registro.isPending ? 'Registrando…' : 'Confirmar con el código'}
-            </button>
+            </Boton>
           </>
         )}
       </form>

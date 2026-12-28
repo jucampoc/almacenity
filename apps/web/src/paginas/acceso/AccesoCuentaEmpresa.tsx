@@ -1,13 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AceptacionesAcceso, TextoLegal } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
 import { PasoAceptaciones } from '../../componentes/cuentas/PasoAceptaciones';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import {
   RUTA_INICIO,
   RUTA_OLVIDE_CONTRASENA,
@@ -101,7 +103,7 @@ export function AccesoCuentaEmpresa() {
       <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-borde bg-superficie p-6">
           <LogoPortada />
-          <h1 className="text-titulo font-bold text-texto">Términos y tratamiento de datos</h1>
+          <Heading level={1}>Términos y tratamiento de datos</Heading>
           <PasoAceptaciones
             key={JSON.stringify(textos)}
             textos={textos}
@@ -121,9 +123,9 @@ export function AccesoCuentaEmpresa() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-fondo px-4 py-8">
       <div className="w-full max-w-sm rounded-lg border border-borde bg-superficie p-6">
-        <h1 className="mb-6 flex justify-center">
+        <Heading level={1} className="mb-6 flex justify-center">
           <LogoPortada />
-        </h1>
+        </Heading>
         {estado?.aviso && (
           <div className="mb-4">
             <AvisoExito mensaje={estado.aviso} />
@@ -173,21 +175,22 @@ export function AccesoCuentaEmpresa() {
           {esMaximoSesiones(error) && (
             <p className="text-cuerpo-pequeno text-texto-suave">{AYUDA_MAXIMO_SESIONES}</p>
           )}
-          <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+          <Boton type="submit" disabled={enviando} variante="principal">
             {enviando ? 'Ingresando…' : 'Ingresar'}
-          </button>
+          </Boton>
         </form>
         {!esCorreoDeOperador(identificador) && (
           <div className="mt-4">
             <EntrarConGoogle origen={origen} deshabilitado={enviando} />
           </div>
         )}
-        <Link
+        <EnlaceTexto
           to={RUTA_OLVIDE_CONTRASENA}
-          className="mt-4 flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"
+          subrayado
+          className="mt-4 flex min-h-control justify-center text-cuerpo font-semibold"
         >
           Olvidé mi contraseña
-        </Link>
+        </EnlaceTexto>
         <EnlaceVolverInicio />
       </div>
     </main>

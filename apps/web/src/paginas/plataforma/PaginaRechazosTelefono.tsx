@@ -1,13 +1,21 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesSoporte, listarRechazos } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -48,42 +56,32 @@ function TablaRechazos({ empresaId }: { empresaId: number }) {
   return (
     <>
       <div className="overflow-x-auto rounded-lg border border-borde bg-superficie">
-        <table className="w-full text-left text-cuerpo text-texto">
-          <thead className="border-b border-borde text-cuerpo-pequeno text-texto-suave">
-            <tr>
-              <th scope="col" className="px-4 py-3">
-                Fecha
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Operación
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Huella
-              </th>
-              <th scope="col" className="px-4 py-3">
-                Versión de clave
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table hasHover>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell scope="col">Fecha</TableHeaderCell>
+              <TableHeaderCell scope="col">Operación</TableHeaderCell>
+              <TableHeaderCell scope="col">Huella</TableHeaderCell>
+              <TableHeaderCell scope="col">Versión de clave</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {consulta.data.rechazos.map(function (rechazo) {
               return (
-                <tr key={rechazo.id} className="border-b border-borde last:border-b-0">
-                  <td className="px-4 py-3 whitespace-nowrap">
+                <TableRow key={rechazo.id}>
+                  <TableCell className="whitespace-nowrap">
                     {formatearFechaHora(rechazo.creadoEn)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {TEXTO_OPERACION[rechazo.operacion] ?? rechazo.operacion}
-                  </td>
-                  <td className="px-4 py-3 font-mono" translate="no">
-                    {rechazo.huella ?? 'Sin huella'}
-                  </td>
-                  <td className="px-4 py-3">{rechazo.versionClave ?? '—'}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>{TEXTO_OPERACION[rechazo.operacion] ?? rechazo.operacion}</TableCell>
+                  <TableCell className="font-mono">
+                    <span translate="no">{rechazo.huella ?? 'Sin huella'}</span>
+                  </TableCell>
+                  <TableCell>{rechazo.versionClave ?? '—'}</TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {paginas > 1 && (
         <ControlesPaginacion
@@ -104,7 +102,7 @@ export function PaginaRechazosTelefono() {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Rechazos por teléfono</h1>
+        <Heading level={1}>Rechazos por teléfono</Heading>
         <p className="max-w-3xl text-cuerpo text-texto-suave">
           Intentos de guardar un teléfono que ya estaba en uso. La misma huella en la misma empresa
           y versión de clave indica el mismo número; el número no se guarda.
@@ -129,10 +127,9 @@ export function PaginaRechazosTelefono() {
             asignarTexto(evento.target.value);
           }}
         />
-        <button type="submit" className={CLASES_BOTON_PRINCIPAL}>
-          <Search size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton type="submit" variante="principal" icono={Search}>
           Consultar
-        </button>
+        </Boton>
       </form>
       {empresaId !== null && <TablaRechazos key={empresaId} empresaId={empresaId} />}
     </>

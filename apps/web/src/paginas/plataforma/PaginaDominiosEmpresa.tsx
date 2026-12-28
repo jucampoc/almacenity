@@ -1,12 +1,16 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { ArrowLeft } from 'lucide-react';
+import { useParams } from 'react-router';
 import {
   LONGITUD_DOMINIO_EMPRESA,
   type DominioEmpresa,
   type DominiosDeEmpresa,
 } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesSoporte,
   iniciarDominio,
@@ -19,13 +23,7 @@ import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_AYUDA } from '../../componentes/formulario/estilos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -54,9 +52,9 @@ function NuevoDominio({ empresaId }: { empresaId: number }) {
   });
   return (
     <section aria-labelledby="titulo-nuevo-dominio" className={CLASES_TARJETA}>
-      <h2 id="titulo-nuevo-dominio" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-nuevo-dominio" className="text-subtitulo font-semibold">
         Registrar un dominio
-      </h2>
+      </Heading>
       <form
         className="flex flex-col gap-4"
         onSubmit={function (evento: FormEvent<HTMLFormElement>) {
@@ -83,13 +81,13 @@ function NuevoDominio({ empresaId }: { empresaId: number }) {
           Si ya tenía una verificación sin terminar, la nueva la reemplaza.
         </p>
         <ErroresApi error={inicio.error} />
-        <button
+        <Boton
           type="submit"
           disabled={inicio.isPending || dominio.trim() === ''}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {inicio.isPending ? 'Registrando…' : 'Iniciar verificación'}
-        </button>
+        </Boton>
       </form>
     </section>
   );
@@ -130,16 +128,16 @@ function Verificacion({
         </Dato>
       </dl>
       <ErroresApi error={verificacion.error} />
-      <button
-        type="button"
+      <Boton
         disabled={!consultaDisponible || verificacion.isPending}
         onClick={function () {
           verificacion.mutate();
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+        variante="secundario"
+        className="self-start"
       >
         {verificacion.isPending ? 'Consultando el DNS…' : 'Comprobar en el DNS'}
-      </button>
+      </Boton>
     </div>
   );
 }
@@ -154,9 +152,9 @@ function TarjetaDominio({ dominio, consultaDisponible, alRetirar }: PropiedadesT
   return (
     <li className={CLASES_TARJETA}>
       <div className="flex flex-wrap items-center gap-3">
-        <h3 className="min-w-0 text-cuerpo-destacado font-semibold break-all text-texto">
+        <Heading level={3} className="min-w-0 text-cuerpo-destacado font-semibold break-all">
           {dominio.dominio}
-        </h3>
+        </Heading>
         <Etiqueta variante={VARIANTE_ESTADO_DOMINIO[dominio.estado]}>
           {TEXTO_ESTADO_DOMINIO[dominio.estado]}
         </Etiqueta>
@@ -184,14 +182,14 @@ function TarjetaDominio({ dominio, consultaDisponible, alRetirar }: PropiedadesT
         <Verificacion dominio={dominio} consultaDisponible={consultaDisponible} />
       )}
       {dominio.estado !== 'retirado' && (
-        <button
-          type="button"
+        <Boton
           aria-label={`Retirar ${dominio.dominio}`}
           onClick={alRetirar}
-          className={`${CLASES_BOTON_TEXTO} mt-auto self-start`}
+          variante="texto"
+          className="mt-auto self-start"
         >
           Retirar
-        </button>
+        </Boton>
       )}
     </li>
   );
@@ -209,26 +207,18 @@ function ContenidoDominios({ empresa }: { empresa: DominiosDeEmpresa }) {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold break-words text-texto">
+        <Heading level={1} className="font-bold break-words">
           Dominios de {empresa.nombre}
-        </h1>
+        </Heading>
         <p className="max-w-3xl text-cuerpo text-texto-suave">
           Un dominio verificado demuestra que alguien controla su DNS. No demuestra quién usa un
           buzón ni que un correo de otro dominio sea independiente de la empresa.
         </p>
       </header>
       {!empresa.consultaDisponible && (
-        <p
-          role="status"
-          className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-        >
-          <TriangleAlert
-            size={TAMANO_ICONO.control}
-            className="mt-0.5 shrink-0"
-            aria-hidden="true"
-          />
+        <Aviso role="status" variante="advertencia">
           La consulta al DNS no está configurada: puedes registrar dominios, pero no verificarlos.
-        </p>
+        </Aviso>
       )}
       <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
         <div className="flex flex-col gap-4">
@@ -252,15 +242,15 @@ function ContenidoDominios({ empresa }: { empresa: DominiosDeEmpresa }) {
                   asignarRetirandoId(null);
                 }}
               />
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   asignarRetirandoId(null);
                 }}
-                className={`${CLASES_BOTON_TEXTO} self-start`}
+                variante="texto"
+                className="self-start"
               >
                 Cancelar
-              </button>
+              </Boton>
             </>
           ) : (
             <NuevoDominio empresaId={empresa.id} />
@@ -270,9 +260,9 @@ function ContenidoDominios({ empresa }: { empresa: DominiosDeEmpresa }) {
           aria-labelledby="titulo-dominios"
           className="flex min-w-0 flex-col gap-4 @4xl:col-span-2"
         >
-          <h2 id="titulo-dominios" className="text-subtitulo font-semibold text-texto">
+          <Heading level={2} id="titulo-dominios" className="text-subtitulo font-semibold">
             Dominios e historial
-          </h2>
+          </Heading>
           {verificados === 0 && (
             <p className="text-cuerpo text-texto">
               Sin un dominio verificado, la recuperación central del Administrador único está
@@ -335,13 +325,14 @@ export function PaginaDominiosEmpresa() {
   }
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={RUTA_DOMINIOS}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a los dominios
-      </Link>
+      </EnlaceBoton>
       <ConsultaDominios key={id} empresaId={Number(id)} />
     </>
   );

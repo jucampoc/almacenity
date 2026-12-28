@@ -2,14 +2,11 @@ import type { ClienteFiltroPedidos } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { buscarClientesPedidos, clavesVentas, obtenerClientePedido } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { ESPERA_BUSQUEDA_MS } from '../../pedidos/lineasPedido';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
@@ -19,7 +16,7 @@ const PATRON_NUMERO = /^#?\s*(\d+)$/;
 const MAXIMO_NUMERO = 2147483647;
 const ID_CLIENTE_ACTIVO = 'cliente-activo-pedidos';
 const CLASES_OPCION =
-  'flex min-h-12 w-full items-center gap-2 rounded-sm border border-borde bg-superficie px-3 py-2 text-left break-words text-texto hover:border-borde-interactivo';
+  'flex min-h-control w-full items-center gap-2 rounded-sm border border-borde bg-superficie px-3 py-2 text-left break-words text-texto hover:border-borde-interactivo';
 
 function leerNumeroPedido(texto: string): number | null {
   const coincidencia = PATRON_NUMERO.exec(texto);
@@ -58,15 +55,14 @@ function ResultadosClientes({ busqueda: diferida, alElegir }: PropiedadesResulta
     return (
       <div className="flex flex-col items-start gap-2">
         <ErroresApi error={consulta.error} />
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             void consulta.refetch();
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Reintentar
-        </button>
+        </Boton>
       </div>
     );
   }
@@ -219,27 +215,25 @@ export function SelectorClientePedido({
           {estadoCliente}
           <div className="ml-auto flex flex-wrap gap-2">
             {errorCliente && texto === null && (
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   void consultaCliente.refetch();
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
               >
                 Reintentar
-              </button>
+              </Boton>
             )}
             {conCliente && (
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   asignarTexto(null);
                   alCambiar(undefined);
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
               >
                 Quitar cliente
-              </button>
+              </Boton>
             )}
           </div>
         </div>

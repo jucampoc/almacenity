@@ -1,9 +1,8 @@
 import type { PedidoEntrega } from '@almacenity/tipos';
 import { CircleCheck, Truck } from 'lucide-react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { entregarPedido, iniciarEntrega } from '../../api/ventas';
 import { DeslizarParaConfirmar } from '../../componentes/DeslizarParaConfirmar';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useEnvioDeslizable } from '../../utilidades/useEnvioDeslizable';
 
 export type AccionEntrega = 'iniciar' | 'entregar';
@@ -71,17 +70,17 @@ export function AccionesEntrega({ pedido, alCompletar, alFallar }: PropiedadesAc
   }
 
   return (
-    <button
-      type="button"
+    <Boton
       disabled={mutacion.isPending}
       aria-label={`${textos.boton} pedido #${pedido.numero}`}
       onClick={function () {
         ejecutar(accion);
       }}
-      className={`${CLASES_BOTON_PRINCIPAL} w-full`}
+      variante="principal"
+      icono={Icono}
+      className="w-full"
     >
-      <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
       {mutacion.isPending ? textos.enviando : textos.boton}
-    </button>
+    </Boton>
   );
 }

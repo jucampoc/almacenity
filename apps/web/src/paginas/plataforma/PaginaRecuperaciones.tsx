@@ -1,14 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { ESTADOS_RECUPERACION, type EstadoRecuperacion } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesSoporte, listarRecuperaciones } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -76,9 +77,9 @@ export function PaginaRecuperaciones() {
                 className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-cuerpo-destacado font-semibold text-texto">
+                  <Heading level={2} className="text-cuerpo-destacado font-semibold">
                     Solicitud {solicitud.id}
-                  </h2>
+                  </Heading>
                   <Etiqueta variante={VARIANTE_ESTADO_RECUPERACION[solicitud.estado]}>
                     {TEXTO_ESTADO_RECUPERACION[solicitud.estado]}
                   </Etiqueta>
@@ -92,14 +93,14 @@ export function PaginaRecuperaciones() {
                 <p className="text-cuerpo-pequeno text-texto-suave">
                   {formatearFechaHora(solicitud.demostradaEn)}
                 </p>
-                <Link
+                <EnlaceTexto
                   to={`${RUTA_RECUPERACIONES}/${solicitud.id}`}
                   aria-label={`Ver la solicitud ${solicitud.id}`}
-                  className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+                  iconoFinal={ChevronRight}
+                  className="mt-auto flex min-h-control text-boton"
                 >
                   Ver solicitud
-                  <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-                </Link>
+                </EnlaceTexto>
               </li>
             );
           })}
@@ -122,7 +123,7 @@ export function PaginaRecuperaciones() {
     <>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Recuperación de cuentas</h1>
+          <Heading level={1}>Recuperación de cuentas</Heading>
           <p className="text-cuerpo text-texto-suave">
             Personal que perdió el acceso y ya demostró sus pruebas. Cada solicitud la aprueban dos
             personas distintas.

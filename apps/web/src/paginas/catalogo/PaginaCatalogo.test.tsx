@@ -13,6 +13,7 @@ import {
 } from '../../pruebas/catalogo';
 import { crearPerfil } from '../../pruebas/sesion';
 import { guardarEmpresaPestana } from '../../sesion/almacenamiento';
+import { varianteDeEtiqueta } from '../../pruebas/consultas';
 
 vi.mock('../../api/catalogo', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/catalogo')>();
@@ -149,7 +150,7 @@ describe('PaginaCatalogo', function () {
       renderizarComo(null, '/catalogo');
 
       const olla = await screen.findByRole('link', { name: 'Olla de aluminio 20 cm' });
-      expect(within(olla).getByText('Agotado')).toHaveClass('bg-error-suave');
+      expect(varianteDeEtiqueta(within(olla).getByText('Agotado'))).toBe('red');
       expect(within(olla).queryByText(/Disponible/)).not.toBeInTheDocument();
       expect(within(olla).getByRole('img', { name: 'Olla de aluminio 20 cm' })).toHaveClass(
         'opacity-50',

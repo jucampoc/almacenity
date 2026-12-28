@@ -1,16 +1,16 @@
 import type { DetalleDevolucion } from '@almacenity/tipos';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck, Undo2 } from 'lucide-react';
+import { CircleAlert, Undo2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { invalidarListasVentas, registrarDevolucion } from '../../api/ventas';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ERROR_CAMPO,
   CLASES_ETIQUETA,
@@ -115,29 +115,26 @@ export function RegistroDevolucion({ numeroPedido, linea, ayuda }: PropiedadesRe
     return (
       <div className="flex flex-col items-start gap-2">
         {creada && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center gap-2 rounded-md bg-exito-suave px-4 py-3 text-cuerpo text-exito-texto"
-          >
-            <CircleCheck size={TAMANO_ICONO.control} className="shrink-0" aria-hidden="true" />
-            <span>Devolución #{creada.id} registrada como pendiente.</span>
-            <Link to={rutaDevolucion(creada.id)} className="font-semibold underline">
-              Ver devolución #{creada.id}
-            </Link>
-          </div>
+          <Aviso role="status" variante="exito">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>Devolución #{creada.id} registrada como pendiente.</span>
+              <EnlaceTexto to={rutaDevolucion(creada.id)} subrayado className="font-semibold">
+                Ver devolución #{creada.id}
+              </EnlaceTexto>
+            </div>
+          </Aviso>
         )}
         {linea.cantidad < 1 ? (
           <p className={CLASES_AYUDA}>Sin unidades disponibles para devolver</p>
         ) : (
-          <button
-            type="button"
+          <Boton
             onClick={abrir}
             aria-label={`Registrar devolución de ${nombre}`}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
+            icono={Undo2}
           >
-            <Undo2 size={TAMANO_ICONO.control} aria-hidden="true" />
             Registrar devolución
-          </button>
+          </Boton>
         )}
       </div>
     );
@@ -193,17 +190,12 @@ export function RegistroDevolucion({ numeroPedido, linea, ayuda }: PropiedadesRe
       </div>
       <ErroresApi error={mutacion.error} />
       <div className="flex flex-wrap gap-3">
-        <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={mutacion.isPending} variante="principal">
           {mutacion.isPending ? 'Registrando…' : 'Registrar devolución'}
-        </button>
-        <button
-          type="button"
-          disabled={mutacion.isPending}
-          onClick={cerrar}
-          className={CLASES_BOTON_SECUNDARIO}
-        >
+        </Boton>
+        <Boton disabled={mutacion.isPending} onClick={cerrar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );

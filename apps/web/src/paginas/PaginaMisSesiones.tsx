@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, MonitorSmartphone } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import type { SesionPropia } from '@almacenity/tipos';
+import { Boton } from '../componentes/formulario/Boton';
 import {
   cerrarOtrasSesiones,
   cerrarSesionPropia,
@@ -12,7 +14,6 @@ import { AvisoExito } from '../componentes/AvisoExito';
 import { Etiqueta } from '../componentes/Etiqueta';
 import { MensajeError } from '../componentes/MensajeError';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../componentes/iconos';
 import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { useSesion } from '../sesion/useSesion';
@@ -58,16 +59,16 @@ function TarjetaSesion({
           <dd className="text-texto">{formatearFechaHora(sesion.venceEn)}</dd>
         </div>
       </dl>
-      <button
-        type="button"
+      <Boton
         disabled={cerrando}
         onClick={alCerrar}
         aria-label={`Cerrar la sesión de ${titulo}${sesion.actual ? ' (esta sesión)' : ''}`}
-        className={`${CLASES_BOTON_TEXTO} mt-auto -ml-2 self-start`}
+        variante="texto"
+        icono={LogOut}
+        className="mt-auto -ml-3 self-start"
       >
-        <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
         Cerrar
-      </button>
+      </Boton>
     </li>
   );
 }
@@ -132,17 +133,16 @@ export function PaginaMisSesiones() {
               : `Tienes ${consulta.data.length} sesiones abiertas en esta empresa.`}{' '}
             Puedes tener hasta 5.
           </p>
-          <button
-            type="button"
+          <Boton
             disabled={otras === 0 || cierreOtras.isPending}
             onClick={function () {
               cierreOtras.mutate();
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
+            icono={LogOut}
           >
-            <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
             Cerrar las demás
-          </button>
+          </Boton>
         </div>
         {cierreOtras.isSuccess && (
           <AvisoExito
@@ -175,7 +175,7 @@ export function PaginaMisSesiones() {
   return (
     <div className="@container flex w-full flex-col gap-4 md:gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Mis sesiones</h1>
+        <Heading level={1}>Mis sesiones</Heading>
         <p className="text-cuerpo text-texto-suave">
           Dispositivos donde tu cuenta está abierta en esta empresa. Cada sesión se cierra sola tras
           60 minutos sin uso o 12 horas.

@@ -15,6 +15,7 @@ import { ProveedorCarrito } from '../../carrito/ProveedorCarrito';
 import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { rutas } from '../../rutas/enrutador';
 import { ContextoSesion } from '../../sesion/contexto';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -133,7 +134,7 @@ describe('PaginaDevolucion: adjuntar fotos', function () {
       ).toHaveAttribute('src', URL_FOTO);
       expect(subirSimulado).toHaveBeenCalledTimes(1);
       expect(subirSimulado).toHaveBeenCalledWith(31, archivo);
-      expect(screen.getByRole('status')).toHaveTextContent('Foto agregada a la devolución');
+      expect(obtenerEstado()).toHaveTextContent('Foto agregada a la devolución');
       expect(within(seccionFotos()).queryByText('Sin fotos')).not.toBeInTheDocument();
       expect(clienteConsultas.getQueryData(clavesVentas.devolucion(31))).toEqual(CON_FOTO);
       expect(obtenerSimulado).toHaveBeenCalledTimes(1);

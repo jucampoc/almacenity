@@ -10,6 +10,7 @@ import { ErrorApi } from '../../api/cliente';
 import { obtenerDespachoEntregas, obtenerTableroEntregas } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -193,7 +194,7 @@ describe('PaginaEntregas', function () {
       expect(mapas).toHaveAttribute('target', '_blank');
       expect(mapas).toHaveAttribute('rel', 'noreferrer');
       for (const enlace of [llamar, mapas]) {
-        expect(enlace.className).toContain('min-h-12');
+        expect(enlace.className).toContain('min-h-control');
       }
       expect(
         within(tarjeta(22)).getByRole('link', { name: 'Llamar a Miscelánea Don Pepe' }),
@@ -206,7 +207,7 @@ describe('PaginaEntregas', function () {
       obtenerSimulado.mockReturnValue(new Promise(function () {}));
       await abrir();
 
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando entregas…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando entregas…');
       expect(screen.queryByRole('region', { name: /^Mis entregas/ })).not.toBeInTheDocument();
     });
 

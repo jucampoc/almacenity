@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type {
   CuotaFacturaConEstado,
   DetallePedidoCliente,
@@ -7,16 +8,15 @@ import type {
   PlanCuotasConEstado,
 } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Calendar, CircleX, PackageX, Pencil, ShoppingCart } from 'lucide-react';
-import { Link, useLocation, useParams } from 'react-router';
+import { ArrowLeft, Calendar, PackageX, Pencil, ShoppingCart } from 'lucide-react';
+import { useLocation, useParams } from 'react-router';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { cancelarMiPedido, clavesVentas, editarMiPedido, obtenerMiPedido } from '../../api/ventas';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { nombreLineaCarrito } from '../../carrito/lineas';
@@ -39,8 +39,6 @@ import { ESTADOS_CUOTA_ETIQUETA } from '../facturas/estados';
 import { RUTA_MIS_PEDIDOS, leerBusquedaMisPedidos } from './navegacion';
 
 const ESTADO_NO_ENCONTRADO = 404;
-const CLASES_ENLACE_VOLVER =
-  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline';
 
 const FORMAS_PAGO: Record<FormaPago, string> = {
   contado: 'Contado',
@@ -79,7 +77,7 @@ function LineaTiempo({ estado }: { estado: EstadoPedido }) {
             className="flex items-center gap-3"
           >
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[1.5px] ${CLASES_ICONO_PASO[situacion]}`}
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${CLASES_ICONO_PASO[situacion]}`}
             >
               <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
             </span>
@@ -100,7 +98,9 @@ function SeccionFactura({ factura }: { factura: FacturaPedidoCliente | null }) {
       aria-label="Factura"
       className="flex flex-col gap-2 rounded-lg border border-borde bg-superficie p-4"
     >
-      <h2 className="text-subtitulo font-semibold text-texto">Factura</h2>
+      <Heading level={2} className="text-subtitulo font-semibold">
+        Factura
+      </Heading>
       {factura ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-cuerpo">
           <dt className="text-texto-suave">Número</dt>
@@ -161,9 +161,9 @@ function CuotasDelPedido({ plan }: { plan: PlanCuotasConEstado }) {
       aria-labelledby="titulo-cuotas-pedido"
       className="@container flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
-      <h2 id="titulo-cuotas-pedido" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-cuotas-pedido" className="text-subtitulo font-semibold">
         Cuotas
-      </h2>
+      </Heading>
       {proxima ? (
         <section
           aria-label="Próxima cuota"
@@ -289,11 +289,7 @@ function LineasDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
 function AvisoCancelado({ pedido }: { pedido: DetallePedidoCliente }) {
   const cancelacion = pedido.cancelacion;
   return (
-    <div
-      role="status"
-      className="flex gap-2 rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-    >
-      <CircleX size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="status" variante="error">
       <div className="flex flex-col gap-1">
         <p className="font-semibold">Este pedido fue cancelado</p>
         {cancelacion && (
@@ -306,7 +302,7 @@ function AvisoCancelado({ pedido }: { pedido: DetallePedidoCliente }) {
         )}
         {cancelacion?.motivo && <p>Motivo: {cancelacion.motivo}</p>}
       </div>
-    </div>
+    </Aviso>
   );
 }
 
@@ -317,7 +313,7 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-titulo font-bold text-texto">Pedido #{pedido.numero}</h1>
+        <Heading level={1}>Pedido #{pedido.numero}</Heading>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-cuerpo-pequeno text-texto-suave">
             {formatearFecha(pedido.fecha)}
@@ -350,10 +346,9 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
           {pedido.factura && pedido.planCuotas && <CuotasDelPedido plan={pedido.planCuotas} />}
           {pendiente ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <button type="button" onClick={gestion.editar} className={CLASES_BOTON_SECUNDARIO}>
-                <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
+              <Boton onClick={gestion.editar} variante="secundario" icono={Pencil}>
                 Editar pedido
-              </button>
+              </Boton>
               <ConfirmarCancelacion
                 motivoObligatorio={false}
                 alConfirmar={function (motivo) {
@@ -371,17 +366,16 @@ function DetalleDelPedido({ pedido }: { pedido: DetallePedidoCliente }) {
               Este pedido ya no se puede modificar.
             </p>
           )}
-          <button
-            type="button"
+          <Boton
             disabled={agregando}
             onClick={function () {
               void volverAPedir(pedido);
             }}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
+            icono={ShoppingCart}
           >
-            <ShoppingCart size={TAMANO_ICONO.control} aria-hidden="true" />
             {agregando ? 'Agregando…' : 'Volver a pedir'}
-          </button>
+          </Boton>
         </>
       )}
     </>
@@ -417,10 +411,12 @@ export function PaginaMiPedido() {
     contenido = (
       <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
         <PackageX size={TAMANO_ICONO.vacio} className="text-texto-suave" aria-hidden="true" />
-        <h1 className="text-subtitulo font-semibold text-texto">No encontramos este pedido</h1>
-        <Link to={RUTA_MIS_PEDIDOS} className={CLASES_BOTON_PRINCIPAL}>
+        <Heading level={1} className="text-subtitulo font-semibold">
+          No encontramos este pedido
+        </Heading>
+        <EnlaceBoton to={RUTA_MIS_PEDIDOS} variante="principal">
           Ir a mis pedidos
-        </Link>
+        </EnlaceBoton>
       </div>
     );
   } else if (consulta.isError) {
@@ -438,10 +434,9 @@ export function PaginaMiPedido() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={rutaVolver} className={CLASES_ENLACE_VOLVER}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton to={rutaVolver} variante="texto" icono={ArrowLeft} className="-ml-3 self-start">
         Volver a mis pedidos
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </div>
   );

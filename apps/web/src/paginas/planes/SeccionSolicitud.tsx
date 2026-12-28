@@ -1,11 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { CONTACTO_COMERCIAL } from '../portada/contenido';
 import { ETIQUETAS_MODALIDAD, MODALIDADES, type Modalidad } from './calculos';
 import { PLANES, type ClavePlan } from './planes';
@@ -65,9 +63,14 @@ export function SeccionSolicitud({
     >
       <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-12 md:px-6 lg:grid-cols-5 lg:gap-16 lg:py-20">
         <div data-entrada className="flex flex-col gap-4 lg:col-span-2">
-          <h2 id="titulo-solicitar" className="text-titulo lg:text-titulo-grande">
+          <Heading
+            level={2}
+            color="inherit"
+            id="titulo-solicitar"
+            className="text-titulo lg:text-titulo-grande"
+          >
             Pide información sobre los planes
-          </h2>
+          </Heading>
           <p className="max-w-prose text-cuerpo-destacado">
             Esta solicitud no es una contratación y no genera ningún cobro.
           </p>
@@ -163,9 +166,9 @@ export function SeccionSolicitud({
                 className={CLASES_CONTROL}
               />
             </div>
-            <button type="submit" className={`${CLASES_BOTON_PRINCIPAL} md:col-span-2`}>
+            <Boton type="submit" variante="principal" className="md:col-span-2">
               Preparar mensaje
-            </button>
+            </Boton>
           </form>
           {preparada && (
             <SolicitudPreparada

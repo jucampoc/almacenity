@@ -1,7 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesVentas, crearPedidoCliente } from '../../api/ventas';
 import {
   describirCambio,
@@ -14,11 +18,6 @@ import { useCompraCentral } from '../../carrito/useCompraCentral';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCarrito } from '../../carrito/useCarrito';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import { AvisoConflicto } from '../../componentes/pedidos/AvisoConflicto';
@@ -174,22 +173,22 @@ function FormularioConfirmacion() {
   if (disponibles.length === 0 && !revalidando) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
-        <h1 className="text-titulo font-bold text-texto">Confirmar pedido</h1>
+        <Heading level={1}>Confirmar pedido</Heading>
         {conflicto && (
           <AvisoConflicto conflicto={conflicto} indicacion={indicacionConflicto(conflicto)} />
         )}
         <ErroresApi error={error} />
         <p className="text-texto-suave">No hay productos disponibles para pedir</p>
-        <Link to={RUTA_CARRITO} className={CLASES_BOTON_PRINCIPAL}>
+        <EnlaceBoton to={RUTA_CARRITO} variante="principal">
           Volver al carrito
-        </Link>
+        </EnlaceBoton>
       </div>
     );
   }
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Confirmar pedido</h1>
+      <Heading level={1}>Confirmar pedido</Heading>
       {revalidando && (
         <p role="status" className="text-cuerpo-pequeno text-texto-suave">
           Actualizando tu pedido…
@@ -199,10 +198,7 @@ function FormularioConfirmacion() {
         <AvisoConflicto conflicto={conflicto} indicacion={indicacionConflicto(conflicto)} />
       )}
       {cambios.length > 0 && (
-        <div
-          role="status"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           <p className="font-medium">Actualizamos tu pedido:</p>
           <ul className="list-disc pl-5">
             {cambios.map(function (cambio) {
@@ -210,13 +206,10 @@ function FormularioConfirmacion() {
               return <li key={texto}>{texto}</li>;
             })}
           </ul>
-        </div>
+        </Aviso>
       )}
       {excluidas.length > 0 && (
-        <div
-          role="status"
-          className="rounded-md bg-informacion-suave px-4 py-3 text-cuerpo-pequeno text-informacion-texto"
-        >
+        <Aviso role="status" variante="informacion">
           <p className="font-medium">Estos productos no están disponibles y no se incluirán:</p>
           <ul className="list-disc pl-5">
             {excluidas.map(function (linea) {
@@ -224,7 +217,7 @@ function FormularioConfirmacion() {
               return <li key={linea.varianteId}>{nombre}</li>;
             })}
           </ul>
-        </div>
+        </Aviso>
       )}
       <section
         aria-label="Resumen del pedido"
@@ -243,13 +236,17 @@ function FormularioConfirmacion() {
       <CampoNota valor={nota} alCambiar={asignarNota} />
       <ErroresApi error={error} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={enviando || revalidando} className={CLASES_BOTON_PRINCIPAL}>
-          <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton
+          type="submit"
+          disabled={enviando || revalidando}
+          variante="principal"
+          icono={ClipboardList}
+        >
           {enviando ? 'Enviando…' : 'Confirmar pedido'}
-        </button>
-        <Link to={RUTA_CARRITO} className={`${CLASES_BOTON_SECUNDARIO} text-center`}>
+        </Boton>
+        <EnlaceBoton to={RUTA_CARRITO} variante="secundario">
           Volver al carrito
-        </Link>
+        </EnlaceBoton>
       </div>
     </form>
   );

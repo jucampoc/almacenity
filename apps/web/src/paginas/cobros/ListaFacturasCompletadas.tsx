@@ -1,9 +1,10 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FacturaCompletada } from '@almacenity/tipos';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesFinanzas, listarFacturasCompletadas } from '../../api/finanzas';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
@@ -20,9 +21,9 @@ function TarjetaCompletada({ factura }: { factura: FacturaCompletada }) {
       className="flex min-w-0 flex-col gap-2 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-cuerpo-pequeno font-semibold text-texto-suave">
+        <Heading level={3} className="text-cuerpo-pequeno font-semibold text-texto-suave">
           Factura #{factura.numero}
-        </h3>
+        </Heading>
         <p className="break-words text-cuerpo-destacado font-semibold text-texto">
           {factura.cliente.nombre}
         </p>
@@ -95,9 +96,9 @@ export function ListaFacturasCompletadas({
       <EstadoVacio
         mensaje={`Ninguna factura completada coincide con “${busqueda}”`}
         accion={
-          <button type="button" onClick={alLimpiarBusqueda} className={CLASES_BOTON_SECUNDARIO}>
+          <Boton onClick={alLimpiarBusqueda} variante="secundario">
             Limpiar búsqueda
-          </button>
+          </Boton>
         }
       />
     );
@@ -124,16 +125,16 @@ export function ListaFacturasCompletadas({
           />
         ) : (
           consulta.hasNextPage && (
-            <button
-              type="button"
+            <Boton
               disabled={consulta.isFetchingNextPage}
               onClick={function () {
                 void consulta.fetchNextPage();
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-center`}
+              variante="secundario"
+              className="w-full sm:w-auto sm:self-center"
             >
               {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-            </button>
+            </Boton>
           )
         )}
       </>

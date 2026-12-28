@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FiltroReporteVentas, ReporteProductos } from '@almacenity/tipos';
 import { GraficaBarras } from '../../componentes/graficas/GraficaBarras';
 import { formatearPesos } from '../../utilidades/formato';
@@ -26,57 +35,55 @@ function RankingProductos({ reporte, rango }: { reporte: ReporteProductos; rango
         unidad="Unidades entregadas"
         datos={barrasProductos(reporte.productos.slice(0, PRODUCTOS_EN_GRAFICA))}
       />
-      <div className="overflow-x-auto">
-        <table className="w-full rounded-lg border border-borde bg-superficie text-left text-cuerpo-pequeno">
+      <div className="overflow-x-auto rounded-lg border border-borde bg-superficie">
+        <Table hasHover>
           <caption className="pb-2 text-left text-cuerpo-destacado font-semibold text-texto">
             Ranking de productos
           </caption>
-          <thead className="bg-fondo text-texto-suave">
-            <tr>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell scope="col" className="text-right">
                 #
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                Producto
-              </th>
-              <th scope="col" className="px-4 py-3 font-medium">
-                Variante
-              </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              </TableHeaderCell>
+              <TableHeaderCell scope="col">Producto</TableHeaderCell>
+              <TableHeaderCell scope="col">Variante</TableHeaderCell>
+              <TableHeaderCell scope="col" className="text-right">
                 Unidades entregadas
-              </th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">
+              </TableHeaderCell>
+              <TableHeaderCell scope="col" className="text-right">
                 Ventas brutas
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {reporte.productos.map(function (fila) {
               return (
-                <tr key={fila.posicion} className="border-t border-borde">
-                  <td className="px-4 py-3 text-right text-texto tabular-nums">{fila.posicion}</td>
-                  <th scope="row" className="px-4 py-3 font-normal text-texto">
+                <TableRow key={fila.posicion}>
+                  <TableCell className="text-right text-texto tabular-nums">
+                    {fila.posicion}
+                  </TableCell>
+                  <TableHeaderCell scope="row" className="font-normal text-texto">
                     <span className="block">{fila.producto.nombre}</span>
                     <span className="block text-texto-suave">{fila.producto.codigo}</span>
-                  </th>
-                  <td className="px-4 py-3 text-texto">
+                  </TableHeaderCell>
+                  <TableCell className="text-texto">
                     {fila.variante ? (
                       fila.variante.nombre
                     ) : (
                       <span className="text-texto-suave">{SIN_VARIANTE}</span>
                     )}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap text-texto tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap text-texto tabular-nums">
                     {formatearUnidades(fila.unidadesEntregadas)}
-                  </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap text-texto tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap text-texto tabular-nums">
                     {formatearPesos(fila.ventasBrutas)}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               );
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {reporte.total > reporte.productos.length && (
         <p className="text-cuerpo-pequeno text-texto-suave">
@@ -92,9 +99,9 @@ export function InformeProductos({ filtro, habilitado }: PropiedadesInforme) {
   const consulta = useReporteProductos(filtro, habilitado);
   return (
     <section aria-labelledby="titulo-productos" className="flex flex-col gap-4">
-      <h2 id="titulo-productos" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-productos" className="text-subtitulo font-semibold">
         Productos más entregados
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Unidades entregadas en pedidos entregados durante el período, según la fecha de entrega. No
         descuenta devoluciones. Las ventas brutas usan el precio de cada pedido.

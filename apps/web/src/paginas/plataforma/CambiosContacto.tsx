@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { AutorCambioContacto, CambioContactoReclamo } from '@almacenity/tipos';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { formatearFechaHora } from '../../utilidades/fechas';
@@ -15,9 +16,9 @@ export function CambiosContacto({ cambios }: { cambios: CambioContactoReclamo[] 
   }
   return (
     <section aria-labelledby="titulo-cambios-contacto" className={CLASES_TARJETA}>
-      <h2 id="titulo-cambios-contacto" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-cambios-contacto" className="text-subtitulo font-semibold">
         Cambios del correo de contacto
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto-suave">
         Una prueba anterior al último cambio no sirve. Los correos se muestran recortados.
       </p>

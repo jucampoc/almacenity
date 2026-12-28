@@ -1,11 +1,12 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoEmpacado, PedidoPorEmpacar } from '@almacenity/tipos';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesVentas, empacarPedido } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFecha } from '../../utilidades/fechas';
 import { useEnvioDeslizable } from '../../utilidades/useEnvioDeslizable';
 import {
@@ -68,19 +69,19 @@ export function DetalleEmpaque({
       aria-labelledby={idTitulo}
       className="@container flex min-w-0 flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6"
     >
-      <button
-        type="button"
+      <Boton
         onClick={alVolver}
-        className={`${CLASES_BOTON_TEXTO} self-start @4xl/empaque:hidden`}
+        variante="texto"
+        icono={ArrowLeft}
+        className="self-start @4xl/empaque:hidden"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a la cola
-      </button>
+      </Boton>
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 id={idTitulo} className="text-subtitulo font-bold text-texto">
+          <Heading level={2} id={idTitulo} className="text-subtitulo font-bold">
             Pedido #{pedido.numero}
-          </h2>
+          </Heading>
           <span className="text-cuerpo-pequeno text-texto-suave">
             {formatearFecha(pedido.fecha)}
           </span>
@@ -88,10 +89,10 @@ export function DetalleEmpaque({
         <p className="break-words text-cuerpo-destacado text-texto">{pedido.cliente.nombre}</p>
       </header>
       {pedido.nota && (
-        <p className="rounded-md bg-advertencia-suave p-3 text-cuerpo-pequeno break-words text-advertencia-texto">
+        <Aviso variante="advertencia">
           <span className="font-semibold">Indicaciones: </span>
           {pedido.nota}
-        </p>
+        </Aviso>
       )}
       <div className="flex flex-col gap-2">
         <div
@@ -135,17 +136,14 @@ export function DetalleEmpaque({
         })}
       </ul>
       {pendientesServidor.length > 0 ? (
-        <div
-          role="alert"
-          className="rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-        >
+        <Aviso role="alert" variante="error">
           <p className="font-semibold">El servidor indica que faltan productos por empacar:</p>
           <ul className="list-disc pl-5">
             {pendientesServidor.map(function (linea) {
               return <li key={linea.varianteId}>{linea.nombre}</li>;
             })}
           </ul>
-        </div>
+        </Aviso>
       ) : (
         <ErroresApi error={mutacion.error} />
       )}

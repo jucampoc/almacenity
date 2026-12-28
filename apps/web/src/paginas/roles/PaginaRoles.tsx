@@ -1,16 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, Pencil, Plus } from 'lucide-react';
-import { Link } from 'react-router';
 import type { RolEmpresa } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesRoles, listarRoles } from '../../api/roles';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { TAMANO_ICONO } from '../../componentes/iconos';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { ETIQUETAS_CLASE, textoUsuarios } from './textos';
@@ -24,9 +21,9 @@ function TarjetaRol({ rol }: PropiedadesTarjetaRol) {
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">
+        <Heading level={2} className="text-cuerpo-destacado font-semibold">
           {nombreVisibleDelRol(rol)}
-        </h2>
+        </Heading>
         <span className="rounded-full bg-fondo px-3 py-1 text-etiqueta text-texto-suave">
           {ETIQUETAS_CLASE[rol.clase]}
         </span>
@@ -40,14 +37,15 @@ function TarjetaRol({ rol }: PropiedadesTarjetaRol) {
           Rol protegido: no se puede eliminar
         </p>
       )}
-      <Link
+      <EnlaceBoton
         to={`/usuarios/roles/${rol.id}`}
         aria-label={`Editar el rol ${nombreVisibleDelRol(rol)}`}
-        className={`mt-auto ${CLASES_BOTON_SECUNDARIO}`}
+        variante="secundario"
+        icono={Pencil}
+        className="mt-auto"
       >
-        <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
         Editar rol
-      </Link>
+      </EnlaceBoton>
     </li>
   );
 }
@@ -90,20 +88,19 @@ export function PaginaRoles() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Roles</h1>
+          <Heading level={1}>Roles</Heading>
           <p className="max-w-prose text-cuerpo text-texto-suave">
             Cada rol define qué puede hacer quien lo tiene. Los cambios se aplican en la siguiente
             acción de cada usuario.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link to="/usuarios" className={CLASES_BOTON_SECUNDARIO}>
+          <EnlaceBoton to="/usuarios" variante="secundario">
             Ver usuarios
-          </Link>
-          <Link to="/usuarios/roles/nuevo" className={CLASES_BOTON_PRINCIPAL}>
-            <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
+          </EnlaceBoton>
+          <EnlaceBoton to="/usuarios/roles/nuevo" variante="principal" icono={Plus}>
             Crear rol
-          </Link>
+          </EnlaceBoton>
         </div>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}

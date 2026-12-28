@@ -1,6 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { ImagePlus, Tag, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearPesos } from '../../utilidades/formato';
 import { AhorroAnual } from './AhorroAnual';
@@ -73,7 +74,9 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
           className="pointer-events-none absolute -inset-px rounded-lg border border-primario opacity-0 shadow-dialogo"
         />
         <div className="flex flex-col gap-2">
-          <h3 className="text-titulo text-texto">{plan.nombre}</h3>
+          <Heading level={3} className="text-titulo">
+            {plan.nombre}
+          </Heading>
           <p className="text-cuerpo text-texto-suave">{plan.paraQuien}</p>
         </div>
         <div data-cobro className="flex flex-col gap-5">
@@ -101,9 +104,14 @@ export function TarjetaPlan({ plan, modalidad, alSolicitar }: PropiedadesTarjeta
             {FORMATO_CANTIDAD.format(plan.almacenamientoGb)} GB para las fotos de la empresa
           </Limite>
         </ul>
-        <a href="#solicitar" onClick={alSolicitar} className={`${CLASES_BOTON_PRINCIPAL} mt-auto`}>
+        <AnclaBoton
+          href="#solicitar"
+          onClick={alSolicitar}
+          variante="principal"
+          className="mt-auto"
+        >
           Pedir información del plan {plan.nombre}
-        </a>
+        </AnclaBoton>
       </div>
     </li>
   );

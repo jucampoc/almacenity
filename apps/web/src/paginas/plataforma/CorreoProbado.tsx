@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EstadoCorreoCobros } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesEmpresas,
   confirmarPruebaCorreo,
@@ -11,10 +13,6 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { CargandoSoporte } from './CargandoSoporte';
 import { CLASES_TARJETA } from './textos';
 
@@ -33,9 +31,9 @@ function PruebaCorreo({ estado }: { estado: EstadoCorreoCobros }) {
 
   return (
     <section aria-labelledby="titulo-correo-cobros" className={CLASES_TARJETA}>
-      <h2 id="titulo-correo-cobros" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-correo-cobros" className="text-subtitulo font-semibold">
         Probar el correo antes de cobrar
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         No se registran suscripciones ni cobros hasta comprobar que los avisos salen por correo.
       </p>
@@ -53,16 +51,15 @@ function PruebaCorreo({ estado }: { estado: EstadoCorreoCobros }) {
             <AvisoExito mensaje="Enviamos un código a tu correo de operador. Vence en 10 minutos." />
           )}
           <ErroresApi error={envio.error} />
-          <button
-            type="button"
+          <Boton
             disabled={envio.isPending}
             onClick={function () {
               envio.mutate();
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             {envio.isPending ? 'Enviando…' : 'Enviar una prueba a mi correo'}
-          </button>
+          </Boton>
           <form
             className="flex flex-col gap-4"
             onSubmit={function (evento: FormEvent<HTMLFormElement>) {
@@ -82,13 +79,13 @@ function PruebaCorreo({ estado }: { estado: EstadoCorreoCobros }) {
               }}
             />
             <ErroresApi error={confirmacion.error} />
-            <button
+            <Boton
               type="submit"
               disabled={codigo.trim().length !== LONGITUD_CODIGO || confirmacion.isPending}
-              className={CLASES_BOTON_PRINCIPAL}
+              variante="principal"
             >
               {confirmacion.isPending ? 'Confirmando…' : 'Confirmar que llegó'}
-            </button>
+            </Boton>
           </form>
         </>
       )}

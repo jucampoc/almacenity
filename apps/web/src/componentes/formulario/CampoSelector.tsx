@@ -1,7 +1,8 @@
+import { Field } from '@astryxdesign/core/Field';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode, SelectHTMLAttributes } from 'react';
 import { TAMANO_ICONO } from '../iconos';
-import { CLASES_AYUDA, CLASES_CONTROL, CLASES_ETIQUETA } from './estilos';
+import { CLASES_CONTROL } from './estilos';
 
 interface PropiedadesCampoSelector extends SelectHTMLAttributes<HTMLSelectElement> {
   id: string;
@@ -19,30 +20,28 @@ export function CampoSelector({
 }: PropiedadesCampoSelector) {
   const idAyuda = ayuda ? `${id}-ayuda` : undefined;
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={CLASES_ETIQUETA}>
-        {etiqueta}
-      </label>
+    <Field
+      label={etiqueta}
+      inputID={id}
+      description={ayuda}
+      descriptionID={idAyuda}
+      isDisabled={atributos.disabled}
+    >
       <div className="relative">
         <select
           id={id}
           aria-describedby={idAyuda}
-          className={`${CLASES_CONTROL} w-full appearance-none pr-10`}
+          className={`${CLASES_CONTROL} w-full appearance-none pr-8`}
           {...atributos}
         >
           {children}
         </select>
         <ChevronDown
-          size={TAMANO_ICONO.control}
-          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-texto-suave"
+          size={TAMANO_ICONO.etiqueta}
+          className="pointer-events-none absolute top-1/2 right-2 z-1 -translate-y-1/2 text-texto-suave"
           aria-hidden="true"
         />
       </div>
-      {ayuda && (
-        <p id={idAyuda} className={CLASES_AYUDA}>
-          {ayuda}
-        </p>
-      )}
-    </div>
+    </Field>
   );
 }

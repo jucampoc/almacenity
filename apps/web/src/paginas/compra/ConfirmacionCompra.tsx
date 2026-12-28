@@ -1,13 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoCliente, PerfilCompra } from '@almacenity/tipos';
 import { ClipboardList } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { crearPedidoCliente } from '../../api/ventas';
 import { aCentavos } from '../../carrito/lineas';
 import { totalDeCompra, type LineaCompra } from '../../compra/lineasCompra';
 import { CLAVE_IDEMPOTENCIA_COMPRA } from '../../compra/almacenamiento';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { AvisoConflicto } from '../../componentes/pedidos/AvisoConflicto';
 import { CampoNota } from '../../componentes/pedidos/CampoNota';
 import { leerConflicto, type Conflicto } from '../../pedidos/conflictos';
@@ -97,9 +97,9 @@ export function ConfirmacionCompra({
       }}
       className="flex flex-col gap-4"
     >
-      <h2 id="titulo-confirmar" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-confirmar" className="text-subtitulo font-semibold">
         Confirmar pedido
-      </h2>
+      </Heading>
       <section
         aria-label="Datos de entrega"
         className="flex flex-col gap-1 rounded-md border border-borde p-4"
@@ -109,13 +109,9 @@ export function ConfirmacionCompra({
         {perfil.telefono && (
           <span className="text-cuerpo-pequeno text-texto-suave">{perfil.telefono}</span>
         )}
-        <button
-          type="button"
-          onClick={alEditarPerfil}
-          className={`${CLASES_BOTON_TEXTO} self-start`}
-        >
+        <Boton onClick={alEditarPerfil} variante="texto" className="self-start">
           Cambiar datos de entrega
-        </button>
+        </Boton>
       </section>
       {conflicto && (
         <AvisoConflicto
@@ -133,12 +129,11 @@ export function ConfirmacionCompra({
       {pedibles.length === 0 ? (
         <p className="text-texto-suave">No hay productos disponibles para pedir.</p>
       ) : (
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
-          <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton type="submit" disabled={enviando} variante="principal" icono={ClipboardList}>
           {enviando
             ? 'Enviando pedido…'
             : `Confirmar pedido por ${formatearPesos(totalDeCompra(pedibles))}`}
-        </button>
+        </Boton>
       )}
     </form>
   );

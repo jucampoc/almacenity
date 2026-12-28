@@ -1,8 +1,10 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { PackageX, TriangleAlert } from 'lucide-react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { AlertaStock, FiltroAlertas } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   actualizarVariante,
   clavesInventario,
@@ -16,12 +18,7 @@ import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { MiniaturaProducto } from '../../componentes/MiniaturaProducto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearPesos } from '../../utilidades/formato';
 import type { EstadoReposicion, LineaReposicion } from '../../utilidades/navegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
@@ -117,20 +114,12 @@ function EditarMinimo({ alerta, alGuardar, alCancelar }: PropiedadesEditarMinimo
       )}
       <ErroresApi error={mutacion.error} />
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={mutacion.isPending}
-          className={`${CLASES_BOTON_PRINCIPAL} py-2 text-cuerpo-pequeno`}
-        >
+        <Boton type="submit" disabled={mutacion.isPending} variante="principal" tamano="sm">
           {mutacion.isPending ? 'Guardando…' : 'Guardar'}
-        </button>
-        <button
-          type="button"
-          onClick={alCancelar}
-          className={`${CLASES_BOTON_SECUNDARIO} py-2 text-cuerpo-pequeno`}
-        >
+        </Boton>
+        <Boton onClick={alCancelar} variante="secundario" tamano="sm">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -227,26 +216,28 @@ function TarjetaAlerta({ alerta, alReponer, alActualizarMinimo }: PropiedadesTar
           />
         ) : (
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Boton
               onClick={function () {
                 alReponer([alerta]);
               }}
               aria-label={`Reponer ${nombre}`}
-              className={`${CLASES_BOTON_PRINCIPAL} flex-1 py-2 text-cuerpo-pequeno`}
+              variante="principal"
+              tamano="sm"
+              className="flex-1"
             >
               Reponer
-            </button>
-            <button
-              type="button"
+            </Boton>
+            <Boton
               onClick={function () {
                 asignarEditando(true);
               }}
               aria-label={`Editar mínimo de ${nombre}`}
-              className={`${CLASES_BOTON_SECUNDARIO} flex-1 py-2 text-cuerpo-pequeno`}
+              variante="secundario"
+              tamano="sm"
+              className="flex-1"
             >
               Editar mínimo
-            </button>
+            </Boton>
           </div>
         )}
       </div>
@@ -364,7 +355,7 @@ export function PaginaAlertas() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Alertas de stock</h1>
+          <Heading level={1}>Alertas de stock</Heading>
           {consulta.isSuccess && (
             <p className="text-texto-suave">
               {plural(alertas.length, 'alerta', 'alertas')} ·{' '}
@@ -374,15 +365,14 @@ export function PaginaAlertas() {
           )}
         </div>
         {alertas.length > 0 && (
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               reponer(alertas);
             }}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
           >
             Reponer todo
-          </button>
+          </Boton>
         )}
       </div>
 

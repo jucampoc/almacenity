@@ -1,10 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { MAXIMO_NOMBRE_UBICACION, mensajeConflicto } from './administracion';
 
 interface PropiedadesFormularioNombre {
@@ -77,17 +74,13 @@ export function FormularioNombre({
       {children}
       <ErroresApi error={error} />
       <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={guardando || !nombre.trim()}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={guardando || !nombre.trim()} variante="principal">
           {guardando ? textoGuardando : textoBoton}
-        </button>
+        </Boton>
         {alCancelar && (
-          <button type="button" onClick={alCancelar} className={CLASES_BOTON_SECUNDARIO}>
+          <Boton onClick={alCancelar} variante="secundario">
             Cancelar
-          </button>
+          </Boton>
         )}
       </div>
     </form>

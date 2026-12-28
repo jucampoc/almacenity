@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PerfilCompra, TextoPromociones } from '@almacenity/tipos';
-import { TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   confirmarReclamo,
   guardarPerfilCompra,
@@ -10,8 +12,6 @@ import {
 } from '../../api/compra';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CasillaPromociones } from './textosLegales';
 
 interface PropiedadesFormularioPerfil {
@@ -63,9 +63,9 @@ export function FormularioPerfilCompra({
 
   return (
     <section aria-labelledby="titulo-perfil" className="flex flex-col gap-4">
-      <h2 id="titulo-perfil" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-perfil" className="text-subtitulo font-semibold">
         Datos de entrega
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Necesitamos tu nombre y la dirección de entrega antes de confirmar el pedido.
       </p>
@@ -134,13 +134,13 @@ export function FormularioPerfilCompra({
         )}
         <ErroresApi error={error} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+          <Boton type="submit" disabled={enviando} variante="principal">
             {enviando ? 'Guardando…' : 'Guardar y continuar'}
-          </button>
+          </Boton>
           {alCancelar && (
-            <button type="button" onClick={alCancelar} className={CLASES_BOTON_TEXTO}>
+            <Boton onClick={alCancelar} variante="texto">
               Cancelar
-            </button>
+            </Boton>
           )}
         </div>
       </form>
@@ -153,15 +153,15 @@ export function FormularioPerfilCompra({
             }}
           />
         ) : (
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               asignarReclamando(true);
             }}
-            className={`${CLASES_BOTON_TEXTO} self-start`}
+            variante="texto"
+            className="self-start"
           >
             ¿La tienda ya te tenía registrado? Reclamar ese perfil
-          </button>
+          </Boton>
         ))}
     </section>
   );
@@ -225,15 +225,17 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
 
   if (mensaje) {
     return (
-      <div className="flex flex-col gap-3 rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto">
-        <p role="status">{mensaje}</p>
-        <p className="text-cuerpo-pequeno">
-          Para comprar ahora, completa tus datos de entrega arriba.
-        </p>
-        <button type="button" onClick={alCerrar} className={`${CLASES_BOTON_TEXTO} self-start`}>
-          Entendido
-        </button>
-      </div>
+      <Aviso variante="informacion">
+        <div className="flex flex-col gap-3">
+          <p role="status">{mensaje}</p>
+          <p className="text-cuerpo-pequeno">
+            Para comprar ahora, completa tus datos de entrega arriba.
+          </p>
+          <Boton onClick={alCerrar} variante="texto" className="self-start">
+            Entendido
+          </Boton>
+        </div>
+      </Aviso>
     );
   }
 
@@ -244,9 +246,9 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
         className="flex flex-col gap-4 rounded-md border border-borde p-4"
         onSubmit={confirmar}
       >
-        <h3 id="titulo-reclamo" className="text-cuerpo-destacado font-semibold text-texto">
+        <Heading level={3} id="titulo-reclamo" className="text-cuerpo-destacado font-semibold">
           Confirma que el perfil es tuyo
-        </h3>
+        </Heading>
         <p role="status" className="text-cuerpo text-texto">
           {codigoPedido}
         </p>
@@ -266,23 +268,18 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
         />
         <ErroresApi error={error} />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="submit"
-            disabled={enviando || codigo.length !== 6}
-            className={CLASES_BOTON_PRINCIPAL}
-          >
+          <Boton type="submit" disabled={enviando || codigo.length !== 6} variante="principal">
             {enviando ? 'Confirmando…' : 'Vincular el perfil a mi cuenta'}
-          </button>
-          <button
-            type="button"
+          </Boton>
+          <Boton
             onClick={function () {
               asignarCodigoPedido(null);
               asignarError(null);
             }}
-            className={CLASES_BOTON_TEXTO}
+            variante="texto"
           >
             Volver
-          </button>
+          </Boton>
         </div>
       </form>
     );
@@ -295,9 +292,9 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
       className="flex flex-col gap-4 rounded-md border border-borde p-4"
       onSubmit={solicitar}
     >
-      <h3 id="titulo-reclamo" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={3} id="titulo-reclamo" className="text-cuerpo-destacado font-semibold">
         Reclamar un perfil de la tienda
-      </h3>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         {porCorreo
           ? 'Si la tienda guardó un correo de contacto en tu perfil, te enviaremos allí un código para comprobar que es tuyo.'
@@ -321,7 +318,7 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
           asignarContacto(evento.target.value);
         }}
       />
-      <label className="flex min-h-12 items-center gap-2 text-cuerpo text-texto">
+      <label className="flex min-h-control items-center gap-2 text-cuerpo text-texto">
         <input
           type="checkbox"
           name="confirmo"
@@ -336,42 +333,38 @@ function ReclamoPerfil({ alVincular, alCerrar }: PropiedadesReclamo) {
       </label>
       <ErroresApi error={error} />
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={enviando || !confirmo} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={enviando || !confirmo} variante="principal">
           {enviando ? 'Enviando…' : porCorreo ? 'Enviar código' : 'Enviar solicitud'}
-        </button>
-        <button type="button" onClick={alCerrar} className={CLASES_BOTON_TEXTO}>
+        </Boton>
+        <Boton onClick={alCerrar} variante="texto">
           Cancelar
-        </button>
+        </Boton>
       </div>
-      <button
-        type="button"
+      <Boton
         onClick={function () {
           asignarMedio(porCorreo ? 'telefono' : 'correo');
           asignarContacto('');
           asignarError(null);
         }}
-        className={`${CLASES_BOTON_TEXTO} self-start`}
+        variante="texto"
+        className="self-start"
       >
         {porCorreo ? 'La tienda solo tiene mi teléfono' : 'La tienda tiene mi correo'}
-      </button>
+      </Boton>
     </form>
   );
 }
 
 export function AvisoPerfilInactivo() {
   return (
-    <div
-      role="alert"
-      className="flex gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto"
-    >
-      <TriangleAlert size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="alert" variante="advertencia">
       <div className="flex flex-col gap-2">
         <p className="font-semibold">Tu perfil de cliente en esta tienda está inactivo</p>
         <p>No puede hacer pedidos nuevos. Tus pedidos anteriores siguen disponibles.</p>
-        <Link to="/mis-pedidos" className="font-semibold underline">
+        <EnlaceTexto to="/mis-pedidos" subrayado className="font-semibold">
           Ver mis pedidos
-        </Link>
+        </EnlaceTexto>
       </div>
-    </div>
+    </Aviso>
   );
 }

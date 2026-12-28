@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import type {
   AvisoSuscripcion,
@@ -67,7 +68,9 @@ function Cobro({ empresaId, cobro }: { empresaId: number; cobro: CobroSuscripcio
 function Avisos({ avisos }: { avisos: AvisoSuscripcion[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-cuerpo font-semibold text-texto">Avisos al Administrador</h4>
+      <Heading level={4} className="text-cuerpo font-semibold">
+        Avisos al Administrador
+      </Heading>
       <ul className="flex flex-col gap-1">
         {avisos.map(function (aviso) {
           return (
@@ -86,7 +89,9 @@ function Avisos({ avisos }: { avisos: AvisoSuscripcion[] }) {
 function Terminaciones({ terminaciones }: { terminaciones: TerminacionSuscripcion[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <h4 className="text-cuerpo font-semibold text-texto">Terminaciones pedidas</h4>
+      <Heading level={4} className="text-cuerpo font-semibold">
+        Terminaciones pedidas
+      </Heading>
       <ul className="flex flex-col gap-1">
         {terminaciones.map(function (terminacion) {
           return (
@@ -113,9 +118,9 @@ function Suscripcion({
   return (
     <li className="flex flex-col gap-4 border-t border-borde pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="break-words text-cuerpo-destacado font-semibold text-texto">
+        <Heading level={3} className="break-words text-cuerpo-destacado font-semibold">
           {suscripcion.plan}
-        </h3>
+        </Heading>
         <Etiqueta variante={suscripcion.cerradaEn === null ? 'informacion' : 'neutra'}>
           {suscripcion.cerradaEn === null ? 'Vigente' : 'Cerrada'}
         </Etiqueta>
@@ -198,9 +203,13 @@ export function HistorialSuscripciones({ empresaId }: { empresaId: number }) {
 
   return (
     <section aria-labelledby="titulo-historial-suscripciones" className={CLASES_TARJETA}>
-      <h2 id="titulo-historial-suscripciones" className="text-subtitulo font-semibold text-texto">
+      <Heading
+        level={2}
+        id="titulo-historial-suscripciones"
+        className="text-subtitulo font-semibold"
+      >
         Suscripciones y cobros
-      </h2>
+      </Heading>
       {contenido}
     </section>
   );

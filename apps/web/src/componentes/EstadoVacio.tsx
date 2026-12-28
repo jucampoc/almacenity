@@ -1,3 +1,5 @@
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import { Inbox } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TAMANO_ICONO } from './iconos';
@@ -9,10 +11,14 @@ interface PropiedadesEstadoVacio {
 
 export function EstadoVacio({ mensaje, accion }: PropiedadesEstadoVacio) {
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-      <Inbox size={TAMANO_ICONO.vacio} className="text-texto-suave" aria-hidden="true" />
-      <p className="text-cuerpo text-texto-suave">{mensaje}</p>
+    <VStack gap={3} hAlign="center" className="px-4 py-10 text-center">
+      <span className="rounded-full bg-realce p-3 text-texto-suave">
+        <Inbox size={TAMANO_ICONO.nav} aria-hidden="true" />
+      </span>
+      <Text as="p" color="secondary">
+        {mensaje}
+      </Text>
       {accion}
-    </div>
+    </VStack>
   );
 }

@@ -1,6 +1,5 @@
-import { CircleAlert } from 'lucide-react';
+import { Banner } from '@astryxdesign/core/Banner';
 import { mensajesDeError } from '../../api/cliente';
-import { TAMANO_ICONO } from '../iconos';
 
 interface PropiedadesErroresApi {
   error: unknown;
@@ -11,16 +10,16 @@ export function ErroresApi({ error }: PropiedadesErroresApi) {
     return null;
   }
   return (
-    <div
+    <Banner
       role="alert"
-      className="flex gap-2 rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-    >
-      <CircleAlert size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
-      <ul>
-        {mensajesDeError(error).map(function (mensaje) {
-          return <li key={mensaje}>{mensaje}</li>;
-        })}
-      </ul>
-    </div>
+      status="error"
+      title={
+        <ul>
+          {mensajesDeError(error).map(function (mensaje) {
+            return <li key={mensaje}>{mensaje}</li>;
+          })}
+        </ul>
+      }
+    />
   );
 }

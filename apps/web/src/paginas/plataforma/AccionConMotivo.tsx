@@ -1,14 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LONGITUD_MOTIVO_SUSCRIPCION } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesEmpresas } from '../../api/empresasPlataforma';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
 import { generarUuid } from '../../pedidos/claveIdempotencia';
 
 export function AccionConMotivo({
@@ -43,16 +39,16 @@ export function AccionConMotivo({
 
   if (!abierta) {
     return (
-      <button
-        type="button"
+      <Boton
         aria-label={descripcion}
         onClick={function () {
           asignarAbierta(true);
         }}
-        className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}
+        variante="texto"
+        className="self-start"
       >
         {texto}
-      </button>
+      </Boton>
     );
   }
   return (
@@ -77,22 +73,17 @@ export function AccionConMotivo({
       />
       <ErroresApi error={envio.error} />
       <div className="flex flex-wrap gap-3">
-        <button
-          type="submit"
-          disabled={motivo.trim() === '' || envio.isPending}
-          className={CLASES_BOTON_PELIGRO}
-        >
+        <Boton type="submit" disabled={motivo.trim() === '' || envio.isPending} variante="peligro">
           {envio.isPending ? 'Guardando…' : confirmar}
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           onClick={function () {
             asignarAbierta(false);
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Volver
-        </button>
+        </Boton>
       </div>
     </form>
   );

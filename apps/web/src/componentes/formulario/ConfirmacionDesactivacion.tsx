@@ -1,4 +1,4 @@
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from './estilos';
+import { Boton } from './Boton';
 
 interface PropiedadesConfirmacionDesactivacion {
   mensaje: string;
@@ -23,17 +23,12 @@ export function ConfirmacionDesactivacion({
         {mensaje}
       </p>
       <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={alConfirmar}
-          disabled={deshabilitado}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton onClick={alConfirmar} disabled={deshabilitado} variante="principal">
           Confirmar desactivación
-        </button>
-        <button type="button" onClick={alCancelar} className={CLASES_BOTON_SECUNDARIO}>
+        </Boton>
+        <Boton onClick={alCancelar} variante="secundario">
           Cancelar
-        </button>
+        </Boton>
       </div>
     </div>
   );

@@ -1,18 +1,24 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { FiltroUsuarios } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesRoles, listarRoles } from '../../api/roles';
 import { clavesUsuarios, listarUsuarios } from '../../api/usuarios';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { ETIQUETAS_CLASE, nombreDelRol, nombreVisibleDelRol } from '../../sesion/etiquetasRol';
 import { esDueno } from '../../sesion/permisos';
 import { useSesion } from '../../sesion/useSesion';
@@ -98,41 +104,42 @@ export function PaginaUsuarios() {
             );
           })}
         </ul>
-        <table className="hidden w-full overflow-hidden rounded-lg bg-superficie text-left text-cuerpo-pequeno border border-borde md:table">
-          <thead className="bg-fondo text-texto-suave">
-            <tr>
-              <th className="px-4 py-3 font-medium">Nombre</th>
-              <th className="px-4 py-3 font-medium">Teléfono</th>
-              <th className="px-4 py-3 font-medium">Correo</th>
-              <th className="px-4 py-3 font-medium">Rol</th>
-              <th className="px-4 py-3 font-medium">Estado</th>
-              <th className="px-4 py-3 font-medium">Creado</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-borde">
-            {consulta.data.map(function (usuario) {
-              return (
-                <tr key={usuario.id} className="hover:bg-fondo">
-                  <td className="px-4 py-3">
-                    <Link
-                      to={`/usuarios/${usuario.id}`}
-                      className="font-medium text-texto underline-offset-2 hover:underline"
-                    >
-                      {usuario.nombre}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-texto-suave">{usuario.telefono ?? '—'}</td>
-                  <td className="px-4 py-3 text-texto-suave">{usuario.correo ?? '—'}</td>
-                  <td className="px-4 py-3 text-texto-suave">{nombreDelRol(usuario)}</td>
-                  <td className="px-4 py-3">
-                    <EtiquetaEstado activo={usuario.activo} />
-                  </td>
-                  <td className="px-4 py-3 text-texto-suave">{formatearFecha(usuario.creadoEn)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="hidden overflow-hidden rounded-lg border border-borde bg-superficie md:block">
+          <Table hasHover>
+            <TableHeader>
+              <TableRow isHeaderRow>
+                <TableHeaderCell>Nombre</TableHeaderCell>
+                <TableHeaderCell>Teléfono</TableHeaderCell>
+                <TableHeaderCell>Correo</TableHeaderCell>
+                <TableHeaderCell>Rol</TableHeaderCell>
+                <TableHeaderCell>Estado</TableHeaderCell>
+                <TableHeaderCell>Creado</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {consulta.data.map(function (usuario) {
+                return (
+                  <TableRow key={usuario.id}>
+                    <TableCell>
+                      <EnlaceTexto to={`/usuarios/${usuario.id}`} className="font-medium">
+                        {usuario.nombre}
+                      </EnlaceTexto>
+                    </TableCell>
+                    <TableCell className="text-texto-suave">{usuario.telefono ?? '—'}</TableCell>
+                    <TableCell className="text-texto-suave">{usuario.correo ?? '—'}</TableCell>
+                    <TableCell className="text-texto-suave">{nombreDelRol(usuario)}</TableCell>
+                    <TableCell>
+                      <EtiquetaEstado activo={usuario.activo} />
+                    </TableCell>
+                    <TableCell className="text-texto-suave">
+                      {formatearFecha(usuario.creadoEn)}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       </>
     );
   }
@@ -140,15 +147,15 @@ export function PaginaUsuarios() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Usuarios</h1>
+        <Heading level={1}>Usuarios</Heading>
         {dueno && (
           <div className="flex flex-wrap gap-3">
-            <Link to="/usuarios/roles" className={CLASES_BOTON_SECUNDARIO}>
+            <EnlaceBoton to="/usuarios/roles" variante="secundario">
               Administrar roles
-            </Link>
-            <Link to="/usuarios/nuevo" className={CLASES_BOTON_PRINCIPAL}>
+            </EnlaceBoton>
+            <EnlaceBoton to="/usuarios/nuevo" variante="principal">
               Invitar usuario
-            </Link>
+            </EnlaceBoton>
           </div>
         )}
       </div>

@@ -9,14 +9,14 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesFinanzas, ejecutarAccionExcepcionPago } from '../../api/finanzas';
 import { clavesVentas } from '../../api/ventas';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ERROR_CAMPO,
   CLASES_ETIQUETA,
@@ -125,7 +125,7 @@ function Opciones<T extends string>({
           return (
             <label
               key={opcion.valor}
-              className="flex min-h-12 items-center gap-3 rounded-md border border-borde px-3 py-2 text-texto has-checked:border-primario has-checked:bg-primario-suave"
+              className="flex min-h-control items-center gap-3 rounded-md border border-borde px-3 py-2 text-texto has-checked:border-primario has-checked:bg-primario-suave"
             >
               <input
                 type="radio"
@@ -379,14 +379,14 @@ export function AccionExcepcion({
 
   if (paso === 'cerrado') {
     return (
-      <button
-        type="button"
+      <Boton
         aria-label={`Resolver la excepción #${detalle.id}`}
         onClick={abrir}
-        className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto sm:self-start`}
+        variante="secundario"
+        className="w-full sm:w-auto sm:self-start"
       >
         Resolver excepción
-      </button>
+      </Boton>
     );
   }
 
@@ -574,53 +574,46 @@ export function AccionExcepcion({
             {DESCRIPCIONES_ACCION_EXCEPCION[accion]} No se puede deshacer.
           </p>
           {conflicto ? (
-            <div
-              role="alert"
-              className="flex flex-col items-start gap-2 rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-            >
-              <p>
-                La excepción cambió mientras la revisabas. Recarga el detalle para ver su estado
-                actual antes de intentarlo otra vez.
-              </p>
-              <button type="button" onClick={recargar} className={CLASES_BOTON_SECUNDARIO}>
-                Recargar detalle
-              </button>
-            </div>
+            <Aviso role="alert" variante="advertencia">
+              <div className="flex flex-col gap-2">
+                <p>
+                  La excepción cambió mientras la revisabas. Recarga el detalle para ver su estado
+                  actual antes de intentarlo otra vez.
+                </p>
+                <Boton onClick={recargar} variante="secundario">
+                  Recargar detalle
+                </Boton>
+              </div>
+            </Aviso>
           ) : (
             <ErroresApi error={mutacion.isError ? mutacion.error : null} />
           )}
           {!conflicto && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={ocupado}
-                onClick={confirmar}
-                className={CLASES_BOTON_PRINCIPAL}
-              >
+              <Boton disabled={ocupado} onClick={confirmar} variante="principal">
                 {ocupado ? 'Registrando…' : 'Sí, registrar'}
-              </button>
-              <button
-                type="button"
+              </Boton>
+              <Boton
                 disabled={ocupado}
                 onClick={function () {
                   mutacion.reset();
                   asignarPaso('formulario');
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
               >
                 Volver
-              </button>
+              </Boton>
             </div>
           )}
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
-          <button type="submit" className={CLASES_BOTON_PRINCIPAL}>
+          <Boton type="submit" variante="principal">
             Continuar
-          </button>
-          <button type="button" onClick={cerrar} className={CLASES_BOTON_SECUNDARIO}>
+          </Boton>
+          <Boton onClick={cerrar} variante="secundario">
             Cancelar
-          </button>
+          </Boton>
         </div>
       )}
     </form>

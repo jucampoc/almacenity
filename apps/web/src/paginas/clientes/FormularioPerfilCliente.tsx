@@ -1,8 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 
 export interface DatosPerfilCliente {
   nombre: string;
@@ -55,7 +56,9 @@ export function FormularioPerfilCliente({
       onSubmit={enviar}
       className="flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6"
     >
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">{titulo}</h2>
+      <Heading level={2} className="text-cuerpo-destacado font-semibold">
+        {titulo}
+      </Heading>
       <CampoTexto
         id="cliente-nombre"
         etiqueta="Nombre"
@@ -110,13 +113,13 @@ export function FormularioPerfilCliente({
       <ErroresApi error={error} />
       {exito && sinCambios && <AvisoExito mensaje={exito} />}
       <div>
-        <button
+        <Boton
           type="submit"
           disabled={pendiente || (deshabilitarSinCambios === true && sinCambios)}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {pendiente ? 'Guardando…' : textoBoton}
-        </button>
+        </Boton>
       </div>
     </form>
   );

@@ -1,5 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { FiltroReporteVentas, ReporteProductos, ReporteUtilidad } from '@almacenity/tipos';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { GraficaBarras } from '../../componentes/graficas/GraficaBarras';
 import { GraficaColumnas } from '../../componentes/graficas/GraficaColumnas';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
@@ -44,9 +46,9 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
 
   return (
     <section aria-labelledby="titulo-resumen" className="flex flex-col gap-4">
-      <h2 id="titulo-resumen" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-resumen" className="text-subtitulo font-semibold">
         Resumen del período
-      </h2>
+      </Heading>
       {habilitado && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -161,12 +163,12 @@ export function SeccionResumen({ filtro, habilitado }: PropiedadesSeccionResumen
                       unidad={`Unidades entregadas, los ${Math.min(PRODUCTOS_EN_RESUMEN, reporte.productos.length)} primeros`}
                       datos={barrasProductos(reporte.productos.slice(0, PRODUCTOS_EN_RESUMEN))}
                       pie={
-                        <Link
+                        <EnlaceTexto
                           to={{ pathname: '/reportes/productos', search }}
-                          className="inline-flex min-h-12 items-center text-cuerpo font-semibold text-primario underline-offset-4 hover:underline"
+                          className="min-h-control text-cuerpo font-semibold"
                         >
                           Ver el ranking completo
-                        </Link>
+                        </EnlaceTexto>
                       }
                     />
                   );

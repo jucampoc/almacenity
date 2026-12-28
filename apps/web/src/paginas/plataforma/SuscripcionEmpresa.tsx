@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -5,6 +6,7 @@ import {
   type EmpresaPlataforma,
   type PlanPlataforma,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesEmpresas,
   listarPlanes,
@@ -14,12 +16,7 @@ import {
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { hoyEnZona } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -131,7 +128,7 @@ function FormularioSuscripcion({
         />
       )}
       <ErroresApi error={registro.error} />
-      <button
+      <Boton
         type="submit"
         disabled={
           !elegido ||
@@ -139,14 +136,14 @@ function FormularioSuscripcion({
           (actual !== null && motivo.trim() === '') ||
           registro.isPending
         }
-        className={actual ? CLASES_BOTON_SECUNDARIO : CLASES_BOTON_PRINCIPAL}
+        variante={actual ? 'secundario' : 'principal'}
       >
         {registro.isPending
           ? 'Guardando…'
           : actual
             ? 'Reemplazar suscripción'
             : 'Registrar suscripción'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -178,9 +175,9 @@ export function SuscripcionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) 
 
   return (
     <section aria-labelledby="titulo-suscripcion" className={CLASES_TARJETA}>
-      <h2 id="titulo-suscripcion" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-suscripcion" className="text-subtitulo font-semibold">
         {empresa.suscripcion ? 'Reemplazar la suscripción' : 'Registrar la suscripción'}
-      </h2>
+      </Heading>
       {contenido}
     </section>
   );

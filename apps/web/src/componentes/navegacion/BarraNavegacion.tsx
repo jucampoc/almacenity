@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import type { Seccion } from '../../rutas/secciones';
 import { TAMANO_ICONO } from '../iconos';
-import { ListaSecciones } from './MenuLateral';
+import { ListaSecciones } from './ListaSecciones';
 
 const ID_PANEL_MAS = 'panel-mas';
 
 const CLASES_ITEM =
-  'relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-cuerpo-pequeno';
+  'relative flex min-h-control min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-etiqueta transition-colors';
+const CLASES_ACTIVO = `${CLASES_ITEM} font-semibold text-texto-primario`;
+const CLASES_INACTIVO = `${CLASES_ITEM} text-texto-suave`;
+const CLASES_ICONO = 'flex h-7 w-14 items-center justify-center rounded-full';
+const CLASES_ICONO_ACTIVO = `${CLASES_ICONO} bg-primario-suave`;
 
 interface PropiedadesBarraNavegacion {
   enBarra: Seccion[];
@@ -59,18 +63,26 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
               to={seccion.ruta}
               onClick={cerrarMas}
               className={function ({ isActive }) {
-                return isActive
-                  ? `${CLASES_ITEM} font-bold text-texto-primario`
-                  : `${CLASES_ITEM} text-texto-suave`;
+                return isActive ? CLASES_ACTIVO : CLASES_INACTIVO;
               }}
             >
-              <Icono size={TAMANO_ICONO.nav} aria-hidden="true" />
-              {seccion.Contador && (
-                <span className="absolute top-1 left-[calc(50%+6px)]">
-                  <seccion.Contador />
-                </span>
-              )}
-              <span>{seccion.etiquetaCorta ?? seccion.etiqueta}</span>
+              {function ({ isActive }) {
+                return (
+                  <>
+                    <span className={isActive ? CLASES_ICONO_ACTIVO : CLASES_ICONO}>
+                      <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
+                    </span>
+                    {seccion.Contador && (
+                      <span className="absolute top-0.5 left-[calc(50%+6px)]">
+                        <seccion.Contador />
+                      </span>
+                    )}
+                    <span className="max-w-full truncate px-1">
+                      {seccion.etiquetaCorta ?? seccion.etiqueta}
+                    </span>
+                  </>
+                );
+              }}
             </NavLink>
           );
         })}
@@ -82,19 +94,17 @@ export function BarraNavegacion({ enBarra, enMas }: PropiedadesBarraNavegacion) 
             onClick={function () {
               asignarMasAbierto(!masAbierto);
             }}
-            className={
-              masActivo || masAbierto
-                ? `${CLASES_ITEM} font-bold text-texto-primario`
-                : `${CLASES_ITEM} text-texto-suave`
-            }
+            className={masActivo || masAbierto ? CLASES_ACTIVO : CLASES_INACTIVO}
           >
-            {masAbierto ? (
-              <X size={TAMANO_ICONO.nav} aria-hidden="true" />
-            ) : (
-              <Ellipsis size={TAMANO_ICONO.nav} aria-hidden="true" />
-            )}
+            <span className={masActivo || masAbierto ? CLASES_ICONO_ACTIVO : CLASES_ICONO}>
+              {masAbierto ? (
+                <X size={TAMANO_ICONO.control} aria-hidden="true" />
+              ) : (
+                <Ellipsis size={TAMANO_ICONO.control} aria-hidden="true" />
+              )}
+            </span>
             {contadoresEnMas.length > 0 && !masAbierto && (
-              <span className="absolute top-1 left-[calc(50%+6px)] flex gap-0.5">
+              <span className="absolute top-0.5 left-[calc(50%+6px)] flex gap-0.5">
                 {contadoresEnMas.map(function (seccion) {
                   const Contador = seccion.Contador as NonNullable<Seccion['Contador']>;
                   return <Contador key={seccion.ruta} />;

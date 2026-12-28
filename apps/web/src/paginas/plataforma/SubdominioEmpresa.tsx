@@ -1,11 +1,12 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { EmpresaPlataforma } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { cambiarSubdominioEmpresa, clavesEmpresas } from '../../api/empresasPlataforma';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { CLASES_TARJETA } from './textos';
 
 export function SubdominioEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
@@ -23,9 +24,9 @@ export function SubdominioEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
 
   return (
     <section aria-labelledby="titulo-subdominio" className={CLASES_TARJETA}>
-      <h2 id="titulo-subdominio" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-subdominio" className="text-subtitulo font-semibold">
         Cambiar el subdominio
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         Los enlaces de la tienda con «{empresa.subdominio}» dejan de funcionar al guardar el cambio.
       </p>
@@ -59,13 +60,13 @@ export function SubdominioEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
           }}
         />
         <ErroresApi error={cambio.error} />
-        <button
+        <Boton
           type="submit"
           disabled={subdominio.trim() === '' || cambio.isPending}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           {cambio.isPending ? 'Guardando…' : 'Cambiar subdominio'}
-        </button>
+        </Boton>
       </form>
     </section>
   );

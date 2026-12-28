@@ -14,6 +14,7 @@ import { obtenerPedido, registrarDevolucion } from '../../api/ventas';
 import { crearPagina, renderizarComo } from '../../pruebas/catalogo';
 import { crearDetalle } from '../../pruebas/pedidos';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -272,7 +273,7 @@ describe('PaginaPedido: registrar devoluciones', function () {
 
       await usuario.click(enviar(form));
 
-      const confirmacion = await within(linea(TOALLA)).findByRole('status');
+      const confirmacion = await buscarEstado(linea(TOALLA));
       expect(confirmacion).toHaveTextContent('Devolución #40 registrada como pendiente.');
       expect(
         within(confirmacion).getByRole('link', { name: 'Ver devolución #40' }),
@@ -280,7 +281,7 @@ describe('PaginaPedido: registrar devoluciones', function () {
       expect(
         screen.queryByRole('form', { name: `Devolución de ${TOALLA}` }),
       ).not.toBeInTheDocument();
-      expect(within(linea(ESCOBA)).queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado(linea(ESCOBA))).not.toBeInTheDocument();
     });
   });
 

@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ProductoCatalogo, ProductoCatalogoDetalle } from '@almacenity/tipos';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { Aviso } from '../Aviso';
 import { clavesCatalogo, listarCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
 import {
   calcularTotales,
@@ -12,8 +14,9 @@ import {
 import { SelectorCantidad } from '../catalogo/SelectorCantidad';
 import { SelectorVariante } from '../catalogo/SelectorVariante';
 import { manejaVariantes } from '../catalogo/variantes';
+import { Boton } from '../formulario/Boton';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_TEXTO, CLASES_CONTROL, CLASES_ETIQUETA } from '../formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../formulario/estilos';
 import { MiniaturaProducto } from '../MiniaturaProducto';
 import { formatearPesos } from '../../utilidades/formato';
 import { useValorDiferido } from '../../utilidades/useValorDiferido';
@@ -25,7 +28,6 @@ import {
 } from '../../pedidos/lineasPedido';
 
 const MAXIMO_RESULTADOS = 10;
-const CLASES_ACCION_TEXTO = CLASES_BOTON_TEXTO.replace('min-h-10', 'min-h-12');
 
 function datosDeProducto(
   producto: ProductoCatalogo | ProductoCatalogoDetalle,
@@ -104,9 +106,9 @@ function ElegirVariante({ productoId, alElegir, alCancelar }: PropiedadesElegirV
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       {contenido}
-      <button type="button" onClick={alCancelar} className={`${CLASES_ACCION_TEXTO} self-start`}>
+      <Boton variante="texto" onClick={alCancelar} className="self-start">
         Cancelar
-      </button>
+      </Boton>
     </div>
   );
 }
@@ -159,16 +161,16 @@ function LineaPedido({ linea, alCambiarCantidad, alQuitar }: PropiedadesLinea) {
           </div>
         </>
       )}
-      <button
-        type="button"
+      <Boton
+        variante="texto"
         aria-label={`Quitar ${nombre}`}
         onClick={function () {
           alQuitar(linea.varianteId);
         }}
-        className={`${CLASES_ACCION_TEXTO} -ml-2 self-start`}
+        className="-ml-3 self-start"
       >
         Quitar
-      </button>
+      </Boton>
     </li>
   );
 }
@@ -267,7 +269,7 @@ export function EditorLineasPedido({
                   onClick={function () {
                     elegirProducto(producto);
                   }}
-                  className="flex min-h-12 w-full items-center gap-3 rounded-lg border border-borde bg-superficie p-3 text-left hover:border-borde-interactivo"
+                  className="flex min-h-control w-full items-center gap-3 rounded-lg border border-borde bg-superficie p-3 text-left hover:border-borde-interactivo"
                 >
                   <MiniaturaProducto
                     foto={producto.fotoPrincipal}
@@ -296,9 +298,9 @@ export function EditorLineasPedido({
 
   return (
     <section aria-labelledby={idTitulo} className="flex flex-col gap-3">
-      <h2 id={idTitulo} className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id={idTitulo} className="text-subtitulo font-semibold">
         {titulo}
-      </h2>
+      </Heading>
       {!habilitado && avisoDeshabilitado && (
         <p className="text-cuerpo-pequeno text-texto-suave">{avisoDeshabilitado}</p>
       )}
@@ -321,12 +323,9 @@ export function EditorLineasPedido({
         />
       </div>
       {aviso && (
-        <p
-          role="status"
-          className="rounded-md bg-informacion-suave px-4 py-3 text-cuerpo-pequeno text-informacion-texto"
-        >
+        <Aviso role="status" variante="informacion">
           {aviso}
-        </p>
+        </Aviso>
       )}
       {resultados}
       {lineas.length > 0 && (

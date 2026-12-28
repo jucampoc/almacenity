@@ -1,12 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { CobroFactura } from '@almacenity/tipos';
 import { formatearPesos } from '../../utilidades/formato';
 
 export function EncabezadoCobro({ cobro }: { cobro: CobroFactura }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <h2 className="break-words text-subtitulo font-semibold text-texto">
+      <Heading level={2} className="break-words text-subtitulo font-semibold">
         {cobro.cliente.nombre}
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         Pedido #{cobro.pedido.numero} · Factura #{cobro.numero}
       </p>

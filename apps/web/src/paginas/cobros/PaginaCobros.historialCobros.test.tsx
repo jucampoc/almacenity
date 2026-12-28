@@ -12,6 +12,7 @@ import { clavesFinanzas, confirmarTransferencia, listarHistorialCobros } from '.
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -253,8 +254,10 @@ describe('PaginaCobros: historial de cobros', function () {
       await screen.findByRole('list', { name: 'Historial de cobros' });
 
       expect(campoBusqueda()).toHaveAttribute('maxLength', '100');
-      expect(campoBusqueda().className).toContain('min-h-12');
-      expect(screen.getByRole('button', { name: 'Cargar más' }).className).toContain('min-h-12');
+      expect(campoBusqueda().className).toContain('min-h-control');
+      expect(screen.getByRole('button', { name: 'Cargar más' }).className).toContain(
+        'min-h-control',
+      );
     });
   });
 
@@ -381,7 +384,7 @@ describe('PaginaCobros: historial de cobros', function () {
 
       await usuario.click(within(dialogo).getByRole('button', { name: 'Sí, confirmar' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado()).toHaveTextContent(
         'Transferencia de $ 12.345,67 confirmada en la factura #31. La factura quedó pagada.',
       );
       expect(confirmarSimulado).toHaveBeenCalledTimes(2);
@@ -433,7 +436,7 @@ describe('PaginaCobros: historial de cobros', function () {
       );
       await usuario.click(within(tarjetas()[0]).getByRole('button', { name: 'Sí, confirmar' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado()).toHaveTextContent(
         'Transferencia de $ 12.345,67 confirmada en la factura #31.',
       );
       expect(confirmarSimulado).toHaveBeenCalledWith(9);
@@ -479,7 +482,7 @@ describe('PaginaCobros: historial de cobros', function () {
       renderizarComo(DISTRIBUIDOR, RUTA);
       await screen.findByRole('list', { name: 'Historial de cobros' });
       expect(opcion('Todos los cobros')).toBeChecked();
-      expect(opcion('Todos los cobros').closest('label')?.className).toContain('min-h-12');
+      expect(opcion('Todos los cobros').closest('label')?.className).toContain('min-h-control');
       expect(filtros()).toEqual([{ pagina: 1, porPagina: 20 }]);
 
       await usuario.click(opcion('Transferencias pendientes'));

@@ -16,6 +16,7 @@ import {
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -165,7 +166,7 @@ describe('PaginaReportes: secciones y resumen visual', function () {
         'page',
       );
       for (const enlace of enlaces) {
-        expect(enlace).toHaveClass('min-h-12');
+        expect(enlace).toHaveClass('min-h-control');
       }
     });
 
@@ -464,10 +465,8 @@ describe('PaginaReportes: secciones y resumen visual', function () {
       expect(
         await screen.findByRole('figure', { name: 'Productos más entregados' }),
       ).toBeInTheDocument();
-      expect(within(panel('Facturación')).getByRole('status')).toHaveTextContent(
-        'Cargando facturación…',
-      );
-      expect(within(panel('Facturación por día')).getByRole('status')).toBeInTheDocument();
+      expect(obtenerEstado(panel('Facturación'))).toHaveTextContent('Cargando facturación…');
+      expect(obtenerEstado(panel('Facturación por día'))).toBeInTheDocument();
     });
   });
 
@@ -587,7 +586,7 @@ describe('PaginaReportes: secciones y resumen visual', function () {
       expect(screen.getByText(/Se muestran los 12 productos y variantes/)).toHaveTextContent(
         'Se muestran los 12 productos y variantes con más unidades entregadas de 30.',
       );
-      expect(tabla.parentElement).toHaveClass('overflow-x-auto');
+      expect(tabla.closest('.overflow-x-auto')).not.toBeNull();
       expect(document.body.textContent).toMatch(/No descuenta devoluciones/);
       expect(document.body.textContent).not.toMatch(/costo|utilidad|ventas netas/i);
     });

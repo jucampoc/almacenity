@@ -1,8 +1,8 @@
-import { CircleAlert } from 'lucide-react';
+import { Field } from '@astryxdesign/core/Field';
 import type { InputHTMLAttributes } from 'react';
-import { TAMANO_ICONO } from '../iconos';
-import { CLASES_AYUDA, CLASES_CONTROL, CLASES_ERROR_CAMPO, CLASES_ETIQUETA } from './estilos';
 import { ControlContrasena } from './ControlContrasena';
+import { ErrorCampo } from './ErrorCampo';
+import { CLASES_CONTROL } from './estilos';
 
 interface PropiedadesCampoTexto extends InputHTMLAttributes<HTMLInputElement> {
   id: string;
@@ -20,30 +20,24 @@ export function CampoTexto({ id, etiqueta, ayuda, error, ...atributos }: Propied
     id,
     'aria-describedby': descripcion,
     'aria-invalid': error ? true : undefined,
-    className: CLASES_CONTROL,
+    className: `${CLASES_CONTROL} w-full`,
     ...atributos,
   };
   return (
-    <div className="flex flex-col gap-1">
-      <label id={idEtiqueta} htmlFor={id} className={CLASES_ETIQUETA}>
-        {etiqueta}
-      </label>
+    <Field
+      label={etiqueta}
+      inputID={id}
+      labelID={idEtiqueta}
+      description={ayuda}
+      descriptionID={idAyuda}
+      isDisabled={atributos.disabled}
+    >
       {atributos.type === 'password' ? (
         <ControlContrasena {...atributosControl} idEtiqueta={idEtiqueta} />
       ) : (
         <input {...atributosControl} />
       )}
-      {ayuda && (
-        <p id={idAyuda} className={CLASES_AYUDA}>
-          {ayuda}
-        </p>
-      )}
-      {error && (
-        <p id={idError} className={CLASES_ERROR_CAMPO}>
-          <CircleAlert size={TAMANO_ICONO.etiqueta} className="shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
-    </div>
+      <ErrorCampo id={`${id}-error`} mensaje={error} />
+    </Field>
   );
 }

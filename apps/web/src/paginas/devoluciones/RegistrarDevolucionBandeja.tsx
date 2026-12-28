@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoParaDevolucion } from '@almacenity/tipos';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   buscarPedidosParaDevolucion,
   clavesVentas,
@@ -9,11 +11,6 @@ import {
 } from '../../api/ventas';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ESPERA_BUSQUEDA_MS } from '../../pedidos/lineasPedido';
 import { formatearFecha } from '../../utilidades/fechas';
@@ -46,7 +43,9 @@ function LineasPedido({ pedido }: { pedido: PedidoParaDevolucion }) {
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-col gap-1">
-        <h3 className="text-cuerpo-destacado font-semibold text-texto">Pedido #{pedido.numero}</h3>
+        <Heading level={3} className="text-cuerpo-destacado font-semibold">
+          Pedido #{pedido.numero}
+        </Heading>
         <p className="text-cuerpo text-texto">{pedido.cliente.nombre}</p>
         {pedido.fechaEntrega && (
           <p className="text-cuerpo-pequeno text-texto-suave">
@@ -148,7 +147,7 @@ function ResultadosPedidos({ busqueda, alElegir }: PropiedadesResultados) {
                 onClick={function () {
                   alElegir(pedido.numero);
                 }}
-                className="flex min-h-12 w-full flex-col items-start gap-1 rounded-md border border-borde bg-superficie px-3 py-2 text-left hover:border-borde-interactivo"
+                className="flex min-h-control w-full flex-col items-start gap-1 rounded-md border border-borde bg-superficie px-3 py-2 text-left hover:border-borde-interactivo"
               >
                 <span className="font-semibold text-texto">Pedido #{pedido.numero}</span>
                 <span className="break-words text-cuerpo-pequeno text-texto">
@@ -173,16 +172,16 @@ function ResultadosPedidos({ busqueda, alElegir }: PropiedadesResultados) {
         />
       ) : (
         consulta.hasNextPage && (
-          <button
-            type="button"
+          <Boton
             disabled={consulta.isFetchingNextPage}
             onClick={function () {
               void consulta.fetchNextPage();
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+            variante="secundario"
+            className="self-start"
           >
             {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más pedidos'}
-          </button>
+          </Boton>
         )
       )}
     </div>
@@ -280,10 +279,9 @@ export function RegistrarDevolucionBandeja() {
             asignarNumero(null);
           }}
         />
-        <button type="submit" className={`${CLASES_BOTON_PRINCIPAL} self-start`}>
-          <Search size={TAMANO_ICONO.control} aria-hidden="true" />
+        <Boton type="submit" variante="principal" icono={Search} className="self-start">
           Buscar pedido
-        </button>
+        </Boton>
       </form>
       {resultado}
     </section>

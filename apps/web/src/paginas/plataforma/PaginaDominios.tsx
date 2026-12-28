@@ -1,15 +1,15 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
 import { LONGITUD_NOMBRE_EMPRESA, type EmpresaConDominios } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesSoporte, listarEmpresasDominios } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -26,20 +26,20 @@ function textoVerificados(verificados: number): string {
 function TarjetaEmpresa({ empresa }: { empresa: EmpresaConDominios }) {
   return (
     <li className="relative flex min-w-0 flex-col items-start gap-3 rounded-lg border border-borde bg-superficie p-4 focus-within:border-primario hover:border-primario">
-      <h2 className="max-w-full break-words text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} className="max-w-full break-words text-cuerpo-destacado font-semibold">
         {empresa.nombre}
-      </h2>
+      </Heading>
       <Etiqueta variante={empresa.verificados > 0 ? 'exito' : 'neutra'}>
         {textoVerificados(empresa.verificados)}
       </Etiqueta>
-      <Link
+      <EnlaceTexto
         to={`${RUTA_DOMINIOS}/${empresa.id}`}
         aria-label={`Ver los dominios de ${empresa.nombre}`}
-        className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario after:absolute after:inset-0 hover:underline"
+        iconoFinal={ChevronRight}
+        className="mt-auto flex min-h-control text-boton after:absolute after:inset-0"
       >
         Ver dominios
-        <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-      </Link>
+      </EnlaceTexto>
     </li>
   );
 }
@@ -100,7 +100,7 @@ function ListaEmpresas() {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Dominios corporativos</h1>
+        <Heading level={1}>Dominios corporativos</Heading>
         <p className="max-w-3xl text-cuerpo text-texto-suave">
           Registra los dominios de cada empresa y compruébalos con un registro TXT en su DNS. Sirven
           para que el correo de recuperación del Administrador único sea de un dominio distinto.

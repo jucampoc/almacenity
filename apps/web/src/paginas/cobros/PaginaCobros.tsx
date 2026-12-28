@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { Navigate, useLocation } from 'react-router';
 import {
   SubmenuSecciones,
@@ -89,7 +90,7 @@ export function PaginaCobros({ vista, inicio = false }: { vista: VistaCobros; in
   return (
     <div className="@container/cobros flex w-full min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-col gap-3">
-        <h1 className="text-titulo font-bold text-texto">Cobros</h1>
+        <Heading level={1}>Cobros</Heading>
         {disponibles.length > 1 && (
           <SubmenuSecciones etiqueta="Secciones de cobros" entradas={disponibles} actual={vista} />
         )}

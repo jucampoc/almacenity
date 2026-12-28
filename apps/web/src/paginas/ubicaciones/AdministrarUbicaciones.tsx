@@ -1,7 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { CuartoConCajas, UbicacionConConteo } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import {
   clavesInventario,
   crearCuarto,
@@ -14,13 +16,7 @@ import {
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { invalidarUbicaciones, textoCajas } from './administracion';
 import { FormularioNombre } from './FormularioNombre';
 
@@ -88,17 +84,16 @@ function CajaEditable({ ubicacion, cuartos, cuartoActual, alAviso }: Propiedades
               {ubicacion.productos} {ubicacion.productos === 1 ? 'producto' : 'productos'}
             </span>
           </div>
-          <button
-            type="button"
+          <Boton
             aria-label={`Editar ${ubicacion.caja} de ${cuartoActual.nombre}`}
             onClick={function () {
               asignarEditando(true);
             }}
-            className={`${CLASES_BOTON_TEXTO} min-h-12`}
+            variante="texto"
+            icono={Pencil}
           >
-            <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
             Editar
-          </button>
+          </Boton>
         </div>
       )}
     </li>
@@ -143,22 +138,21 @@ function CuartoEditable({ cuarto, cuartos, cajas, alAviso }: PropiedadesCuarto) 
       ) : (
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-cuerpo-destacado font-semibold break-words text-texto">
+            <Heading level={2} className="text-cuerpo-destacado font-semibold break-words">
               {cuarto.nombre}
-            </h2>
+            </Heading>
             <span className="text-cuerpo-pequeno text-texto-suave">{textoCajas(cuarto.cajas)}</span>
           </div>
-          <button
-            type="button"
+          <Boton
             aria-label={`Renombrar ${cuarto.nombre}`}
             onClick={function () {
               asignarRenombrando(true);
             }}
-            className={`${CLASES_BOTON_TEXTO} min-h-12`}
+            variante="texto"
+            icono={Pencil}
           >
-            <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
             Renombrar
-          </button>
+          </Boton>
         </div>
       )}
       {cajas.length > 0 ? (
@@ -204,17 +198,17 @@ function CuartoEditable({ cuarto, cuartos, cajas, alAviso }: PropiedadesCuarto) 
             }}
           />
         ) : (
-          <button
-            type="button"
+          <Boton
             aria-label={`Nueva caja en ${cuarto.nombre}`}
             onClick={function () {
               asignarCreandoCaja(true);
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} w-full sm:w-auto`}
+            variante="secundario"
+            icono={Plus}
+            className="w-full sm:w-auto"
           >
-            <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
             Nueva caja
-          </button>
+          </Boton>
         )}
       </div>
     </section>

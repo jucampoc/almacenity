@@ -1,10 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesSoporte, listarCorrecciones } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import {
   RUTA_CORRECCIONES,
   TEXTO_ESTADO_CORRECCION,
@@ -44,13 +43,13 @@ export function EnlacesCorrecciones({
       {consulta.data.correcciones.map(function (correccion) {
         return (
           <li key={correccion.id} className="flex flex-wrap items-center gap-3">
-            <Link
+            <EnlaceTexto
               to={`${RUTA_CORRECCIONES}/${correccion.id}`}
-              className="flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+              iconoFinal={ChevronRight}
+              className="flex min-h-control text-boton"
             >
               Corrección {correccion.id}
-              <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-            </Link>
+            </EnlaceTexto>
             <span className="text-cuerpo-pequeno text-texto-suave">
               {TEXTO_OPERACION[correccion.operacion]}
             </span>

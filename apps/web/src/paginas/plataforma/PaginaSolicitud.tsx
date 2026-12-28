@@ -1,10 +1,12 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { ArrowLeft } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { Aviso } from '../../componentes/Aviso';
 import { clavesSoporte, obtenerSolicitudSeparacion, separarVinculo } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -54,26 +56,21 @@ export function PaginaSolicitud() {
     contenido = (
       <>
         <header className="flex flex-wrap items-center gap-3">
-          <h1 className="text-titulo font-bold text-texto">Solicitud {solicitud.id}</h1>
+          <Heading level={1}>Solicitud {solicitud.id}</Heading>
           <Etiqueta variante={VARIANTE_ESTADO_SOLICITUD[solicitud.estado]}>
             {TEXTO_ESTADO_SOLICITUD[solicitud.estado]}
           </Etiqueta>
         </header>
         {abierta && solicitud.impedimento && (
-          <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-            <TriangleAlert
-              size={TAMANO_ICONO.control}
-              className="mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
+          <Aviso variante="advertencia">
             {TEXTO_IMPEDIMENTO_CORRECCION[solicitud.impedimento]}
-          </p>
+          </Aviso>
         )}
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
           <section aria-labelledby="titulo-solicitud" className={CLASES_TARJETA}>
-            <h2 id="titulo-solicitud" className="text-subtitulo font-semibold text-texto">
+            <Heading level={2} id="titulo-solicitud" className="text-subtitulo font-semibold">
               Qué pidió la cuenta vinculada
-            </h2>
+            </Heading>
             <p className="text-cuerpo text-texto">
               Dejar de estar vinculada a su perfil. El perfil queda sin cuenta, los pedidos siguen
               en él y ninguna otra cuenta lo recibe.
@@ -127,13 +124,14 @@ export function PaginaSolicitud() {
 
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={RUTA_SOLICITUDES}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a las solicitudes
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </>
   );

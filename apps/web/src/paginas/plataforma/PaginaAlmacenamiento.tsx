@@ -1,13 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link } from 'react-router';
 import type { ConsumoAlmacenamientoEmpresa } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesEmpresas, listarConsumoAlmacenamiento } from '../../api/empresasPlataforma';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
 import { Dato } from './Dato';
@@ -26,9 +26,9 @@ function porConsumo(consumos: ConsumoAlmacenamientoEmpresa[]): ConsumoAlmacenami
 function TarjetaConsumo({ consumo }: { consumo: ConsumoAlmacenamientoEmpresa }) {
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <h2 className="break-words text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} className="break-words text-cuerpo-destacado font-semibold">
         {consumo.empresa}
-      </h2>
+      </Heading>
       <p className="text-subtitulo font-bold text-texto tabular-nums">
         {formatearTamano(consumo.bytesTotales)}
       </p>
@@ -56,14 +56,14 @@ function TarjetaConsumo({ consumo }: { consumo: ConsumoAlmacenamientoEmpresa }) 
           </Dato>
         )}
       </dl>
-      <Link
+      <EnlaceTexto
         to={`${RUTA_EMPRESAS}/${consumo.empresaId}`}
         aria-label={`Ver la empresa ${consumo.empresa}`}
-        className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+        iconoFinal={ChevronRight}
+        className="mt-auto flex min-h-control text-boton"
       >
         Ver la empresa
-        <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-      </Link>
+      </EnlaceTexto>
     </li>
   );
 }
@@ -129,7 +129,7 @@ export function PaginaAlmacenamiento() {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Almacenamiento</h1>
+        <Heading level={1}>Almacenamiento</Heading>
         <p className="max-w-3xl text-cuerpo text-texto-suave">
           Espacio que ocupan las fotos de cada empresa. Es solo informativo: ninguna empresa deja de
           subir fotos por su consumo.

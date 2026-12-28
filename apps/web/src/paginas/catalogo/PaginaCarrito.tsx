@@ -1,6 +1,11 @@
-import { CircleCheck, ClipboardList, ImageOff, Info, LogOut } from 'lucide-react';
+import { Heading } from '@astryxdesign/core/Heading';
+import { ArrowLeft, ClipboardList, ImageOff, Info, LogOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { useCarrito } from '../../carrito/useCarrito';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCompraCentral } from '../../carrito/useCompraCentral';
@@ -16,12 +21,6 @@ import {
 } from '../../carrito/lineas';
 import { SelectorCantidad } from '../../componentes/catalogo/SelectorCantidad';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
 import { useSesion } from '../../sesion/useSesion';
@@ -42,17 +41,16 @@ function BotonGenerarPedido() {
     return !linea.noDisponible;
   });
   return (
-    <button
-      type="button"
+    <Boton
       disabled={!hayDisponibles}
       onClick={function () {
         navegar(RUTA_CONFIRMAR_PEDIDO);
       }}
-      className={CLASES_BOTON_PRINCIPAL}
+      variante="principal"
+      icono={ClipboardList}
     >
-      <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
       Generar pedido
-    </button>
+    </Boton>
   );
 }
 
@@ -63,20 +61,12 @@ function AccionesVisitante() {
         Para hacer el pedido, inicia sesión o crea tu cuenta de cliente. Tu carrito se conserva.
       </p>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <Link
-          to="/iniciar-sesion"
-          state={ORIGEN_CARRITO}
-          className={`${CLASES_BOTON_PRINCIPAL} text-center`}
-        >
+        <EnlaceBoton to="/iniciar-sesion" state={ORIGEN_CARRITO} variante="principal">
           Iniciar sesión
-        </Link>
-        <Link
-          to="/registro"
-          state={ORIGEN_CARRITO}
-          className={`${CLASES_BOTON_SECUNDARIO} text-center`}
-        >
+        </EnlaceBoton>
+        <EnlaceBoton to="/registro" state={ORIGEN_CARRITO} variante="secundario">
           Crear cuenta
-        </Link>
+        </EnlaceBoton>
       </div>
     </div>
   );
@@ -86,41 +76,34 @@ function AvisoCuentaPersonal() {
   const { cerrarSesion } = useSesion();
   const creaPorCliente = useTienePermiso('pedidos.crear_por_cliente');
   return (
-    <div
-      role="note"
-      aria-labelledby="titulo-cuenta-personal"
-      className="flex flex-col gap-3 rounded-md bg-informacion-suave px-4 py-3 text-cuerpo text-informacion-texto"
-    >
-      <div className="flex gap-2">
-        <Info size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <div className="flex flex-col gap-1">
-          <p id="titulo-cuenta-personal" className="font-semibold">
-            Necesitas una cuenta de cliente para hacer este pedido
-          </p>
-          <p>
-            Iniciaste sesión con una cuenta del personal. Cierra sesión y luego inicia sesión o crea
-            una cuenta de cliente. Tu carrito se conserva.
-          </p>
-          {creaPorCliente && (
-            <p>
-              Para registrar un pedido a nombre de un cliente, usa{' '}
-              <Link to="/pedidos/nuevo" className="font-semibold underline">
-                Nuevo pedido
-              </Link>
-              .
+    <Aviso role="note" aria-labelledby="titulo-cuenta-personal" variante="informacion">
+      <div className="flex flex-col gap-3">
+        <div className="flex gap-2">
+          <Info size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <p id="titulo-cuenta-personal" className="font-semibold">
+              Necesitas una cuenta de cliente para hacer este pedido
             </p>
-          )}
+            <p>
+              Iniciaste sesión con una cuenta del personal. Cierra sesión y luego inicia sesión o
+              crea una cuenta de cliente. Tu carrito se conserva.
+            </p>
+            {creaPorCliente && (
+              <p>
+                Para registrar un pedido a nombre de un cliente, usa{' '}
+                <EnlaceTexto to="/pedidos/nuevo" subrayado className="font-semibold">
+                  Nuevo pedido
+                </EnlaceTexto>
+                .
+              </p>
+            )}
+          </div>
         </div>
+        <Boton onClick={cerrarSesion} variante="secundario" icono={LogOut} className="self-start">
+          Cerrar sesión
+        </Boton>
       </div>
-      <button
-        type="button"
-        onClick={cerrarSesion}
-        className={`${CLASES_BOTON_SECUNDARIO} self-start`}
-      >
-        <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
-        Cerrar sesión
-      </button>
-    </div>
+    </Aviso>
   );
 }
 
@@ -159,11 +142,7 @@ function textoProductos(cantidad: number): string {
 
 function AvisoVolverAPedir({ resumen }: { resumen: ResumenVolverAPedir }) {
   return (
-    <div
-      role="status"
-      className="flex gap-2 rounded-md bg-exito-suave px-4 py-3 text-cuerpo text-exito-texto"
-    >
-      <CircleCheck size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="status" variante="exito">
       <div className="flex flex-col gap-1">
         <p className="font-semibold">
           {`Agregamos ${textoProductos(resumen.agregados)} de tu pedido #${resumen.numero} al carrito.`}
@@ -183,7 +162,7 @@ function AvisoVolverAPedir({ resumen }: { resumen: ResumenVolverAPedir }) {
           </>
         )}
       </div>
-    </div>
+    </Aviso>
   );
 }
 
@@ -246,16 +225,16 @@ function LineaDelCarrito({ linea }: PropiedadesLinea) {
             </div>
           </>
         )}
-        <button
-          type="button"
+        <Boton
           aria-label={`Quitar ${nombre}`}
           onClick={function () {
             quitar(linea.varianteId);
           }}
-          className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
+          variante="texto"
+          className="-ml-3 self-start"
         >
           Quitar
-        </button>
+        </Boton>
       </div>
     </li>
   );
@@ -296,11 +275,11 @@ export function PaginaCarrito() {
   if (lineas.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
-        <h1 className="text-titulo font-bold text-texto">Carrito</h1>
+        <Heading level={1}>Carrito</Heading>
         <p className="text-texto-suave">Tu carrito está vacío</p>
-        <Link to="/catalogo" className={CLASES_BOTON_PRINCIPAL}>
+        <EnlaceBoton to="/catalogo" variante="principal">
           Ver el catálogo
-        </Link>
+        </EnlaceBoton>
       </div>
     );
   }
@@ -308,10 +287,10 @@ export function PaginaCarrito() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Carrito</h1>
-        <Link to="/catalogo" className="text-cuerpo-pequeno font-medium text-texto underline">
+        <Heading level={1}>Carrito</Heading>
+        <EnlaceBoton to="/catalogo" variante="texto" icono={ArrowLeft}>
           Seguir comprando
-        </Link>
+        </EnlaceBoton>
       </div>
       {volverAPedir && <AvisoVolverAPedir resumen={volverAPedir} />}
       {revalidando && (
@@ -320,10 +299,7 @@ export function PaginaCarrito() {
         </p>
       )}
       {cambios.length > 0 && (
-        <div
-          role="status"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           <p className="font-medium">Actualizamos tu carrito:</p>
           <ul className="list-disc pl-5">
             {cambios.map(function (cambio) {
@@ -331,7 +307,7 @@ export function PaginaCarrito() {
               return <li key={texto}>{texto}</li>;
             })}
           </ul>
-        </div>
+        </Aviso>
       )}
       <ErroresApi error={error} />
       <ul aria-label="Productos del carrito" className="flex flex-col gap-3">
@@ -357,37 +333,35 @@ export function PaginaCarrito() {
               Se quitarán todos los productos del carrito.
             </p>
             <div className="flex gap-2">
-              <button
-                type="button"
+              <Boton
                 onClick={function () {
                   vaciar();
                   asignarConfirmandoVaciar(false);
                 }}
-                className={CLASES_BOTON_PELIGRO}
+                variante="peligro"
               >
                 Confirmar
-              </button>
-              <button
-                type="button"
+              </Boton>
+              <Boton
                 onClick={function () {
                   asignarConfirmandoVaciar(false);
                 }}
-                className={CLASES_BOTON_SECUNDARIO}
+                variante="secundario"
               >
                 Cancelar
-              </button>
+              </Boton>
             </div>
           </div>
         ) : (
-          <button
-            type="button"
+          <Boton
+            variante="texto"
             onClick={function () {
               asignarConfirmandoVaciar(true);
             }}
-            className="-ml-2 inline-flex min-h-10 items-center gap-2 self-start rounded-sm px-2 text-boton text-error-texto hover:underline"
+            className="-ml-3 self-start text-error-texto"
           >
             Vaciar carrito
-          </button>
+          </Boton>
         )}
         <AccionesFinales />
       </section>

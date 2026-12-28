@@ -1,6 +1,7 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { Bell, BellOff } from 'lucide-react';
 import { useState } from 'react';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../componentes/formulario/estilos';
+import { Boton } from '../componentes/formulario/Boton';
 import { TAMANO_ICONO } from '../componentes/iconos';
 import { guardarAvisoDescartado, leerAvisoDescartado } from './avisoDescartado';
 import { usePushGlobal } from './contextoPush';
@@ -47,12 +48,13 @@ export function AvisoNotificacionesPush() {
           aria-hidden="true"
         />
         <div className="flex min-w-0 flex-col gap-1">
-          <h2
+          <Heading
+            level={2}
             id="titulo-aviso-notificaciones"
-            className="text-cuerpo-destacado font-semibold text-texto"
+            className="text-cuerpo-destacado font-semibold"
           >
             Notificaciones de este dispositivo
-          </h2>
+          </Heading>
           <p aria-live="polite" className="text-cuerpo-pequeno text-texto-suave">
             {TEXTOS_ESTADO_PUSH[estado]}
           </p>
@@ -60,24 +62,24 @@ export function AvisoNotificacionesPush() {
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         {accion && (
-          <button
-            type="button"
+          <Boton
             disabled={procesando}
             onClick={activar}
-            className={`${CLASES_BOTON_PRINCIPAL} w-full sm:w-auto`}
+            variante="principal"
+            icono={Bell}
+            className="w-full sm:w-auto"
           >
-            <Bell size={TAMANO_ICONO.control} aria-hidden="true" />
             {procesando ? accion.procesando : accion.boton}
-          </button>
+          </Boton>
         )}
-        <button
-          type="button"
+        <Boton
           disabled={procesando}
           onClick={descartar}
-          className={`${CLASES_BOTON_TEXTO} w-full sm:w-auto`}
+          variante="texto"
+          className="w-full sm:w-auto"
         >
           {accion ? 'Ahora no' : 'Entendido'}
-        </button>
+        </Boton>
       </div>
     </section>
   );

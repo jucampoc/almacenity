@@ -1,7 +1,16 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type {
   ProductoDetalle,
   ProductoDetalleConCostos,
@@ -9,6 +18,8 @@ import type {
   VarianteConCosto,
   VarianteResumen,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import {
   actualizarProducto,
@@ -24,12 +35,7 @@ import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { calcularCambios } from '../../utilidades/cambios';
 import { formatearPesos } from '../../utilidades/formato';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
@@ -38,7 +44,6 @@ import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
 import { DescuentoProducto } from './DescuentoProducto';
 import { PrecioProducto } from './PrecioProducto';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 
 function varianteBajoMinimo(variante: VarianteResumen): boolean {
@@ -64,9 +69,9 @@ function DatosProductoLectura({ producto }: { producto: ProductoDetalle }) {
       aria-labelledby="titulo-datos"
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-datos" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-datos" className="text-cuerpo-destacado font-semibold">
         Datos del producto
-      </h2>
+      </Heading>
       <div className="grid gap-4 sm:grid-cols-2">
         <DatoLectura etiqueta="Código" valor={producto.codigo} />
         <DatoLectura
@@ -141,9 +146,9 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
       aria-labelledby="titulo-datos"
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-datos" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-datos" className="text-cuerpo-destacado font-semibold">
         Datos del producto
-      </h2>
+      </Heading>
       <div className="grid gap-4 sm:grid-cols-2">
         <DatoLectura etiqueta="Código" valor={producto.codigo} />
         <DatoLectura
@@ -218,13 +223,13 @@ function FormularioDatosProducto({ producto }: PropiedadesProducto) {
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && !hayCambios && <AvisoExito mensaje="Cambios guardados" />}
       <div>
-        <button
+        <Boton
           type="submit"
           disabled={!hayCambios || desactivacion.confirmando || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {mutacion.isPending ? 'Guardando…' : 'Guardar cambios'}
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -246,9 +251,9 @@ function Variantes({ producto, conCostos }: PropiedadesVariantes) {
       aria-labelledby="titulo-variantes"
       className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id="titulo-variantes" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-variantes" className="text-cuerpo-destacado font-semibold">
         {conNombre ? 'Variantes y stock' : 'Stock'}
-      </h2>
+      </Heading>
       <ul className="flex flex-col gap-3 md:hidden">
         {producto.variantes.map(function (variante) {
           return (
@@ -288,44 +293,48 @@ function Variantes({ producto, conCostos }: PropiedadesVariantes) {
           );
         })}
       </ul>
-      <table className="hidden w-full text-left text-cuerpo-pequeno md:table">
-        <thead className="bg-fondo text-texto-suave">
-          <tr>
-            {conNombre && <th className="px-3 py-2 font-medium">Variante</th>}
-            <th className="px-3 py-2 font-medium">Código</th>
-            <th className="px-3 py-2 text-right font-medium">Stock actual</th>
-            <th className="px-3 py-2 text-right font-medium">Reservado</th>
-            <th className="px-3 py-2 text-right font-medium">Disponible</th>
-            <th className="px-3 py-2 text-right font-medium">Mínimo</th>
-            {conCostos && <th className="px-3 py-2 text-right font-medium">Costo promedio</th>}
-            <th className="px-3 py-2 font-medium">
-              <span className="sr-only">Alertas</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borde">
-          {producto.variantes.map(function (variante) {
-            return (
-              <tr key={variante.id}>
-                {conNombre && <td className="px-3 py-2 text-texto">{variante.nombre}</td>}
-                <td className="px-3 py-2 text-texto-suave">{variante.codigo ?? '—'}</td>
-                <td className="px-3 py-2 text-right">{variante.stockActual}</td>
-                <td className="px-3 py-2 text-right">{variante.stockReservado}</td>
-                <td className="px-3 py-2 text-right font-medium">{variante.stockDisponible}</td>
-                <td className="px-3 py-2 text-right">{variante.stockMinimo}</td>
-                {conCostos && <td className="px-3 py-2 text-right">{costoDe(variante)}</td>}
-                <td className="px-3 py-2">
-                  {varianteBajoMinimo(variante) && (
-                    <Etiqueta variante="advertencia" icono={TriangleAlert}>
-                      Bajo mínimo
-                    </Etiqueta>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="hidden md:block">
+        <Table hasHover>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              {conNombre && <TableHeaderCell>Variante</TableHeaderCell>}
+              <TableHeaderCell>Código</TableHeaderCell>
+              <TableHeaderCell className="text-right">Stock actual</TableHeaderCell>
+              <TableHeaderCell className="text-right">Reservado</TableHeaderCell>
+              <TableHeaderCell className="text-right">Disponible</TableHeaderCell>
+              <TableHeaderCell className="text-right">Mínimo</TableHeaderCell>
+              {conCostos && (
+                <TableHeaderCell className="text-right">Costo promedio</TableHeaderCell>
+              )}
+              <TableHeaderCell>
+                <span className="sr-only">Alertas</span>
+              </TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {producto.variantes.map(function (variante) {
+              return (
+                <TableRow key={variante.id}>
+                  {conNombre && <TableCell className="text-texto">{variante.nombre}</TableCell>}
+                  <TableCell className="text-texto-suave">{variante.codigo ?? '—'}</TableCell>
+                  <TableCell className="text-right">{variante.stockActual}</TableCell>
+                  <TableCell className="text-right">{variante.stockReservado}</TableCell>
+                  <TableCell className="text-right">{variante.stockDisponible}</TableCell>
+                  <TableCell className="text-right">{variante.stockMinimo}</TableCell>
+                  {conCostos && <TableCell className="text-right">{costoDe(variante)}</TableCell>}
+                  <TableCell>
+                    {varianteBajoMinimo(variante) && (
+                      <Etiqueta variante="advertencia" icono={TriangleAlert}>
+                        Bajo mínimo
+                      </Etiqueta>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
     </section>
   );
 }
@@ -370,7 +379,7 @@ export function PaginaProducto() {
     contenido = (
       <>
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">{producto.nombre}</h1>
+          <Heading level={1}>{producto.nombre}</Heading>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-cuerpo-pequeno text-texto-suave">{producto.codigo}</span>
             {producto.bajoMinimo && (
@@ -408,10 +417,9 @@ export function PaginaProducto() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      <Link to="/productos" className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton to="/productos" variante="texto" icono={ArrowLeft} className="-ml-3 self-start">
         Volver a productos
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </div>
   );

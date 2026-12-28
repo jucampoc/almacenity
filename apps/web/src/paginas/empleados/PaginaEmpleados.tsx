@@ -1,16 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import type { FiltroEmpleados } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesEmpleados, listarEmpleados } from '../../api/empleados';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstado } from '../../componentes/EtiquetaEstado';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { nombreDelRol } from '../../sesion/etiquetasRol';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
 import { useFiltrosUrl } from '../../utilidades/useFiltrosUrl';
@@ -81,10 +79,10 @@ export function PaginaEmpleados() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Empleados</h1>
-        <Link to="/empleados/nuevo" className={CLASES_BOTON_PRINCIPAL}>
+        <Heading level={1}>Empleados</Heading>
+        <EnlaceBoton to="/empleados/nuevo" variante="principal">
           Invitar empleado
-        </Link>
+        </EnlaceBoton>
       </div>
       {aviso && <AvisoExito mensaje={aviso} />}
       <p className="max-w-3xl text-cuerpo-pequeno text-texto-suave">

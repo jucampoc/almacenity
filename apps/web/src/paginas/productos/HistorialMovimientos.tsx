@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -7,17 +16,13 @@ import {
   type ProductoDetalle,
   type TipoMovimiento,
 } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { clavesInventario, listarMovimientos } from '../../api/inventario';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta, type VarianteEtiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearFechaHora, hoyEnZona } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 
@@ -127,42 +132,44 @@ function ListadoMovimientos({ movimientos, conVariante }: PropiedadesListado) {
           );
         })}
       </ul>
-      <table className="hidden w-full text-left text-cuerpo-pequeno md:table">
-        <thead className="bg-fondo text-texto-suave">
-          <tr>
-            <th className="px-3 py-2 font-medium">Fecha</th>
-            <th className="px-3 py-2 font-medium">Tipo</th>
-            {conVariante && <th className="px-3 py-2 font-medium">Variante</th>}
-            <th className="px-3 py-2 text-right font-medium">Cantidad</th>
-            <th className="px-3 py-2 text-right font-medium">Stock</th>
-            <th className="px-3 py-2 text-right font-medium">Costo</th>
-            <th className="px-3 py-2 font-medium">Usuario</th>
-            <th className="px-3 py-2 font-medium">Motivo</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borde">
-          {presentados.map(function ({ id, datos }) {
-            return (
-              <tr key={id}>
-                <td className="px-3 py-2 text-texto-suave">{datos.fecha}</td>
-                <td className="px-3 py-2">
-                  <Etiqueta variante={datos.tipo.variante}>{datos.tipo.texto}</Etiqueta>
-                </td>
-                {conVariante && <td className="px-3 py-2">{datos.variante ?? '—'}</td>}
-                <td className={`px-3 py-2 text-right font-semibold ${datos.claseCantidad}`}>
-                  {datos.cantidad}
-                </td>
-                <td className="px-3 py-2 text-right">{datos.stock}</td>
-                <td className="px-3 py-2 text-right">{datos.costo}</td>
-                <td className="px-3 py-2">
-                  <Usuario nombre={datos.usuario} esBot={datos.esBot} />
-                </td>
-                <td className="px-3 py-2 text-texto-suave">{datos.motivo}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="hidden md:block">
+        <Table hasHover>
+          <TableHeader>
+            <TableRow isHeaderRow>
+              <TableHeaderCell>Fecha</TableHeaderCell>
+              <TableHeaderCell>Tipo</TableHeaderCell>
+              {conVariante && <TableHeaderCell>Variante</TableHeaderCell>}
+              <TableHeaderCell className="text-right">Cantidad</TableHeaderCell>
+              <TableHeaderCell className="text-right">Stock</TableHeaderCell>
+              <TableHeaderCell className="text-right">Costo</TableHeaderCell>
+              <TableHeaderCell>Usuario</TableHeaderCell>
+              <TableHeaderCell>Motivo</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {presentados.map(function ({ id, datos }) {
+              return (
+                <TableRow key={id}>
+                  <TableCell className="text-texto-suave">{datos.fecha}</TableCell>
+                  <TableCell>
+                    <Etiqueta variante={datos.tipo.variante}>{datos.tipo.texto}</Etiqueta>
+                  </TableCell>
+                  {conVariante && <TableCell>{datos.variante ?? '—'}</TableCell>}
+                  <TableCell className={`text-right font-semibold ${datos.claseCantidad}`}>
+                    {datos.cantidad}
+                  </TableCell>
+                  <TableCell className="text-right">{datos.stock}</TableCell>
+                  <TableCell className="text-right">{datos.costo}</TableCell>
+                  <TableCell>
+                    <Usuario nombre={datos.usuario} esBot={datos.esBot} />
+                  </TableCell>
+                  <TableCell className="text-texto-suave">{datos.motivo}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
     </>
   );
 }
@@ -234,16 +241,16 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
       <>
         <ListadoMovimientos movimientos={movimientos} conVariante={producto.manejaVariantes} />
         {consulta.hasNextPage && (
-          <button
-            type="button"
+          <Boton
             disabled={consulta.isFetchingNextPage}
             onClick={function () {
               void consulta.fetchNextPage();
             }}
-            className={`${CLASES_BOTON_SECUNDARIO} self-center`}
+            variante="secundario"
+            className="self-center"
           >
             {consulta.isFetchingNextPage ? 'Cargando…' : 'Cargar más'}
-          </button>
+          </Boton>
         )}
       </>
     );
@@ -254,23 +261,24 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
       aria-labelledby="titulo-historial-movimientos"
       className="flex flex-col gap-3 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2
+      <Heading
+        level={2}
         id="titulo-historial-movimientos"
-        className="text-cuerpo-destacado font-semibold text-texto"
+        className="text-cuerpo-destacado font-semibold"
       >
         Movimientos
-      </h2>
-      <button
-        type="button"
+      </Heading>
+      <Boton
         aria-expanded={abierto}
         aria-controls="panel-historial-movimientos"
         onClick={function () {
           asignarAbierto(!abierto);
         }}
-        className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
+        variante="texto"
+        className="-ml-3 self-start"
       >
         {abierto ? 'Ocultar historial de movimientos' : 'Ver historial de movimientos'}
-      </button>
+      </Boton>
       {abierto && (
         <div id="panel-historial-movimientos" className="flex flex-col gap-3">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -349,15 +357,15 @@ export function HistorialMovimientos({ producto }: PropiedadesHistorial) {
             </div>
           </div>
           {hayFiltros && (
-            <button
-              type="button"
+            <Boton
               onClick={function () {
                 asignarFiltros(SIN_FILTROS);
               }}
-              className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}
+              variante="texto"
+              className="-ml-3 self-start"
             >
               Limpiar filtros
-            </button>
+            </Boton>
           )}
           <p aria-live="polite" className="sr-only">
             {consulta.isSuccess && !rangoInvalido

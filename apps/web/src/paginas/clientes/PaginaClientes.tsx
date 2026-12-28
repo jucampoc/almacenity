@@ -1,7 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import type { ClienteResumen, FiltroClientes } from '@almacenity/tipos';
+import { Pestanas } from '../../componentes/Pestanas';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import {
   clavesVentas,
   listarClientes,
@@ -13,12 +17,7 @@ import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { DatosCliente } from '../../componentes/pedidos/DatosCliente';
 import { useSesion } from '../../sesion/useSesion';
 import { useAvisoNavegacion } from '../../utilidades/useAvisoNavegacion';
@@ -61,15 +60,14 @@ function TarjetaInactivo({
     <div className="flex h-full flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <DatosCliente cliente={cliente} />
       <div className="mt-auto">
-        <button
-          type="button"
+        <Boton
           onClick={alReactivar}
           disabled={pendiente}
           aria-label={`Reactivar a ${cliente.nombre}`}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           {pendiente ? 'Reactivando…' : 'Reactivar'}
-        </button>
+        </Boton>
       </div>
     </div>
   );
@@ -190,42 +188,24 @@ export function PaginaClientes() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Clientes</h1>
-        <Link to="/clientes/nuevo" className={CLASES_BOTON_PRINCIPAL}>
+        <Heading level={1}>Clientes</Heading>
+        <EnlaceBoton to="/clientes/nuevo" variante="principal">
           Nuevo cliente
-        </Link>
+        </EnlaceBoton>
       </div>
       {avisoNavegacion && <AvisoExito mensaje={avisoNavegacion} />}
-      <div
-        role="tablist"
-        aria-label="Estado de los clientes"
-        className="flex gap-1 border-b border-borde"
-      >
-        {VISTAS.map(function (opcion) {
-          const seleccionada = opcion.id === vista;
-          return (
-            <button
-              key={opcion.id}
-              id={`vista-${opcion.id}`}
-              type="button"
-              role="tab"
-              aria-selected={seleccionada}
-              aria-controls="panel-clientes"
-              tabIndex={seleccionada ? 0 : -1}
-              onClick={function () {
-                elegirVista(opcion.id);
-              }}
-              className={
-                seleccionada
-                  ? '-mb-px border-b-2 border-primario px-3 py-3 text-cuerpo-pequeno font-semibold text-texto'
-                  : 'px-3 py-3 text-cuerpo-pequeno text-texto-suave hover:text-texto'
-              }
-            >
-              {opcion.etiqueta}
-            </button>
-          );
-        })}
-      </div>
+      <Pestanas
+        etiqueta="Estado de los clientes"
+        opciones={VISTAS}
+        activa={vista}
+        idPestana={function (id) {
+          return `vista-${id}`;
+        }}
+        idPanel={function () {
+          return 'panel-clientes';
+        }}
+        alElegir={elegirVista}
+      />
       <div
         role="tabpanel"
         id="panel-clientes"

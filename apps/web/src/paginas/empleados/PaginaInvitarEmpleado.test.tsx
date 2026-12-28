@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { invitarEmpleado, listarSolicitudesInvitacion } from '../../api/cuentas';
 import { PaginaInvitarEmpleado } from './PaginaInvitarEmpleado';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
@@ -56,7 +57,7 @@ describe('PaginaInvitarEmpleado', function () {
     await usuario.type(screen.getByLabelText('Correo'), 'persona@correo.co');
     await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(MENSAJE);
+    expect(await buscarEstado()).toHaveTextContent(MENSAJE);
     expect(screen.getByLabelText('Nombre')).toHaveValue('');
     expect(vi.mocked(listarSolicitudesInvitacion)).toHaveBeenLastCalledWith('tienda', 1);
     expect(invitar).toHaveBeenCalledWith({

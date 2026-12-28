@@ -1,7 +1,12 @@
+import { ArrowLeft } from 'lucide-react';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import type { PerfilCliente, SolicitudActualizarCliente } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import {
   actualizarCliente,
@@ -12,7 +17,6 @@ import {
 import { MensajeError } from '../../componentes/MensajeError';
 import { ConfirmacionDesactivacion } from '../../componentes/formulario/ConfirmacionDesactivacion';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PELIGRO } from '../../componentes/formulario/estilos';
 import { calcularCambios } from '../../utilidades/cambios';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { FormularioPerfilCliente, type DatosPerfilCliente } from './FormularioPerfilCliente';
@@ -42,9 +46,13 @@ function DesactivacionCliente({ cliente }: PropiedadesDesactivacion) {
       aria-labelledby="titulo-desactivar-cliente"
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4 md:p-6"
     >
-      <h2 id="titulo-desactivar-cliente" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading
+        level={2}
+        id="titulo-desactivar-cliente"
+        className="text-cuerpo-destacado font-semibold"
+      >
         Desactivar perfil
-      </h2>
+      </Heading>
       <p className="text-cuerpo-pequeno text-texto-suave">
         El perfil y su historial de pedidos se conservan y se puede reactivar desde la pestaña
         Inactivos. Mientras esté inactivo no se pueden hacer pedidos con él.
@@ -65,15 +73,14 @@ function DesactivacionCliente({ cliente }: PropiedadesDesactivacion) {
         />
       ) : (
         <div>
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               asignarConfirmando(true);
             }}
-            className={CLASES_BOTON_PELIGRO}
+            variante="peligro"
           >
             Desactivar perfil
-          </button>
+          </Boton>
         </div>
       )}
       <ErroresApi error={mutacion.error} />
@@ -154,9 +161,9 @@ export function PaginaEditarCliente() {
     contenido = (
       <div className="flex flex-col gap-3">
         <p className="text-texto">El cliente no existe.</p>
-        <Link to="/clientes" className="font-semibold text-texto-primario underline">
+        <EnlaceTexto to="/clientes" subrayado className="font-semibold">
           Volver a la lista de clientes
-        </Link>
+        </EnlaceTexto>
       </div>
     );
   } else if (consulta.isError) {
@@ -175,12 +182,10 @@ export function PaginaEditarCliente() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">
-          {consulta.data ? consulta.data.nombre : 'Editar cliente'}
-        </h1>
-        <Link to="/clientes" className="text-cuerpo-pequeno font-medium text-texto underline">
+        <Heading level={1}>{consulta.data ? consulta.data.nombre : 'Editar cliente'}</Heading>
+        <EnlaceBoton to="/clientes" variante="texto" icono={ArrowLeft}>
           Volver
-        </Link>
+        </EnlaceBoton>
       </div>
       {contenido}
     </div>

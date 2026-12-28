@@ -1,5 +1,5 @@
-import { Link } from 'react-router';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
+import { Heading } from '@astryxdesign/core/Heading';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { PASOS_INICIO } from './contenido';
 import { RUTA_PLANES } from './sitio';
 
@@ -12,19 +12,25 @@ export function SeccionContratar() {
     >
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 md:px-6 lg:grid-cols-2 lg:gap-16 lg:py-20">
         <div data-entrada className="flex flex-col gap-4">
-          <h2 id="titulo-contratar" className="text-titulo lg:text-titulo-grande">
+          <Heading
+            level={2}
+            color="inherit"
+            id="titulo-contratar"
+            className="text-titulo lg:text-titulo-grande"
+          >
             Cómo contratar Almacenity
-          </h2>
+          </Heading>
           <p className="max-w-prose text-cuerpo-destacado">
             La contratación todavía no se hace en línea. Almacenity registra cada empresa y acuerda
             las condiciones del servicio directamente con ella.
           </p>
-          <Link
+          <EnlaceBoton
             to={RUTA_PLANES}
-            className={`${CLASES_BOTON_SECUNDARIO} self-start focus-visible:outline-superficie`}
+            variante="secundario"
+            className="self-start focus-visible:outline-superficie"
           >
             Ver planes y pedir información
-          </Link>
+          </EnlaceBoton>
         </div>
         <ol data-entrada className="flex flex-col gap-6">
           {PASOS_INICIO.map(function (paso, indice) {
@@ -37,7 +43,9 @@ export function SeccionContratar() {
                   {indice + 1}
                 </span>
                 <div>
-                  <h3 className="text-subtitulo">{paso.titulo}</h3>
+                  <Heading level={3} color="inherit" className="text-subtitulo">
+                    {paso.titulo}
+                  </Heading>
                   <p className="mt-1 max-w-prose text-cuerpo">{paso.descripcion}</p>
                 </div>
               </li>

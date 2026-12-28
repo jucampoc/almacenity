@@ -384,7 +384,7 @@ describe('PaginaCobros: vistas y submenú', function () {
       expect(menu).toHaveClass('min-w-0');
       expect(within(menu as HTMLElement).getByRole('list')).toHaveClass('flex', 'overflow-x-auto');
       for (const opcion of within(menu as HTMLElement).getAllByRole('link')) {
-        expect(opcion).toHaveClass('min-h-12', 'whitespace-nowrap');
+        expect(opcion).toHaveClass('min-h-control', 'whitespace-nowrap');
         expect(opcion.closest('li')).toHaveClass('shrink-0');
       }
     });

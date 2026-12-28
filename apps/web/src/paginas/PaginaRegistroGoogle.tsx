@@ -1,6 +1,6 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useEffect } from 'react';
-import { Link } from 'react-router';
-import { CLASES_BOTON_PRINCIPAL, CLASES_BOTON_SECUNDARIO } from '../componentes/formulario/estilos';
+import { EnlaceBoton } from '../componentes/formulario/EnlaceBoton';
 import { borrarIntentoGoogle } from '../sesion/intentoGoogle';
 import { RUTA_INICIAR_SESION } from '../sesion/almacenamiento';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -23,20 +23,19 @@ export function PaginaRegistroGoogle() {
           height={96}
           className="mx-auto"
         />
-        <h1 className="text-center text-titulo font-bold text-texto">Suscripción a Almacenity</h1>
+        <Heading level={1} className="text-center font-bold">
+          Suscripción a Almacenity
+        </Heading>
         <p className="text-center text-cuerpo text-texto">
           Confirmamos tu identidad con Google. El registro y la suscripción estarán disponibles
           próximamente.
         </p>
-        <Link
-          to={RUTA_INICIAR_SESION}
-          className={`${CLASES_BOTON_PRINCIPAL} flex items-center justify-center`}
-        >
+        <EnlaceBoton to={RUTA_INICIAR_SESION} variante="principal">
           Volver al inicio de sesión
-        </Link>
-        <Link to={RUTA_PLANES} className={CLASES_BOTON_SECUNDARIO}>
+        </EnlaceBoton>
+        <EnlaceBoton to={RUTA_PLANES} variante="secundario">
           Ver planes
-        </Link>
+        </EnlaceBoton>
       </section>
     </main>
   );

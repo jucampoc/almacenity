@@ -9,12 +9,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { Boton } from '../formulario/Boton';
 import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
-import { CLASES_BOTON_SECUNDARIO, CLASES_BOTON_TEXTO } from '../formulario/estilos';
 import { TAMANO_ICONO } from '../iconos';
+import { EnlaceNavegacion } from '../navegacion/EnlaceNavegacion';
 
 const ID_MENU_CLIENTE = 'menu-cliente';
 
@@ -64,14 +65,6 @@ const OPCION_MIS_SESIONES: OpcionCliente = {
   },
 };
 
-const CLASES_OPCION = 'flex min-h-12 items-center gap-2 rounded-sm px-3 text-cuerpo hover:bg-fondo';
-
-function clasesOpcion(activa: boolean): string {
-  return activa
-    ? `${CLASES_OPCION} bg-primario-suave font-semibold text-on-primario-suave`
-    : `${CLASES_OPCION} text-texto`;
-}
-
 interface PropiedadesListaOpciones {
   alElegir?: () => void;
   vertical?: boolean;
@@ -83,19 +76,16 @@ function ListaOpciones({ alElegir, vertical = false }: PropiedadesListaOpciones)
   return (
     <ul className={vertical ? 'flex flex-col gap-1' : 'flex items-center gap-1'}>
       {opciones.map(function (opcion) {
-        const Icono = opcion.icono;
-        const activa = opcion.activa(pathname);
         return (
           <li key={opcion.ruta}>
-            <Link
-              to={opcion.ruta}
-              aria-current={activa ? 'page' : undefined}
-              onClick={alElegir}
-              className={clasesOpcion(activa)}
-            >
-              <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
-              {opcion.etiqueta}
-            </Link>
+            <EnlaceNavegacion
+              destino={opcion.ruta}
+              etiqueta={opcion.etiqueta}
+              icono={opcion.icono}
+              activo={opcion.activa(pathname)}
+              alElegir={alElegir}
+              className={vertical ? 'w-full' : ''}
+            />
           </li>
         );
       })}
@@ -158,22 +148,17 @@ export function NavegacionCliente({ carrito }: PropiedadesNavegacionCliente) {
         <ListaOpciones />
       </nav>
       {carrito}
-      <button
-        type="button"
-        onClick={salir}
-        className={`${CLASES_BOTON_TEXTO} hidden min-h-12 md:inline-flex`}
-      >
-        <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
+      <Boton onClick={salir} variante="texto" icono={LogOut} className="hidden md:inline-flex">
         Cerrar sesión
-      </button>
-      <button
-        type="button"
+      </Boton>
+      <Boton
         aria-expanded={menu.abierto}
         aria-controls={ID_MENU_CLIENTE}
         onClick={function () {
           menu.cambiar(!menu.abierto);
         }}
-        className={`${CLASES_BOTON_SECUNDARIO} px-3 md:hidden`}
+        variante="secundario"
+        className="md:hidden"
       >
         {menu.abierto ? (
           <X size={TAMANO_ICONO.control} aria-hidden="true" />
@@ -181,7 +166,7 @@ export function NavegacionCliente({ carrito }: PropiedadesNavegacionCliente) {
           <Menu size={TAMANO_ICONO.control} aria-hidden="true" />
         )}
         <span className="sr-only">Menú</span>
-      </button>
+      </Boton>
       {menu.abierto && (
         <nav
           id={ID_MENU_CLIENTE}
@@ -194,17 +179,17 @@ export function NavegacionCliente({ carrito }: PropiedadesNavegacionCliente) {
               menu.cambiar(false);
             }}
           />
-          <button
-            type="button"
+          <Boton
+            variante="texto"
+            icono={LogOut}
             onClick={function () {
               menu.cambiar(false);
               salir();
             }}
-            className={`${CLASES_OPCION} w-full text-texto`}
+            className="w-full justify-start"
           >
-            <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
             Cerrar sesión
-          </button>
+          </Boton>
         </nav>
       )}
     </>

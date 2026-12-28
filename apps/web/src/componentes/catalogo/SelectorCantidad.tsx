@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import { useId } from 'react';
-import { TAMANO_ICONO } from '../iconos';
+import { Boton } from '../formulario/Boton';
+import { CLASES_CONTROL } from '../formulario/estilos';
 
 interface PropiedadesSelectorCantidad {
   valor: number;
@@ -25,21 +26,18 @@ export function SelectorCantidad({
   }
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex items-center gap-1">
       <label htmlFor={idCampo} className="sr-only">
         {etiqueta}
       </label>
-      <button
-        type="button"
+      <Boton
+        icono={Minus}
         aria-label={`Restar uno a ${etiqueta.toLowerCase()}`}
         disabled={deshabilitado || valor <= 1}
         onClick={function () {
           fijar(valor - 1);
         }}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-texto hover:bg-primario-suave disabled:cursor-not-allowed disabled:border-borde disabled:text-texto-deshabilitado"
-      >
-        <Minus size={TAMANO_ICONO.control} aria-hidden="true" />
-      </button>
+      />
       <input
         id={idCampo}
         inputMode="numeric"
@@ -52,19 +50,16 @@ export function SelectorCantidad({
             fijar(Number(limpio));
           }
         }}
-        className="h-12 w-16 rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-center text-cuerpo tabular-nums disabled:border-borde disabled:bg-borde disabled:text-texto-deshabilitado"
+        className={`${CLASES_CONTROL} w-16 text-center tabular-nums`}
       />
-      <button
-        type="button"
+      <Boton
+        icono={Plus}
         aria-label={`Sumar uno a ${etiqueta.toLowerCase()}`}
         disabled={deshabilitado || valor >= tope}
         onClick={function () {
           fijar(valor + 1);
         }}
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-borde-interactivo bg-superficie text-texto hover:bg-primario-suave disabled:cursor-not-allowed disabled:border-borde disabled:text-texto-deshabilitado"
-      >
-        <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
-      </button>
+      />
     </div>
   );
 }

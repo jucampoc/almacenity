@@ -1,5 +1,8 @@
+import { ArrowLeft } from 'lucide-react';
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesVentas, crearCliente } from '../../api/ventas';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { FormularioPerfilCliente, type DatosPerfilCliente } from './FormularioPerfilCliente';
@@ -26,10 +29,10 @@ export function PaginaNuevoCliente() {
   return (
     <div className="flex max-w-xl flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-titulo font-bold text-texto">Nuevo cliente</h1>
-        <Link to="/clientes" className="text-cuerpo-pequeno font-medium text-texto underline">
+        <Heading level={1}>Nuevo cliente</Heading>
+        <EnlaceBoton to="/clientes" variante="texto" icono={ArrowLeft}>
           Volver
-        </Link>
+        </EnlaceBoton>
       </div>
       <FormularioPerfilCliente
         inicial={VACIO}

@@ -1,13 +1,13 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import type { EmpresaPlataforma } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { clavesEmpresas, obtenerEmpresa } from '../../api/empresasPlataforma';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { MensajeError } from '../../componentes/MensajeError';
-import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -48,13 +48,15 @@ function GestionEmpresa({ empresa }: { empresa: EmpresaPlataforma }) {
   return (
     <>
       <header className="flex flex-col gap-2">
-        <h1 className="break-words text-titulo font-bold text-texto">{empresa.nombre}</h1>
+        <Heading level={1} className="break-words font-bold">
+          {empresa.nombre}
+        </Heading>
         <EtiquetasEmpresa empresa={empresa} />
       </header>
       <section aria-labelledby="titulo-datos-empresa" className={CLASES_TARJETA}>
-        <h2 id="titulo-datos-empresa" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-datos-empresa" className="text-subtitulo font-semibold">
           Datos de la empresa
-        </h2>
+        </Heading>
         <dl className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3">
           <Dato etiqueta="Código de empresa">
             {empresa.codigoEmpresa ?? 'Pendiente de asignar'}
@@ -167,10 +169,9 @@ export function PaginaEmpresa() {
   }
   return (
     <>
-      <Link to={RUTA_EMPRESAS} className={`${CLASES_BOTON_TEXTO} min-h-12 self-start`}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton to={RUTA_EMPRESAS} variante="texto" icono={ArrowLeft} className="self-start">
         Volver a las empresas
-      </Link>
+      </EnlaceBoton>
       <FichaEmpresa key={id} id={id} />
     </>
   );

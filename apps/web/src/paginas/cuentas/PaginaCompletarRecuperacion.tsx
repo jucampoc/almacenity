@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { Boton } from '../../componentes/formulario/Boton';
 import { completarRecuperacion } from '../../api/cuentas';
 import {
   CamposContrasenaNueva,
@@ -9,7 +10,6 @@ import { EnlaceIncompleto } from '../../componentes/cuentas/EnlaceIncompleto';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
@@ -88,9 +88,9 @@ export function PaginaCompletarRecuperacion() {
           }}
         />
         <ErroresApi error={error} />
-        <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+        <Boton type="submit" disabled={enviando} variante="principal">
           {enviando ? 'Guardando…' : 'Guardar contraseña'}
-        </button>
+        </Boton>
       </form>
     );
   }

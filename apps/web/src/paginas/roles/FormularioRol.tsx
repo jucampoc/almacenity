@@ -1,13 +1,18 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import {
   PERMISOS_OBLIGATORIOS_DUENO,
   type CatalogoPermisos,
   type RolEmpresa,
   type SolicitudActualizarRol,
 } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import { actualizarRol, clavesRoles, crearRol } from '../../api/roles';
 import { clavesUsuarios } from '../../api/usuarios';
@@ -15,10 +20,6 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { SelectorPermisos } from './SelectorPermisos';
 
@@ -149,7 +150,9 @@ export function FormularioRol({ rol, catalogo, alRecargar }: PropiedadesFormular
           }}
         />
       </div>
-      <h2 className="text-cuerpo-destacado font-semibold text-texto">Permisos</h2>
+      <Heading level={2} className="text-cuerpo-destacado font-semibold">
+        Permisos
+      </Heading>
       <SelectorPermisos
         catalogo={catalogo}
         clase={clase}
@@ -158,42 +161,40 @@ export function FormularioRol({ rol, catalogo, alRecargar }: PropiedadesFormular
         alCambiar={asignarPermisos}
       />
       {conflicto ? (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-md bg-advertencia-suave px-4 py-3 text-advertencia-texto"
-        >
-          <p className="flex gap-2 text-cuerpo">
-            <TriangleAlert
-              size={TAMANO_ICONO.control}
-              className="mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
-            Alguien cambió este rol mientras lo editabas. Tus cambios siguen aquí: puedes guardarlos
-            sobre la versión nueva o descartarlos y ver la versión actual.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
-              Guardar mis cambios
-            </button>
-            <button
-              type="button"
-              onClick={function () {
-                void descartar();
-              }}
-              className={CLASES_BOTON_SECUNDARIO}
-            >
-              Descartar y ver la versión actual
-            </button>
+        <Aviso role="alert" variante="advertencia">
+          <div className="flex flex-col gap-3">
+            <p className="flex gap-2 text-cuerpo">
+              <TriangleAlert
+                size={TAMANO_ICONO.control}
+                className="mt-0.5 shrink-0"
+                aria-hidden="true"
+              />
+              Alguien cambió este rol mientras lo editabas. Tus cambios siguen aquí: puedes
+              guardarlos sobre la versión nueva o descartarlos y ver la versión actual.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Boton type="submit" disabled={mutacion.isPending} variante="principal">
+                Guardar mis cambios
+              </Boton>
+              <Boton
+                onClick={function () {
+                  void descartar();
+                }}
+                variante="secundario"
+              >
+                Descartar y ver la versión actual
+              </Boton>
+            </div>
           </div>
-        </div>
+        </Aviso>
       ) : noExiste ? (
         <div role="alert" className="flex flex-col gap-2 rounded-md bg-error-suave px-4 py-3">
           <p className="text-cuerpo text-error-texto">
             Este rol ya no existe en tu empresa. Puede que alguien lo haya eliminado.
           </p>
-          <Link to="/usuarios/roles" className="font-semibold text-texto underline">
+          <EnlaceTexto to="/usuarios/roles" subrayado className="font-semibold">
             Volver a los roles
-          </Link>
+          </EnlaceTexto>
         </div>
       ) : (
         <ErroresApi error={mutacion.error} />
@@ -201,16 +202,12 @@ export function FormularioRol({ rol, catalogo, alRecargar }: PropiedadesFormular
       {guardado && !hayCambios && <AvisoExito mensaje="Cambios guardados" />}
       {!conflicto && (
         <div className="flex flex-wrap gap-3">
-          <button
-            type="submit"
-            disabled={!hayCambios || mutacion.isPending}
-            className={CLASES_BOTON_PRINCIPAL}
-          >
+          <Boton type="submit" disabled={!hayCambios || mutacion.isPending} variante="principal">
             {mutacion.isPending ? 'Guardando…' : base === null ? 'Crear rol' : 'Guardar cambios'}
-          </button>
-          <Link to="/usuarios/roles" className={CLASES_BOTON_SECUNDARIO}>
+          </Boton>
+          <EnlaceBoton to="/usuarios/roles" variante="secundario">
             Volver a los roles
-          </Link>
+          </EnlaceBoton>
         </div>
       )}
     </form>

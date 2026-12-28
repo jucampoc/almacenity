@@ -58,7 +58,7 @@ describe('PaginaCatalogo: diseño', function () {
       const logo = within(marca()).getByRole('presentation');
       expect(logo).toHaveAttribute('src', RUTA_LOGO_MARCA);
       expect(logo).toHaveAttribute('alt', '');
-      expect(marca()).toHaveClass('min-h-12');
+      expect(marca()).toHaveClass('min-h-control');
       expect(within(marca()).getByText('Almacenity')).toHaveClass('hidden', 'sm:inline');
     });
 
@@ -173,12 +173,12 @@ describe('PaginaCatalogo: diseño', function () {
       expect(within(filtros).getByRole('switch', { name: 'Solo disponibles' })).toBeInTheDocument();
       const categorias = within(filtros).getByRole('group', { name: 'Categorías' });
       expect(await within(categorias).findByRole('button', { name: 'Aseo' })).toHaveClass(
-        'min-h-12',
+        'min-h-control',
       );
       expect(categorias).toHaveClass('overflow-x-auto', 'sm:flex-wrap', 'sm:overflow-visible');
       expect(
         within(filtros).getByRole('switch', { name: 'Solo disponibles' }).closest('label'),
-      ).toHaveClass('min-h-12');
+      ).toHaveClass('min-h-control');
     });
   });
 });

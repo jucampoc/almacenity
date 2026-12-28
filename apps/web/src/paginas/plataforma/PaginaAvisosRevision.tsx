@@ -1,18 +1,19 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import {
   MOTIVOS_REVISION_AVISO,
   type AvisoEnRevision,
   type MotivoRevisionAviso,
 } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { clavesSoporte, listarAvisosEnRevision } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -42,7 +43,9 @@ function TarjetaAviso({ aviso }: { aviso: AvisoEnRevision }) {
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-cuerpo-destacado font-semibold text-texto">Aviso {aviso.id}</h2>
+        <Heading level={2} className="text-cuerpo-destacado font-semibold">
+          Aviso {aviso.id}
+        </Heading>
         <Etiqueta variante="advertencia">En revisión</Etiqueta>
       </div>
       <p className="text-cuerpo text-texto">{TEXTO_MOTIVO_REVISION[aviso.motivoRevision]}</p>
@@ -69,14 +72,14 @@ function TarjetaAviso({ aviso }: { aviso: AvisoEnRevision }) {
           </Dato>
         )}
       </dl>
-      <Link
+      <EnlaceTexto
         to={origen.ruta}
         aria-label={`${origen.texto} del aviso ${aviso.id}`}
-        className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+        iconoFinal={ChevronRight}
+        className="mt-auto flex min-h-control text-boton"
       >
         {origen.texto}
-        <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-      </Link>
+      </EnlaceTexto>
     </li>
   );
 }
@@ -145,7 +148,7 @@ export function PaginaAvisosRevision() {
     <>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-titulo font-bold text-texto">Avisos en revisión</h1>
+          <Heading level={1}>Avisos en revisión</Heading>
           <p className="max-w-3xl text-cuerpo text-texto-suave">
             Correos que el sistema ya no envía solo. Abre el caso o la corrección para revisar el
             aviso y decidir qué hacer.

@@ -45,7 +45,7 @@ export function LineaEmpaque({
     <li className="flex flex-col gap-2">
       <label
         htmlFor={idCasilla}
-        className={`flex min-h-12 cursor-pointer gap-3 rounded-md border p-3 has-disabled:cursor-not-allowed ${
+        className={`flex min-h-control cursor-pointer gap-3 rounded-md border p-3 has-disabled:cursor-not-allowed ${
           marcada ? 'border-exito bg-exito-suave' : 'border-borde bg-superficie'
         }`}
       >

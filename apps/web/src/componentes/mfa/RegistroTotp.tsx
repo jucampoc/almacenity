@@ -1,7 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import type { RegistroTotpCuenta } from '@almacenity/tipos';
-import { CLASES_BOTON_TEXTO } from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
+import { AnclaBoton } from '../formulario/AnclaBoton';
 import { FormularioCodigoMfa } from './FormularioCodigoMfa';
 import { secretoEnGrupos } from './formato';
 
@@ -25,10 +24,14 @@ export function RegistroTotp({ registro, alConfirmar }: PropiedadesRegistroTotp)
         <p className="font-mono text-cuerpo-destacado break-all text-texto" translate="no">
           {secretoEnGrupos(registro.secreto)}
         </p>
-        <a href={registro.uri} className={`${CLASES_BOTON_TEXTO} -ml-2 self-start`}>
-          <ExternalLink size={TAMANO_ICONO.control} aria-hidden="true" />
+        <AnclaBoton
+          href={registro.uri}
+          variante="texto"
+          icono={ExternalLink}
+          className="-ml-3 self-start"
+        >
           Abrir en la app de autenticación
-        </a>
+        </AnclaBoton>
       </div>
       <FormularioCodigoMfa
         id="codigo-totp-nuevo"

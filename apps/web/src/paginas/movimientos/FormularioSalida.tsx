@@ -1,12 +1,10 @@
 import type { FormEvent } from 'react';
 import type { LineaSalida, SolicitudRegistrarSalida } from '@almacenity/tipos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { registrarSalida } from '../../api/inventario';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import {
   BuscadorVariantes,
   type VarianteElegida,
@@ -114,12 +112,9 @@ export function FormularioSalida() {
         }}
       />
       {formulario.avisoDuplicado && (
-        <p
-          role="status"
-          className="rounded-md bg-advertencia-suave px-3 py-2 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="status" variante="advertencia">
           {formulario.avisoDuplicado}
-        </p>
+        </Aviso>
       )}
 
       {lineas.length === 0 ? (
@@ -165,16 +160,16 @@ export function FormularioSalida() {
                       formulario.actualizar(linea.varianteId, { cantidad: valor });
                     }}
                   />
-                  <button
-                    type="button"
+                  <Boton
                     aria-label={`Quitar ${nombre}`}
                     onClick={function () {
                       formulario.quitar(linea.varianteId);
                     }}
-                    className={`${CLASES_BOTON_SECUNDARIO} px-3 py-2 text-cuerpo-pequeno`}
+                    variante="secundario"
+                    tamano="sm"
                   >
                     Quitar
-                  </button>
+                  </Boton>
                 </li>
               );
             })}
@@ -201,13 +196,13 @@ export function FormularioSalida() {
       <ErroresApi error={mutacion.error} />
 
       <div className="flex flex-wrap gap-3">
-        <button
+        <Boton
           type="submit"
           disabled={lineas.length === 0 || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {mutacion.isPending ? 'Registrando…' : 'Registrar salida'}
-        </button>
+        </Boton>
         {formulario.hayContenido && (
           <DescarteBorrador
             mensaje="Se borrarán las líneas y el motivo de esta salida."

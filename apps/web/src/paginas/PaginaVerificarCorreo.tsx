@@ -1,9 +1,10 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { CircleCheck, MailCheck, TriangleAlert } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
 import { useLocation } from 'react-router';
+import { Boton } from '../componentes/formulario/Boton';
 import { verificarCorreoOperador } from '../api/plataforma';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../componentes/iconos';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
 
@@ -70,17 +71,16 @@ export function PaginaVerificarCorreo() {
           Confirma que quieres verificar el correo de tu cuenta de operador.
         </p>
         <ErroresApi error={error} />
-        <button
-          type="button"
+        <Boton
           disabled={enviando}
           onClick={function () {
             void verificar();
           }}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
+          icono={MailCheck}
         >
-          <MailCheck size={TAMANO_ICONO.control} aria-hidden="true" />
           {enviando ? 'Verificando…' : 'Verificar correo'}
-        </button>
+        </Boton>
       </div>
     );
   }
@@ -95,7 +95,9 @@ export function PaginaVerificarCorreo() {
           height={96}
           className="mx-auto"
         />
-        <h1 className="text-center text-titulo text-texto">Verificar correo</h1>
+        <Heading level={1} className="text-center">
+          Verificar correo
+        </Heading>
         {contenido}
       </div>
     </main>

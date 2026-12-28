@@ -15,6 +15,7 @@ import {
 } from '../../api/ventas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -205,7 +206,7 @@ describe('PaginaEmpaque', function () {
 
       renderizarComo(EMPACADOR, '/empaque');
 
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando pedidos por empacar…');
+      expect(obtenerEstado()).toHaveTextContent('Cargando pedidos por empacar…');
     });
 
     it('muestra la lista vacía sin espacio para un pedido abierto', async function () {
@@ -936,7 +937,7 @@ describe('PaginaEmpaque', function () {
 
         await confirmarConTeclado(usuario, 1);
 
-        expect(await screen.findByText(AVISO)).toHaveAttribute('role', 'status');
+        expect((await screen.findByText(AVISO)).closest('[role="status"]')).not.toBeNull();
         expect(screen.queryByRole('article')).not.toBeInTheDocument();
         expect(quizaElementoCola(1)).not.toBeInTheDocument();
         expect(elementoCola(2)).toBeInTheDocument();
@@ -1012,7 +1013,7 @@ describe('PaginaEmpaque', function () {
       expect(seccion).toHaveClass('@container/cola', 'flex');
       expect(seccion).not.toHaveClass('hidden');
       expect(cola()).toHaveClass('grid', '@xl/cola:grid-cols-2', '@4xl/cola:grid-cols-3');
-      expect(elementoCola(15)).toHaveClass('min-h-12', 'w-full');
+      expect(elementoCola(15)).toHaveClass('min-h-control', 'w-full');
       expect(screen.queryByRole('region', { name: 'Pedido abierto' })).not.toBeInTheDocument();
     });
 
@@ -1039,7 +1040,7 @@ describe('PaginaEmpaque', function () {
       );
       expect(
         within(abierto).getByRole('checkbox', { name: CASILLA_TOALLA }).closest('label'),
-      ).toHaveClass('min-h-12');
+      ).toHaveClass('min-h-control');
     });
   });
 

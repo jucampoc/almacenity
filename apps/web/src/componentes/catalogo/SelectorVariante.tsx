@@ -27,8 +27,8 @@ export function SelectorVariante({
             }}
             className={
               elegida
-                ? 'flex min-h-12 flex-col items-start rounded-md border-2 border-primario bg-primario-suave px-3 py-2 text-left text-on-primario-suave'
-                : 'flex min-h-12 flex-col items-start rounded-md border-[1.5px] border-borde-interactivo bg-superficie px-3 py-2 text-left disabled:border-borde disabled:bg-fondo disabled:text-texto-deshabilitado'
+                ? 'flex min-h-control flex-col items-start rounded-md border-2 border-primario bg-primario-suave px-3 py-2 text-left text-on-primario-suave'
+                : 'flex min-h-control flex-col items-start rounded-md border border-borde-interactivo bg-superficie px-3 py-2 text-left disabled:border-borde disabled:bg-fondo disabled:text-texto-deshabilitado'
             }
           >
             <span className="font-medium">{variante.nombre}</span>

@@ -1,11 +1,14 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, TriangleAlert } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { ArrowLeft } from 'lucide-react';
+import { useParams } from 'react-router';
 import type { CorreccionVinculo, DecisionAprobacion } from '@almacenity/tipos';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Aviso } from '../../componentes/Aviso';
 import { aprobarCorreccion, clavesSoporte, obtenerCorreccion } from '../../api/soporte';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { AvisosVinculo } from './AvisosVinculo';
@@ -94,26 +97,21 @@ export function PaginaCorreccion() {
     contenido = (
       <>
         <header className="flex flex-wrap items-center gap-3">
-          <h1 className="text-titulo font-bold text-texto">Corrección {correccion.id}</h1>
+          <Heading level={1}>Corrección {correccion.id}</Heading>
           <Etiqueta variante={VARIANTE_ESTADO_CORRECCION[correccion.estado]}>
             {TEXTO_ESTADO_CORRECCION[correccion.estado]}
           </Etiqueta>
         </header>
         {correccion.impedimento && (
-          <p className="flex items-start gap-2 rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo text-advertencia-texto">
-            <TriangleAlert
-              size={TAMANO_ICONO.control}
-              className="mt-0.5 shrink-0"
-              aria-hidden="true"
-            />
+          <Aviso variante="advertencia">
             {TEXTO_IMPEDIMENTO_CORRECCION[correccion.impedimento]}
-          </p>
+          </Aviso>
         )}
         <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
           <section aria-labelledby="titulo-datos" className={CLASES_TARJETA}>
-            <h2 id="titulo-datos" className="text-subtitulo font-semibold text-texto">
+            <Heading level={2} id="titulo-datos" className="text-subtitulo font-semibold">
               Propuesta
-            </h2>
+            </Heading>
             <p className="text-cuerpo break-words whitespace-pre-wrap text-texto">
               {correccion.motivo}
             </p>
@@ -122,22 +120,22 @@ export function PaginaCorreccion() {
               <Dato etiqueta="Operación">{TEXTO_OPERACION[correccion.operacion]}</Dato>
               {correccion.reclamoId !== null && (
                 <Dato etiqueta="Caso">
-                  <Link
+                  <EnlaceTexto
                     to={`${RUTA_RECLAMOS}/${correccion.reclamoId}`}
-                    className="inline-flex min-h-12 items-center text-texto-primario hover:underline"
+                    className="min-h-control"
                   >
                     Ver el caso {correccion.reclamoId}
-                  </Link>
+                  </EnlaceTexto>
                 </Dato>
               )}
               {correccion.solicitudId !== null && (
                 <Dato etiqueta="Solicitud">
-                  <Link
+                  <EnlaceTexto
                     to={`${RUTA_SOLICITUDES}/${correccion.solicitudId}`}
-                    className="inline-flex min-h-12 items-center text-texto-primario hover:underline"
+                    className="min-h-control"
                   >
                     Ver la solicitud {correccion.solicitudId}
-                  </Link>
+                  </EnlaceTexto>
                 </Dato>
               )}
               <Dato etiqueta="Propuso">{correccion.propuestaPor}</Dato>
@@ -187,13 +185,14 @@ export function PaginaCorreccion() {
 
   return (
     <>
-      <Link
+      <EnlaceBoton
         to={RUTA_CORRECCIONES}
-        className="flex min-h-12 items-center gap-2 self-start text-boton text-texto-primario hover:underline"
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
       >
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
         Volver a las correcciones
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </>
   );

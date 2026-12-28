@@ -10,6 +10,7 @@ import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
@@ -114,7 +115,7 @@ describe('PaginaNuevoUsuario', function () {
     const usuario = await completarFormulario('Bodega nocturna');
     await usuario.click(screen.getByRole('button', { name: 'Crear empleado' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(MENSAJE);
+    expect(await buscarEstado()).toHaveTextContent(MENSAJE);
     expect(enrutador.state.location.pathname).toBe('/usuarios/nuevo');
     expect(screen.getByLabelText('Nombre')).toHaveValue('');
     expect(screen.getByLabelText('Correo (opcional)')).toHaveValue('');

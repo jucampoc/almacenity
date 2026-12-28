@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../formulario/Boton';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../formulario/estilos';
 
 interface PropiedadesFormularioCodigoMfa {
   id: string;
@@ -62,9 +62,9 @@ export function FormularioCodigoMfa({
         }}
       />
       <ErroresApi error={error} />
-      <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton type="submit" disabled={enviando} variante="principal">
         {enviando ? 'Comprobando…' : textoBoton}
-      </button>
+      </Boton>
     </form>
   );
 }

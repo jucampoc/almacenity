@@ -2,6 +2,8 @@ import { ExternalLink } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import type { DatosActivacion, TextoLegal } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { activarCuenta, consultarActivacion } from '../../api/cuentas';
 import {
   CamposContrasenaNueva,
@@ -13,8 +15,6 @@ import { useEnlaceCuenta } from '../../componentes/cuentas/useEnlaceCuenta';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { RUTA_INICIO } from '../../rutas/navegacion';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
@@ -188,16 +188,17 @@ export function PaginaActivarCuenta() {
           {textos.map(function (texto) {
             return (
               <div key={texto.finalidad} className="flex flex-col gap-1">
-                <a
+                <EnlaceTexto
                   href={texto.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex min-h-12 items-center gap-2 text-cuerpo font-semibold text-texto-primario underline"
+                  subrayado
+                  icono={ExternalLink}
+                  className="flex min-h-control text-cuerpo font-semibold"
                 >
-                  <ExternalLink size={TAMANO_ICONO.control} aria-hidden="true" />
                   {NOMBRES_TEXTOS[texto.finalidad]}
-                </a>
-                <label className="flex min-h-12 items-center gap-2 text-cuerpo text-texto">
+                </EnlaceTexto>
+                <label className="flex min-h-control items-center gap-2 text-cuerpo text-texto">
                   <input
                     type="checkbox"
                     name={texto.finalidad}
@@ -224,13 +225,9 @@ export function PaginaActivarCuenta() {
           </p>
         )}
         <ErroresApi error={error} />
-        <button
-          type="submit"
-          disabled={enviando || !todosAceptados}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={enviando || !todosAceptados} variante="principal">
           {enviando ? 'Activando…' : 'Activar cuenta'}
-        </button>
+        </Boton>
       </form>
     </MarcoPublico>
   );

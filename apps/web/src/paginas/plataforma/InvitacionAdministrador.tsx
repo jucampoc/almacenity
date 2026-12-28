@@ -1,10 +1,11 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Boton } from '../../componentes/formulario/Boton';
 import { invitarPrimerAdministrador } from '../../api/empresasPlataforma';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_SECUNDARIO } from '../../componentes/formulario/estilos';
 import { CLASES_TARJETA } from './textos';
 
 export function InvitacionAdministrador({ empresaId }: { empresaId: number }) {
@@ -25,9 +26,9 @@ export function InvitacionAdministrador({ empresaId }: { empresaId: number }) {
 
   return (
     <section aria-labelledby="titulo-invitacion" className={CLASES_TARJETA}>
-      <h2 id="titulo-invitacion" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="titulo-invitacion" className="text-subtitulo font-semibold">
         Invitar al primer Administrador de la empresa
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         Recibe un enlace de 24 horas para crear su contraseña. Invitar otra vez anula el enlace
         anterior. Solo sirve mientras la empresa no tenga Administrador.
@@ -64,13 +65,13 @@ export function InvitacionAdministrador({ empresaId }: { empresaId: number }) {
           }}
         />
         <ErroresApi error={invitacion.error} />
-        <button
+        <Boton
           type="submit"
           disabled={nombre.trim() === '' || correo.trim() === '' || invitacion.isPending}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           {invitacion.isPending ? 'Enviando…' : 'Enviar invitación'}
-        </button>
+        </Boton>
       </form>
     </section>
   );

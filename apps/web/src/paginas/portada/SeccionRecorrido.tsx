@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { ESTADOS_PEDIDO_INTERNOS } from '../../pedidos/estados';
 import { PASOS_RECORRIDO } from './contenido';
@@ -11,9 +12,9 @@ export function SeccionRecorrido() {
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-12 md:px-6 lg:gap-12 lg:py-20">
         <div data-entrada className="flex max-w-prose flex-col gap-3">
-          <h2 id="titulo-recorrido" className="text-titulo text-texto lg:text-titulo-grande">
+          <Heading level={2} id="titulo-recorrido" className="text-titulo lg:text-titulo-grande">
             Un pedido, del estante a la entrega
-          </h2>
+          </Heading>
           <p className="text-cuerpo-destacado text-texto-suave">
             Cada pedido avanza por cinco estados y siempre se sabe qué falta.
           </p>
@@ -38,7 +39,9 @@ export function SeccionRecorrido() {
                 <span className="absolute top-0 left-0 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primario text-on-primario">
                   <Icono size={TAMANO_ICONO.nav} aria-hidden="true" />
                 </span>
-                <h3 className="text-subtitulo text-texto">{etiqueta}</h3>
+                <Heading level={3} className="text-subtitulo">
+                  {etiqueta}
+                </Heading>
                 <p className="mt-1 max-w-prose text-cuerpo text-texto-suave">{paso.descripcion}</p>
               </li>
             );

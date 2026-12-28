@@ -1,6 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { FotoProducto, ProductoDetalle } from '@almacenity/tipos';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { mensajesDeError } from '../../api/cliente';
 import {
   eliminarFoto,
@@ -12,11 +15,6 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { ListaSubidas } from './ListaSubidas';
 import { clasificarArchivos, MAXIMO_FOTOS, TIPOS_ACEPTADOS, type Subida } from './reglasFotos';
 
@@ -60,14 +58,9 @@ function FotoAmpliada({ foto, descripcion, alCerrar }: PropiedadesFotoAmpliada) 
         className="absolute inset-0 bg-texto/80"
       />
       <div className="relative flex max-h-full max-w-4xl flex-col items-end gap-2">
-        <button
-          ref={botonCerrar}
-          type="button"
-          onClick={alCerrar}
-          className="rounded-md bg-superficie px-3 py-1.5 text-cuerpo-pequeno font-medium text-texto"
-        >
+        <Boton ref={botonCerrar} onClick={alCerrar} variante="secundario" className="bg-superficie">
           Cerrar
-        </button>
+        </Boton>
         <img
           src={foto.url}
           alt={descripcion}
@@ -189,9 +182,9 @@ export function FotosProducto({ producto, editable = true }: PropiedadesFotosPro
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="titulo-fotos" className="text-cuerpo-destacado font-semibold text-texto">
+        <Heading level={2} id="titulo-fotos" className="text-cuerpo-destacado font-semibold">
           Fotos
-        </h2>
+        </Heading>
         <span className="text-cuerpo-pequeno text-texto-suave">
           {fotos.length} de {MAXIMO_FOTOS} fotos
         </span>
@@ -231,28 +224,25 @@ export function FotosProducto({ producto, editable = true }: PropiedadesFotosPro
             className="sr-only"
             tabIndex={-1}
           />
-          <button
-            type="button"
+          <Boton
             disabled={cupoAgotado || subiendo}
             onClick={function () {
               entradaArchivos.current?.click();
             }}
-            className={`${CLASES_BOTON_PRINCIPAL} self-start`}
+            variante="principal"
+            className="self-start"
           >
             Agregar fotos
-          </button>
+          </Boton>
         </div>
       )}
 
       {descartes.length > 0 && (
-        <ul
-          role="alert"
-          className="rounded-md bg-advertencia-suave px-4 py-3 text-cuerpo-pequeno text-advertencia-texto"
-        >
+        <Aviso role="alert" variante="advertencia">
           {descartes.map(function (mensaje) {
             return <li key={mensaje}>{mensaje}</li>;
           })}
-        </ul>
+        </Aviso>
       )}
 
       {subidas.length > 0 && <ListaSubidas subidas={subidas} />}
@@ -301,50 +291,48 @@ export function FotosProducto({ producto, editable = true }: PropiedadesFotosPro
                   <div className="flex flex-col gap-2 rounded-sm bg-error-suave p-2 text-cuerpo-pequeno">
                     <span className="text-error-texto">¿Eliminar esta foto?</span>
                     <div className="flex gap-2">
-                      <button
-                        type="button"
+                      <Boton
                         disabled={mutacionEliminar.isPending}
                         onClick={function () {
                           mutacionEliminar.mutate(foto.id);
                         }}
-                        className={CLASES_BOTON_PELIGRO}
+                        variante="peligro"
                       >
                         Confirmar
-                      </button>
-                      <button
-                        type="button"
+                      </Boton>
+                      <Boton
                         onClick={function () {
                           asignarConfirmandoEliminar(null);
                         }}
-                        className={CLASES_BOTON_SECUNDARIO}
+                        variante="secundario"
                       >
                         Cancelar
-                      </button>
+                      </Boton>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2 text-cuerpo-pequeno">
                     {!foto.principal && (
-                      <button
-                        type="button"
+                      <Boton
                         disabled={mutacionPrincipal.isPending}
                         onClick={function () {
                           mutacionPrincipal.mutate(foto.id);
                         }}
-                        className={`${CLASES_BOTON_SECUNDARIO} px-2 py-1 text-cuerpo-pequeno`}
+                        variante="secundario"
+                        tamano="sm"
                       >
                         Hacer principal
-                      </button>
+                      </Boton>
                     )}
-                    <button
-                      type="button"
+                    <Boton
                       onClick={function () {
                         asignarConfirmandoEliminar(foto.id);
                       }}
-                      className="rounded-md border border-error bg-superficie px-2 py-1 font-medium text-error-texto"
+                      variante="peligro"
+                      tamano="sm"
                     >
                       Eliminar
-                    </button>
+                    </Boton>
                   </div>
                 )}
               </li>

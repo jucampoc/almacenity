@@ -7,6 +7,7 @@ import { obtenerReporteUtilidad, obtenerReporteVentas } from '../../api/reportes
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { consultarEstado, obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -205,7 +206,7 @@ describe('PaginaReportes: utilidad bruta', function () {
         'La fecha desde no puede ser posterior a la fecha hasta',
       );
       expect(region('Utilidad bruta')).toBeInTheDocument();
-      expect(within(region('Utilidad bruta')).queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado(region('Utilidad bruta'))).not.toBeInTheDocument();
       expect(within(region('Utilidad bruta')).queryByRole('table')).not.toBeInTheDocument();
       expect(utilidadSimulado).not.toHaveBeenCalled();
       expect(ventasSimulado).not.toHaveBeenCalled();
@@ -338,9 +339,7 @@ describe('PaginaReportes: utilidad bruta', function () {
           name: 'Subtotales por día',
         }),
       ).toBeInTheDocument();
-      expect(within(region('Utilidad bruta')).getByRole('status')).toHaveTextContent(
-        'Cargando utilidad…',
-      );
+      expect(obtenerEstado(region('Utilidad bruta'))).toHaveTextContent('Cargando utilidad…');
     });
 
     it('un error en la utilidad no oculta la facturación y Reintentar solo consulta la utilidad', async function () {

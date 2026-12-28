@@ -1,9 +1,8 @@
 import { CircleAlert, CircleX } from 'lucide-react';
 import { useState } from 'react';
+import { Boton } from '../formulario/Boton';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PELIGRO,
-  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ERROR_CAMPO,
   CLASES_ETIQUETA,
@@ -46,16 +45,15 @@ export function ConfirmarCancelacion({
 
   if (!abierta) {
     return (
-      <button
-        type="button"
+      <Boton
         onClick={function () {
           asignarAbierta(true);
         }}
-        className={CLASES_BOTON_PELIGRO}
+        variante="peligro"
+        icono={CircleX}
       >
-        <CircleX size={TAMANO_ICONO.control} aria-hidden="true" />
         Cancelar pedido
-      </button>
+      </Boton>
     );
   }
 
@@ -95,27 +93,25 @@ export function ConfirmarCancelacion({
         )}
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
+        <Boton
           disabled={cancelando}
           onClick={function () {
             void confirmar();
           }}
-          className={CLASES_BOTON_PELIGRO}
+          variante="peligro"
         >
           {cancelando ? 'Cancelando…' : 'Confirmar cancelación'}
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           disabled={cancelando}
           onClick={function () {
             asignarAbierta(false);
             asignarErrorMotivo('');
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Volver
-        </button>
+        </Boton>
       </div>
     </div>
   );

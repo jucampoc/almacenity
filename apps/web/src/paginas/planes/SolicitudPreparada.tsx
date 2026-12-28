@@ -1,11 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { Mail, MessageCircle } from 'lucide-react';
 import { useState, type Ref } from 'react';
+import { AnclaBoton } from '../../componentes/formulario/AnclaBoton';
+import { Boton } from '../../componentes/formulario/Boton';
 import { AvisoExito } from '../../componentes/AvisoExito';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import type { ContactoComercial } from '../portada/contenido';
 import { enlaceDeEnvio } from './solicitud';
 
@@ -21,15 +19,15 @@ function EnlaceEnvio({ contacto, texto }: { contacto: ContactoComercial; texto: 
   const esWhatsapp = contacto.canal === 'whatsapp';
   const Icono = esWhatsapp ? MessageCircle : Mail;
   return (
-    <a
+    <AnclaBoton
       href={enlaceDeEnvio(contacto, texto)}
       target={esWhatsapp ? '_blank' : undefined}
       rel="noopener noreferrer"
-      className={CLASES_BOTON_PRINCIPAL}
+      variante="principal"
+      icono={Icono}
     >
-      <Icono size={TAMANO_ICONO.control} aria-hidden="true" />
       {esWhatsapp ? 'Abrir en WhatsApp' : 'Abrir en mi correo'}
-    </a>
+    </AnclaBoton>
   );
 }
 
@@ -55,9 +53,9 @@ export function SolicitudPreparada({ contacto, texto, ref }: PropiedadesSolicitu
       className="flex scroll-mt-20 flex-col gap-4 border-t border-borde pt-6"
     >
       <div className="flex flex-col gap-1">
-        <h3 id="titulo-solicitud-preparada" className="text-subtitulo text-texto">
+        <Heading level={3} id="titulo-solicitud-preparada" className="text-subtitulo">
           Tu mensaje está listo, pero no se ha enviado
-        </h3>
+        </Heading>
         <p className="text-cuerpo text-texto-suave">
           {contacto
             ? 'Revísalo y ábrelo en tu aplicación para enviarlo.'
@@ -69,15 +67,14 @@ export function SolicitudPreparada({ contacto, texto, ref }: PropiedadesSolicitu
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {contacto && <EnlaceEnvio contacto={contacto} texto={texto} />}
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             void copiar();
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Copiar mensaje
-        </button>
+        </Boton>
       </div>
       {copiaVigente?.copiado && <AvisoExito mensaje="Mensaje copiado" />}
       {copiaVigente && !copiaVigente.copiado && (

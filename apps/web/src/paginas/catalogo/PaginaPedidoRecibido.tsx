@@ -1,10 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoCliente } from '@almacenity/tipos';
 import { CircleCheck } from 'lucide-react';
-import { Link, useParams } from 'react-router';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
+import { useParams } from 'react-router';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { leerPedidoRecibido } from '../../pedidos/pedidoRecibido';
@@ -64,20 +62,17 @@ export function PaginaPedidoRecibido() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
         <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
-        <h1 className="text-titulo font-bold text-texto">Pedido #{numero} recibido</h1>
+        <Heading level={1}>Pedido #{numero} recibido</Heading>
         <p className="text-texto-suave">La bodega revisará tu pedido y te confirmará la factura.</p>
       </div>
       {coincide && <DetallePedido pedido={pedido} />}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Link to="/catalogo" className={`${CLASES_BOTON_PRINCIPAL} text-center`}>
+        <EnlaceBoton to="/catalogo" variante="principal">
           Seguir comprando
-        </Link>
-        <Link
-          to={rutaMiPedido(Number(numero))}
-          className={`${CLASES_BOTON_SECUNDARIO} text-center`}
-        >
+        </EnlaceBoton>
+        <EnlaceBoton to={rutaMiPedido(Number(numero))} variante="secundario">
           Ver mis pedidos
-        </Link>
+        </EnlaceBoton>
       </div>
     </div>
   );

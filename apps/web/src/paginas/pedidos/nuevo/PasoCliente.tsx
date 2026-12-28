@@ -1,24 +1,20 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ClienteResumen } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Boton } from '../../../componentes/formulario/Boton';
 import { ErrorApi } from '../../../api/cliente';
 import { clavesVentas, crearCliente, listarClientes } from '../../../api/ventas';
 import { CampoTexto } from '../../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../../componentes/formulario/estilos';
 import { DatosCliente } from '../../../componentes/pedidos/DatosCliente';
 import { useValorDiferido } from '../../../utilidades/useValorDiferido';
 import { ESPERA_BUSQUEDA_MS } from '../../../pedidos/lineasPedido';
 
 const CLASES_TARJETA =
-  'flex min-h-12 w-full items-center gap-3 rounded-lg border border-borde bg-superficie p-4';
+  'flex min-h-control w-full items-center gap-3 rounded-lg border border-borde bg-superficie p-4';
 
 interface PropiedadesPasoCliente {
   cliente: ClienteResumen | null;
@@ -89,9 +85,9 @@ function FormularioCliente({ alElegir }: { alElegir: (cliente: ClienteResumen) =
           Si el cliente ya está registrado, búscalo arriba por su nombre o su teléfono.
         </p>
       )}
-      <button type="submit" disabled={guardando} className={`${CLASES_BOTON_PRINCIPAL} self-start`}>
+      <Boton type="submit" disabled={guardando} variante="principal" className="self-start">
         {guardando ? 'Guardando…' : 'Guardar cliente'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -157,21 +153,20 @@ export function PasoCliente({ cliente, alElegir }: PropiedadesPasoCliente) {
 
   return (
     <section aria-labelledby="paso-cliente" className="flex flex-col gap-3">
-      <h2 id="paso-cliente" className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id="paso-cliente" className="text-subtitulo font-semibold">
         1. Cliente
-      </h2>
+      </Heading>
       {cliente ? (
         <div aria-label="Cliente elegido" role="group" className={CLASES_TARJETA}>
           <DatosCliente cliente={cliente} />
-          <button
-            type="button"
+          <Boton
             onClick={function () {
               alElegir(null);
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Cambiar
-          </button>
+          </Boton>
         </div>
       ) : (
         <>
@@ -195,16 +190,16 @@ export function PasoCliente({ cliente, alElegir }: PropiedadesPasoCliente) {
           {registrando ? (
             <FormularioCliente alElegir={elegir} />
           ) : (
-            <button
-              type="button"
+            <Boton
               onClick={function () {
                 asignarRegistrando(true);
               }}
-              className={`${CLASES_BOTON_SECUNDARIO} self-start`}
+              variante="secundario"
+              icono={Plus}
+              className="self-start"
             >
-              <Plus size={TAMANO_ICONO.control} aria-hidden="true" />
               Registrar cliente nuevo
-            </button>
+            </Boton>
           )}
         </>
       )}

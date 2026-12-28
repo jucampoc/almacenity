@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, ListChecks, Smartphone, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -7,6 +8,7 @@ import type {
   RegistroTotpCuenta,
   RespuestaAccesoMfa,
 } from '@almacenity/tipos';
+import { Boton } from '../componentes/formulario/Boton';
 import {
   clavesMfa,
   confirmarTotp,
@@ -22,11 +24,6 @@ import {
 import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../componentes/iconos';
 import { CodigosRecuperacion } from '../componentes/mfa/CodigosRecuperacion';
 import { FormularioCodigoMfa } from '../componentes/mfa/FormularioCodigoMfa';
@@ -91,10 +88,10 @@ export function Reautenticar({
     <div className="flex flex-col gap-3">
       <p className="text-cuerpo text-texto">Antes, confirma que eres tú con un factor vigente.</p>
       {estado.passkeys.length > 0 && passkeysDisponibles() && (
-        <button
-          type="button"
+        <Boton
           disabled={ocupado}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
+          icono={KeyRound}
           onClick={function () {
             asignarError(null);
             asignarOcupado(true);
@@ -114,9 +111,8 @@ export function Reautenticar({
               });
           }}
         >
-          <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
           Usar mi llave de acceso
-        </button>
+        </Boton>
       )}
       <ErroresApi error={error} />
       {!sinRecuperacion && !admiteRecuperacion && (
@@ -146,15 +142,15 @@ export function Reautenticar({
             }}
           />
           {admiteRecuperacion && (
-            <button
-              type="button"
-              className={`${CLASES_BOTON_TEXTO} self-start`}
+            <Boton
+              variante="texto"
+              className="self-start"
               onClick={function () {
                 asignarConRecuperacion(true);
               }}
             >
               Usar un código de recuperación
-            </button>
+            </Boton>
           )}
         </>
       )}
@@ -173,10 +169,10 @@ function Tarjeta({
 }) {
   return (
     <section className="flex h-full flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <h2 className="flex items-center gap-2 text-subtitulo font-semibold text-texto">
+      <Heading level={2} className="flex items-center gap-2 text-subtitulo font-semibold">
         {icono}
         {titulo}
-      </h2>
+      </Heading>
       {children}
     </section>
   );
@@ -293,7 +289,9 @@ export function PaginaSeguridadCuenta() {
     const estado = consulta.data;
     contenido = (
       <section className="flex max-w-xl flex-col gap-4 rounded-lg border border-borde bg-superficie p-4">
-        <h2 className="text-subtitulo font-semibold text-texto">{TITULOS[accion.tipo]}</h2>
+        <Heading level={2} className="text-subtitulo font-semibold">
+          {TITULOS[accion.tipo]}
+        </Heading>
         {registroTotp ? (
           <RegistroTotp
             registro={registroTotp}
@@ -309,16 +307,16 @@ export function PaginaSeguridadCuenta() {
             }}
           />
         )}
-        <button
-          type="button"
-          className={`${CLASES_BOTON_TEXTO} self-start`}
+        <Boton
+          variante="texto"
+          className="self-start"
           onClick={function () {
             asignarAccion(null);
             asignarRegistroTotp(null);
           }}
         >
           Cancelar
-        </button>
+        </Boton>
       </section>
     );
   } else {
@@ -349,33 +347,32 @@ export function PaginaSeguridadCuenta() {
                         {passkey.ultimoUsoEn ? formatearFechaHora(passkey.ultimoUsoEn) : 'nunca'}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className={CLASES_BOTON_TEXTO}
+                    <Boton
+                      variante="texto"
+                      icono={Trash2}
                       aria-label={`Quitar la llave ${indice + 1}`}
                       onClick={function () {
                         iniciar({ tipo: 'quitar-passkey', id: passkey.id });
                       }}
                     >
-                      <Trash2 size={TAMANO_ICONO.control} aria-hidden="true" />
                       Quitar
-                    </button>
+                    </Boton>
                   </li>
                 );
               })}
             </ul>
           )}
           {passkeysDisponibles() && (
-            <button
-              type="button"
-              className={`${CLASES_BOTON_PRINCIPAL} mt-auto`}
+            <Boton
+              variante="principal"
+              icono={KeyRound}
+              className="mt-auto"
               onClick={function () {
                 iniciar({ tipo: 'agregar-passkey' });
               }}
             >
-              <KeyRound size={TAMANO_ICONO.control} aria-hidden="true" />
               Agregar una llave de acceso
-            </button>
+            </Boton>
           )}
         </Tarjeta>
         <Tarjeta
@@ -388,26 +385,24 @@ export function PaginaSeguridadCuenta() {
               : 'No configurada. Puedes usarla como respaldo de tus llaves de acceso.'}
           </p>
           <div className="mt-auto flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={CLASES_BOTON_SECUNDARIO}
+            <Boton
+              variante="secundario"
               onClick={function () {
                 iniciar({ tipo: 'configurar-totp' });
               }}
             >
               {estado.totp ? 'Reemplazar' : 'Configurar'}
-            </button>
+            </Boton>
             {estado.totp && (
-              <button
-                type="button"
-                className={CLASES_BOTON_TEXTO}
+              <Boton
+                variante="texto"
+                icono={Trash2}
                 onClick={function () {
                   iniciar({ tipo: 'quitar-totp' });
                 }}
               >
-                <Trash2 size={TAMANO_ICONO.control} aria-hidden="true" />
                 Quitar
-              </button>
+              </Boton>
             )}
           </div>
         </Tarjeta>
@@ -416,15 +411,15 @@ export function PaginaSeguridadCuenta() {
           icono={<ListChecks size={TAMANO_ICONO.nav} aria-hidden="true" />}
         >
           <p className="text-cuerpo text-texto-suave">{textoCodigos(estado)}</p>
-          <button
-            type="button"
-            className={`${CLASES_BOTON_SECUNDARIO} mt-auto`}
+          <Boton
+            variante="secundario"
+            className="mt-auto"
             onClick={function () {
               iniciar({ tipo: 'codigos' });
             }}
           >
             Generar códigos nuevos
-          </button>
+          </Boton>
         </Tarjeta>
       </div>
     );
@@ -433,7 +428,7 @@ export function PaginaSeguridadCuenta() {
   return (
     <div className="@container flex w-full flex-col gap-4 md:gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Seguridad de la cuenta</h1>
+        <Heading level={1}>Seguridad de la cuenta</Heading>
         <p className="text-cuerpo text-texto-suave">
           Tu cuenta usa verificación en dos pasos. Ten al menos un factor de respaldo. Cada cambio
           cierra tus otras sesiones.

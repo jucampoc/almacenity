@@ -5,6 +5,7 @@ import { crearSesion } from '../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../sesion/contexto';
 import type { EstadoInicioSesion } from './navegacion';
 import { RutaProtegida } from './RutaProtegida';
+import { obtenerEstado } from '../pruebas/consultas';
 
 function PaginaInicioSesionPrueba() {
   const ubicacion = useLocation();
@@ -82,7 +83,7 @@ describe('RutaProtegida', function () {
   it('muestra el indicador mientras carga', function () {
     renderizar(crearSesion({ cargando: true }));
 
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando…');
+    expect(obtenerEstado()).toHaveTextContent('Cargando…');
     expect(screen.queryByText('Contenido protegido')).not.toBeInTheDocument();
   });
 

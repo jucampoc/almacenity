@@ -1,23 +1,21 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Link2, Unlink } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import {
   ESTADOS_CORRECCION_VINCULO,
   OPERACIONES_CORRECCION_VINCULO,
   type EstadoCorreccionVinculo,
   type OperacionCorreccionVinculo,
 } from '@almacenity/tipos';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { clavesSoporte, listarCorrecciones } from '../../api/soporte';
 import { ControlesPaginacion } from '../../componentes/ControlesPaginacion';
 import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
-import {
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_CONTROL,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
+import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 import { CargandoSoporte } from './CargandoSoporte';
@@ -51,33 +49,38 @@ function Operaciones() {
   return (
     <div className="grid grid-cols-1 items-stretch gap-4 @3xl:grid-cols-2">
       <section aria-labelledby="titulo-separar" className={CLASES_TARJETA}>
-        <h2 id="titulo-separar" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-separar" className="text-subtitulo font-semibold">
           Separar un vínculo
-        </h2>
+        </Heading>
         <p className="text-cuerpo text-texto">
           Lo pide la cuenta vinculada, se reautentica y lo confirma con su correo de acceso. El
           perfil queda sin cuenta y nadie lo recibe.
         </p>
-        <Link to={RUTA_SOLICITUDES} className={`${CLASES_BOTON_SECUNDARIO} mt-auto self-start`}>
-          <Unlink size={TAMANO_ICONO.control} aria-hidden="true" />
+        <EnlaceBoton
+          to={RUTA_SOLICITUDES}
+          variante="secundario"
+          icono={Unlink}
+          className="mt-auto self-start"
+        >
           Ver las solicitudes de separación
-        </Link>
+        </EnlaceBoton>
       </section>
       <section aria-labelledby="titulo-revincular" className={CLASES_TARJETA}>
-        <h2 id="titulo-revincular" className="text-subtitulo font-semibold text-texto">
+        <Heading level={2} id="titulo-revincular" className="text-subtitulo font-semibold">
           Revincular a otra cuenta
-        </h2>
+        </Heading>
         <p className="text-cuerpo text-texto">
           Se propone desde el caso de una cuenta que demostró control del contacto del perfil. Sin
           esa prueba el perfil no cambia de cuenta.
         </p>
-        <Link
+        <EnlaceBoton
           to={`${RUTA_RECLAMOS}?estado=pendiente`}
-          className={`${CLASES_BOTON_SECUNDARIO} mt-auto self-start`}
+          variante="secundario"
+          icono={Link2}
+          className="mt-auto self-start"
         >
-          <Link2 size={TAMANO_ICONO.control} aria-hidden="true" />
           Ver los casos pendientes
-        </Link>
+        </EnlaceBoton>
       </section>
     </div>
   );
@@ -141,9 +144,9 @@ export function PaginaCorrecciones() {
                 className="flex min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-cuerpo-destacado font-semibold text-texto">
+                  <Heading level={2} className="text-cuerpo-destacado font-semibold">
                     Corrección {correccion.id}
-                  </h2>
+                  </Heading>
                   <Etiqueta variante={VARIANTE_ESTADO_CORRECCION[correccion.estado]}>
                     {TEXTO_ESTADO_CORRECCION[correccion.estado]}
                   </Etiqueta>
@@ -155,14 +158,14 @@ export function PaginaCorrecciones() {
                 <p className="text-cuerpo-pequeno text-texto-suave">
                   {formatearFechaHora(correccion.propuestaEn)}
                 </p>
-                <Link
+                <EnlaceTexto
                   to={`${RUTA_CORRECCIONES}/${correccion.id}`}
                   aria-label={`Ver la corrección ${correccion.id}`}
-                  className="mt-auto flex min-h-12 items-center gap-1 text-boton text-texto-primario hover:underline"
+                  iconoFinal={ChevronRight}
+                  className="mt-auto flex min-h-control text-boton"
                 >
                   Ver corrección
-                  <ChevronRight size={TAMANO_ICONO.control} aria-hidden="true" />
-                </Link>
+                </EnlaceTexto>
               </li>
             );
           })}
@@ -184,7 +187,7 @@ export function PaginaCorrecciones() {
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Correcciones de vínculos</h1>
+        <Heading level={1}>Correcciones de vínculos</Heading>
         <p className="text-cuerpo text-texto-suave">
           Dos operaciones excepcionales y distintas. Ninguna mueve pedidos; si el perfil los tiene,
           aprueba otra persona.

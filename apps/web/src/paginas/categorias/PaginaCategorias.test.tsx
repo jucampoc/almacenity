@@ -14,6 +14,7 @@ import {
 import { renderizarComo } from '../../pruebas/catalogo';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/inventario')>();
@@ -247,13 +248,13 @@ describe('PaginaCategorias', function () {
       await usuario.selectOptions(selector, 'Hogar');
       await usuario.click(within(panel).getByRole('button', { name: 'Mover y eliminar' }));
 
-      expect(within(panel).getByRole('status')).toHaveTextContent('Moviendo productos…');
+      expect(obtenerEstado(panel)).toHaveTextContent('Moviendo productos…');
       expect(moverSimulado).toHaveBeenCalledWith(1, { categoriaDestinoId: 3 });
       expect(eliminarSimulado).not.toHaveBeenCalled();
       traslado.resolver({ movidos: 2 });
 
       await waitFor(function () {
-        expect(within(panel).getByRole('status')).toHaveTextContent('Eliminando…');
+        expect(obtenerEstado(panel)).toHaveTextContent('Eliminando…');
       });
       expect(eliminarSimulado).toHaveBeenCalledWith(1);
       expect(moverSimulado.mock.invocationCallOrder[0]).toBeLessThan(

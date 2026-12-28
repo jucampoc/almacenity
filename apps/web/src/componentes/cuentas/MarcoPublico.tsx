@@ -1,5 +1,6 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../formulario/EnlaceTexto';
 
 interface PropiedadesMarcoPublico {
   titulo: string;
@@ -18,17 +19,20 @@ export function MarcoPublico({ titulo, descripcion, children }: PropiedadesMarco
           height={96}
           className="mx-auto"
         />
-        <h1 className="text-center text-titulo text-texto">{titulo}</h1>
+        <Heading level={1} className="text-center">
+          {titulo}
+        </Heading>
         {descripcion && (
           <p className="text-center text-cuerpo-pequeno text-texto-suave">{descripcion}</p>
         )}
         {children}
-        <Link
+        <EnlaceTexto
           to="/iniciar-sesion"
-          className="flex min-h-12 items-center justify-center text-cuerpo font-semibold text-texto-primario underline"
+          subrayado
+          className="flex min-h-control justify-center text-cuerpo font-semibold"
         >
           Ir a «Iniciar sesión»
-        </Link>
+        </EnlaceTexto>
       </div>
     </main>
   );

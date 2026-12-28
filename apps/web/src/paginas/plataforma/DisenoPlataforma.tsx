@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
+import { Link, matchPath, Navigate, Outlet, useLocation } from 'react-router';
 import type { EstadoSesionOperador } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi } from '../../api/cliente';
 import { cerrarSesionOperador, clavesSoporte, obtenerSesionOperador } from '../../api/soporte';
+import { EnlaceNavegacion } from '../../componentes/navegacion/EnlaceNavegacion';
 import { MensajeError } from '../../componentes/MensajeError';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_TEXTO } from '../../componentes/formulario/estilos';
-import { TAMANO_ICONO } from '../../componentes/iconos';
 import { CargandoSoporte } from './CargandoSoporte';
 import { MarcoAcceso } from './AccesoPlataforma';
 import type { EstadoInicioSesion } from '../../rutas/navegacion';
@@ -40,12 +40,6 @@ const ENLACES = [
   { ruta: RUTA_DOMINIOS, texto: 'Dominios', permiso: PERMISO_DOMINIOS },
   { ruta: RUTA_RECHAZOS, texto: 'Rechazos por teléfono', permiso: PERMISO_RECHAZOS },
 ];
-
-function claseEnlace({ isActive }: { isActive: boolean }): string {
-  return `flex min-h-12 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-boton ${
-    isActive ? 'bg-primario-suave text-texto-primario' : 'text-texto hover:bg-primario-suave'
-  }`;
-}
 
 export function DisenoPlataforma() {
   const clienteConsultas = useQueryClient();
@@ -107,10 +101,10 @@ export function DisenoPlataforma() {
     <div className="flex min-h-dvh flex-col bg-fondo">
       <header className="border-b border-borde bg-superficie">
         <div className="grid w-full grid-cols-1 items-center gap-x-4 gap-y-2 px-4 py-2 md:grid-cols-[auto_minmax(0,1fr)_auto]">
-          <NavLink
+          <Link
             to={RUTA_PLATAFORMA}
             aria-label="Almacenity, inicio de la plataforma"
-            className="flex min-h-12 items-center gap-2 rounded-sm px-2 text-cuerpo-destacado font-semibold text-texto hover:bg-primario-suave focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+            className="flex min-h-control items-center gap-2 rounded-sm px-2 text-cuerpo-destacado font-semibold text-texto hover:bg-realce"
           >
             <img
               src="/logo-completo.webp"
@@ -121,15 +115,18 @@ export function DisenoPlataforma() {
               className="h-8 w-10 object-contain"
             />
             <span>Almacenity</span>
-          </NavLink>
+          </Link>
           <nav aria-label={TITULO_PLATAFORMA} className="flex min-w-0 flex-wrap gap-1">
             {ENLACES.filter(function (enlace) {
               return sesion.permisos.includes(enlace.permiso);
             }).map(function (enlace) {
               return (
-                <NavLink key={enlace.ruta} to={enlace.ruta} className={claseEnlace}>
-                  {enlace.texto}
-                </NavLink>
+                <EnlaceNavegacion
+                  key={enlace.ruta}
+                  destino={enlace.ruta}
+                  etiqueta={enlace.texto}
+                  activo={matchPath({ path: enlace.ruta, end: false }, ubicacion.pathname) !== null}
+                />
               );
             })}
           </nav>
@@ -137,17 +134,17 @@ export function DisenoPlataforma() {
             <p className="truncate text-cuerpo-pequeno text-texto-suave">
               {sesion.operador.nombre}
             </p>
-            <button
-              type="button"
+            <Boton
               disabled={salida.isPending}
               onClick={function () {
                 salida.mutate();
               }}
-              className={`${CLASES_BOTON_TEXTO} min-h-12 shrink-0`}
+              variante="texto"
+              icono={LogOut}
+              className="shrink-0"
             >
-              <LogOut size={TAMANO_ICONO.control} aria-hidden="true" />
               Cerrar sesión
-            </button>
+            </Boton>
           </div>
         </div>
       </header>

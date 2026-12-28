@@ -100,7 +100,7 @@ export function SelectorPermisos({
                   return (
                     <label
                       key={permiso.codigo}
-                      className="flex min-h-12 items-center gap-3 text-cuerpo text-texto"
+                      className="flex min-h-control items-center gap-3 text-cuerpo text-texto"
                     >
                       <input
                         type="checkbox"

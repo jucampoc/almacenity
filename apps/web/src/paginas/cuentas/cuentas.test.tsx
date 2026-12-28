@@ -17,6 +17,7 @@ import { PaginaActivarCuenta } from './PaginaActivarCuenta';
 import { PaginaConfirmarCorreo } from './PaginaConfirmarCorreo';
 import { PaginaOlvideContrasena } from './PaginaOlvideContrasena';
 import { PaginaRestablecerContrasena } from './PaginaRestablecerContrasena';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/cuentas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/cuentas')>();
@@ -207,9 +208,7 @@ describe('páginas públicas de cuentas', function () {
       await usuario.type(screen.getByLabelText('Correo'), 'persona@correo.co');
       await usuario.click(screen.getByRole('button', { name: 'Enviar enlace' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'Si la cuenta existe, enviamos un enlace.',
-      );
+      expect(await buscarEstado()).toHaveTextContent('Si la cuenta existe, enviamos un enlace.');
       expect(solicitar).toHaveBeenCalledWith({
         codigoEmpresa: 'bodega',
         correo: 'persona@correo.co',
@@ -228,9 +227,7 @@ describe('páginas públicas de cuentas', function () {
       await escribirContrasenas(usuario);
       await usuario.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
-        'se cerraron tus sesiones abiertas',
-      );
+      expect(await buscarEstado()).toHaveTextContent('se cerraron tus sesiones abiertas');
       expect(completar).toHaveBeenCalledWith({ ...ENLACE, contrasena: CONTRASENA });
     });
 
@@ -289,7 +286,7 @@ describe('páginas públicas de cuentas', function () {
       expect(confirmar).not.toHaveBeenCalled();
       await usuario.click(screen.getByRole('button', { name: 'Confirmar correo nuevo' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Tu correo de acceso cambió.');
+      expect(await buscarEstado()).toHaveTextContent('Tu correo de acceso cambió.');
       expect(confirmar).toHaveBeenCalledWith(ENLACE);
     });
   });

@@ -29,7 +29,7 @@ export function SelectorModalidad({ modalidad, alCambiar }: PropiedadesSelectorM
             return (
               <label
                 key={opcion}
-                className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md border-[1.5px] border-borde-interactivo bg-superficie px-4 text-boton text-texto has-checked:border-primario has-checked:bg-primario-suave"
+                className="flex min-h-control cursor-pointer items-center gap-3 rounded-md border border-borde-interactivo bg-superficie px-4 text-boton text-texto has-checked:border-primario has-checked:bg-primario-suave"
               >
                 <input
                   type="radio"

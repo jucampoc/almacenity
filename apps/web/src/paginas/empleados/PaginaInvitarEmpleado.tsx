@@ -1,18 +1,16 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
 import type { SolicitudInvitarEmpleado } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { invitarEmpleado, clavesSolicitudesInvitacion } from '../../api/cuentas';
 import { clavesEmpleados } from '../../api/empleados';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { SolicitudesInvitacion } from '../../componentes/cuentas/SolicitudesInvitacion';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_ETIQUETA,
-} from '../../componentes/formulario/estilos';
+import { CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 
 export function PaginaInvitarEmpleado() {
   const clienteConsultas = useQueryClient();
@@ -48,7 +46,7 @@ export function PaginaInvitarEmpleado() {
 
   return (
     <div className="@container flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Invitar empleado</h1>
+      <Heading level={1}>Invitar empleado</Heading>
       <p className="text-cuerpo text-texto-suave">
         Si el correo se puede usar, recibirá un enlace de activación de un solo uso, válido por 72
         horas. La persona elige su contraseña al activarla.
@@ -105,12 +103,12 @@ export function PaginaInvitarEmpleado() {
           {aviso && <AvisoExito mensaje={aviso} />}
           <ErroresApi error={mutacion.error} />
           <div className="flex flex-col gap-3 sm:flex-row">
-            <button type="submit" disabled={mutacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+            <Boton type="submit" disabled={mutacion.isPending} variante="principal">
               {mutacion.isPending ? 'Enviando…' : 'Enviar invitación'}
-            </button>
-            <Link to="/empleados" className={CLASES_BOTON_SECUNDARIO}>
+            </Boton>
+            <EnlaceBoton to="/empleados" variante="secundario">
               Volver
-            </Link>
+            </EnlaceBoton>
           </div>
         </form>
         <SolicitudesInvitacion alcance="tienda" />

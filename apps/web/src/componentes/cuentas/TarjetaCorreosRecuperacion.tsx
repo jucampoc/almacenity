@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,6 +11,7 @@ import {
   type ImpedimentoIndependencia,
   type Reautenticacion,
 } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import {
   clavesCorreosRecuperacion,
   confirmarCorreoRecuperacion,
@@ -22,11 +24,6 @@ import { AvisoExito } from '../AvisoExito';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-  CLASES_BOTON_TEXTO,
-} from '../formulario/estilos';
 
 type AlCompletar = (mensaje: string) => void;
 
@@ -94,9 +91,9 @@ function ConfirmarCodigo({
         }}
       />
       <ErroresApi error={confirmacion.error} />
-      <button type="submit" disabled={confirmacion.isPending} className={CLASES_BOTON_PRINCIPAL}>
+      <Boton type="submit" disabled={confirmacion.isPending} variante="principal">
         {confirmacion.isPending ? 'Verificando…' : 'Verificar correo'}
-      </button>
+      </Boton>
     </form>
   );
 }
@@ -199,23 +196,18 @@ function PedirCorreo({
       <ErroresApi error={solicitud.error} />
       <div className="flex flex-wrap items-center gap-2">
         {!pidiendoFactor && (
-          <button
+          <Boton
             type="submit"
             form="formulario-recuperacion"
             disabled={bloqueado}
-            className={CLASES_BOTON_PRINCIPAL}
+            variante="principal"
           >
             {solicitud.isPending ? 'Enviando…' : 'Enviar código'}
-          </button>
+          </Boton>
         )}
-        <button
-          type="button"
-          disabled={solicitud.isPending}
-          className={CLASES_BOTON_TEXTO}
-          onClick={alCancelar}
-        >
+        <Boton disabled={solicitud.isPending} variante="texto" onClick={alCancelar}>
           Cancelar
-        </button>
+        </Boton>
       </div>
     </div>
   );
@@ -280,16 +272,15 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
                   )}
                 </div>
                 {correo.situacion !== 'saliente' && !edicion && !enRecuperacion && (
-                  <button
-                    type="button"
-                    className={CLASES_BOTON_TEXTO}
+                  <Boton
+                    variante="texto"
                     aria-label={`Cambiar ${correo.correo}`}
                     onClick={function () {
                       editar(correo);
                     }}
                   >
                     Cambiar
-                  </button>
+                  </Boton>
                 )}
               </li>
             );
@@ -315,15 +306,14 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
         />
       ) : (
         vigentes < MAXIMO_CORREOS_RECUPERACION && (
-          <button
-            type="button"
-            className={CLASES_BOTON_SECUNDARIO}
+          <Boton
+            variante="secundario"
             onClick={function () {
               editar(null);
             }}
           >
             Agregar un correo de recuperación
-          </button>
+          </Boton>
         )
       )}
     </>
@@ -359,9 +349,9 @@ function ConsultaCorreos() {
 export function TarjetaCorreosRecuperacion({ className }: { className: string }) {
   return (
     <section aria-labelledby="titulo-recuperacion" className={className}>
-      <h2 id="titulo-recuperacion" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-recuperacion" className="text-cuerpo-destacado font-semibold">
         Correos de recuperación
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse{' '}
         {HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos allí

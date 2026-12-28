@@ -1,7 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useId } from 'react';
 import { NOMBRE_VARIANTE_UNICA, type MovimientoRegistrado } from '@almacenity/tipos';
+import { Boton } from '../../componentes/formulario/Boton';
 import { AvisoExito } from '../../componentes/AvisoExito';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 
 interface PropiedadesResumenMovimientos {
   titulo: string;
@@ -24,9 +25,9 @@ export function ResumenMovimientos({
       aria-labelledby={idTitulo}
       className="flex flex-col gap-4 rounded-lg bg-superficie p-4 border border-borde md:p-6"
     >
-      <h2 id={idTitulo} className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id={idTitulo} className="text-cuerpo-destacado font-semibold">
         {titulo}
-      </h2>
+      </Heading>
       <AvisoExito
         mensaje={`Se registraron ${movimientos.length} ${movimientos.length === 1 ? 'movimiento' : 'movimientos'}.`}
       />
@@ -43,13 +44,9 @@ export function ResumenMovimientos({
           );
         })}
       </ul>
-      <button
-        type="button"
-        onClick={alRegistrarOtro}
-        className={`${CLASES_BOTON_PRINCIPAL} self-start`}
-      >
+      <Boton onClick={alRegistrarOtro} variante="principal" className="self-start">
         {textoBoton}
-      </button>
+      </Boton>
     </section>
   );
 }

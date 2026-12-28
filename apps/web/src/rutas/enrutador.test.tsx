@@ -20,6 +20,7 @@ import {
 import { crearCategoriaDePrueba, ESCOBA } from '../pruebas/inventario';
 import { rutas } from './enrutador';
 import { SECCIONES } from './secciones';
+import { consultarEstado } from '../pruebas/consultas';
 
 vi.mock('../api/inventario', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../api/inventario')>();
@@ -339,7 +340,7 @@ describe('Navegación por permisos', function () {
         const { enrutador } = await terminaEn(ruta, ['productos.ver', 'productos.gestionar']);
 
         await waitFor(function () {
-          expect(screen.queryByRole('status')).not.toBeInTheDocument();
+          expect(consultarEstado()).not.toBeInTheDocument();
         });
         expect(screen.queryByRole('heading', { name: 'Sin permiso' })).not.toBeInTheDocument();
         expect(enrutador.state.location.pathname).toBe(ruta);

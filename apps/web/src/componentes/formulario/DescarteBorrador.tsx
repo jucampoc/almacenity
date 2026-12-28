@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CLASES_BOTON_PELIGRO, CLASES_BOTON_SECUNDARIO } from './estilos';
+import { Boton } from './Boton';
 
 interface PropiedadesDescarteBorrador {
   mensaje: string;
@@ -16,15 +16,14 @@ export function DescarteBorrador({
 
   if (!confirmando) {
     return (
-      <button
-        type="button"
+      <Boton
         onClick={function () {
           asignarConfirmando(true);
         }}
-        className={CLASES_BOTON_SECUNDARIO}
+        variante="secundario"
       >
         {textoBoton}
-      </button>
+      </Boton>
     );
   }
 
@@ -38,25 +37,23 @@ export function DescarteBorrador({
         {mensaje}
       </p>
       <div className="flex gap-3">
-        <button
-          type="button"
+        <Boton
           onClick={function () {
             asignarConfirmando(false);
             alDescartar();
           }}
-          className={CLASES_BOTON_PELIGRO}
+          variante="peligro"
         >
           Confirmar descarte
-        </button>
-        <button
-          type="button"
+        </Boton>
+        <Boton
           onClick={function () {
             asignarConfirmando(false);
           }}
-          className={CLASES_BOTON_SECUNDARIO}
+          variante="secundario"
         >
           Cancelar
-        </button>
+        </Boton>
       </div>
     </div>
   );

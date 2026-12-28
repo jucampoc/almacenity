@@ -104,7 +104,7 @@ export function GraficaBarras({ titulo, unidad, datos, pie }: PropiedadesGrafica
                 <button
                   {...seleccion.propiedadesBoton(dato.clave, indice)}
                   aria-controls={idDetalle}
-                  className={`flex min-h-12 w-full cursor-pointer flex-col justify-center gap-1 rounded-md px-2 py-1 text-left ${CLASE_TRANSICION_SELECCION} ${
+                  className={`flex min-h-control w-full cursor-pointer flex-col justify-center gap-1 rounded-md px-2 py-1 text-left ${CLASE_TRANSICION_SELECCION} ${
                     activa ? 'bg-primario-suave' : 'hover:bg-fondo'
                   }`}
                 >

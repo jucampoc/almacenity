@@ -1,10 +1,11 @@
-import { Link, Navigate } from 'react-router';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Navigate } from 'react-router';
+import { EnlaceBoton } from '../componentes/formulario/EnlaceBoton';
 import { useCompraCentral } from '../carrito/useCompraCentral';
 import { useComprasDisponibles } from '../carrito/useComprasDisponibles';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { AvisoCompraNoDisponible } from '../componentes/catalogo/AvisoCompraNoDisponible';
 import { AvisoComprasSuspendidas } from '../componentes/catalogo/AvisoComprasSuspendidas';
-import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { RUTA_INICIO } from '../rutas/navegacion';
 import { useSesion } from '../sesion/useSesion';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -54,18 +55,17 @@ export function PaginaRegistro() {
           height={96}
           className="mx-auto"
         />
-        <h1 className="text-center text-titulo text-texto">Crear cuenta</h1>
+        <Heading level={1} className="text-center">
+          Crear cuenta
+        </Heading>
         {comprasDisponibles ? (
           <Explicacion compraCentral={compraCentral} />
         ) : (
           <AvisoComprasSuspendidas />
         )}
-        <Link
-          to={alCarrito ? '/catalogo/carrito' : '/catalogo'}
-          className={`${CLASES_BOTON_PRINCIPAL} text-center`}
-        >
+        <EnlaceBoton to={alCarrito ? '/catalogo/carrito' : '/catalogo'} variante="principal">
           {alCarrito ? 'Ir al carrito' : 'Ver el catálogo'}
-        </Link>
+        </EnlaceBoton>
       </div>
     </main>
   );

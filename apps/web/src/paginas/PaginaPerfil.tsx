@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import type { PerfilPropio, SolicitudActualizarPerfil } from '@almacenity/tipos';
+import { Boton } from '../componentes/formulario/Boton';
 import { actualizarPerfilPropio, clavesSeguridad, obtenerPerfilPropio } from '../api/seguridad';
 import { AvisoExito } from '../componentes/AvisoExito';
 import { MensajeError } from '../componentes/MensajeError';
@@ -11,7 +13,6 @@ import { TarjetaPromociones } from '../componentes/cuentas/TarjetaPromociones';
 import { TarjetaSeparacion } from '../componentes/cuentas/TarjetaSeparacion';
 import { CampoTexto } from '../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../componentes/formulario/estilos';
 import { useSesion } from '../sesion/useSesion';
 import { calcularCambios } from '../utilidades/cambios';
 import { useTituloDocumento } from '../utilidades/useTituloDocumento';
@@ -48,9 +49,9 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
 
   return (
     <form onSubmit={enviar} aria-labelledby="titulo-contacto" className={CLASES_TARJETA}>
-      <h2 id="titulo-contacto" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-contacto" className="text-cuerpo-destacado font-semibold">
         Datos de contacto
-      </h2>
+      </Heading>
       <fieldset disabled={mutacion.isPending} className="flex flex-col gap-4">
         <CampoTexto
           id="perfil-telefono"
@@ -70,13 +71,9 @@ function FormularioContacto({ perfil }: { perfil: PerfilPropio }) {
       <ErroresApi error={mutacion.error} />
       {mutacion.isSuccess && <AvisoExito mensaje="Datos guardados" />}
       <div className={CLASES_ACCIONES}>
-        <button
-          type="submit"
-          disabled={!hayCambios || mutacion.isPending}
-          className={CLASES_BOTON_PRINCIPAL}
-        >
+        <Boton type="submit" disabled={!hayCambios || mutacion.isPending} variante="principal">
           {mutacion.isPending ? 'Guardando…' : 'Guardar cambios'}
-        </button>
+        </Boton>
       </div>
     </form>
   );
@@ -122,7 +119,7 @@ export function PaginaPerfil() {
   return (
     <div className="@container flex w-full flex-col gap-4 md:gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-titulo font-bold text-texto">Perfil</h1>
+        <Heading level={1}>Perfil</Heading>
         {usuario && <p className="text-cuerpo-destacado text-texto-suave">{usuario.nombre}</p>}
       </header>
       {contenido}

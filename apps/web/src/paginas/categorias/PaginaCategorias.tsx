@@ -1,3 +1,4 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { clavesInventario, listarCategorias } from '../../api/inventario';
@@ -74,7 +75,7 @@ export function PaginaCategorias() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-titulo font-bold text-texto">Categorías</h1>
+      <Heading level={1}>Categorías</Heading>
       <FormularioNuevaCategoria
         alCrear={function (aviso) {
           asignarAvisos([aviso]);

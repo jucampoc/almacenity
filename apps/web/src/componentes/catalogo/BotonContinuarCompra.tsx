@@ -1,10 +1,9 @@
 import { ClipboardList } from 'lucide-react';
 import { useState } from 'react';
+import { Boton } from '../formulario/Boton';
 import { emitirTraspasoCompra } from '../../api/compra';
 import { useCarrito } from '../../carrito/useCarrito';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../formulario/estilos';
-import { TAMANO_ICONO } from '../iconos';
 
 export function BotonContinuarCompra() {
   const { lineas } = useCarrito();
@@ -37,17 +36,17 @@ export function BotonContinuarCompra() {
         se conserva.
       </p>
       <ErroresApi error={error} />
-      <button
-        type="button"
+      <Boton
         disabled={enviando || disponibles.length === 0}
         onClick={function () {
           void continuar();
         }}
-        className={`${CLASES_BOTON_PRINCIPAL} sm:self-start`}
+        variante="principal"
+        icono={ClipboardList}
+        className="sm:self-start"
       >
-        <ClipboardList size={TAMANO_ICONO.control} aria-hidden="true" />
         {enviando ? 'Preparando tu compra…' : 'Continuar compra'}
-      </button>
+      </Boton>
     </div>
   );
 }

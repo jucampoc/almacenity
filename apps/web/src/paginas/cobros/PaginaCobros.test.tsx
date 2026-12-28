@@ -6,6 +6,7 @@ import { listarFacturasPorCobrar } from '../../api/finanzas';
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { buscarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -183,7 +184,7 @@ describe('PaginaCobros', function () {
 
       abrir();
 
-      return screen.findByRole('status').then(function (estado) {
+      return buscarEstado().then(function (estado) {
         expect(estado).toHaveTextContent('Cargando cobros…');
       });
     });
@@ -230,7 +231,7 @@ describe('PaginaCobros', function () {
       abrir();
       await tarjeta(9);
       const boton = screen.getByRole('button', { name: 'Cargar más' });
-      expect(boton.className).toContain('min-h-12');
+      expect(boton.className).toContain('min-h-control');
 
       await usuario.click(boton);
 

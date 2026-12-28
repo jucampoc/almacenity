@@ -7,6 +7,7 @@ import { obtenerReporteUtilidad, obtenerReporteVentas } from '../../api/reportes
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/reportes', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/reportes')>();
@@ -236,7 +237,7 @@ describe('PaginaReportes: facturación por período', function () {
         expect(campo(nombre)).toHaveAttribute('aria-invalid', 'true');
         expect(campo(nombre)).toHaveAccessibleDescription(MENSAJE_INVERTIDO);
       }
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
       expect(reporteSimulado).not.toHaveBeenCalled();
     });
 
@@ -323,7 +324,7 @@ describe('PaginaReportes: facturación por período', function () {
       reporteSimulado.mockReturnValue(new Promise(function () {}));
       abrir();
 
-      expect(await screen.findByRole('status')).toHaveTextContent('Cargando facturación…');
+      expect(await buscarEstado()).toHaveTextContent('Cargando facturación…');
       expect(screen.queryByRole('table', { name: 'Subtotales por día' })).not.toBeInTheDocument();
       expect(screen.queryByText('No hay facturas en este período')).not.toBeInTheDocument();
     });

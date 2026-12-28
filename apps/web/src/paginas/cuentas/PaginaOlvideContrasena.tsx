@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
+import { Boton } from '../../componentes/formulario/Boton';
 import { solicitarRestablecimiento } from '../../api/cuentas';
 import { MarcoPublico } from '../../componentes/cuentas/MarcoPublico';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import { CLASES_BOTON_PRINCIPAL } from '../../componentes/formulario/estilos';
 import { RUTA_RECUPERAR_CUENTA } from '../../rutas/navegacion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
@@ -77,17 +77,18 @@ export function PaginaOlvideContrasena() {
             }}
           />
           <ErroresApi error={error} />
-          <button type="submit" disabled={enviando} className={CLASES_BOTON_PRINCIPAL}>
+          <Boton type="submit" disabled={enviando} variante="principal">
             {enviando ? 'Enviando…' : 'Enviar enlace'}
-          </button>
+          </Boton>
         </form>
       )}
-      <Link
+      <EnlaceTexto
         to={RUTA_RECUPERAR_CUENTA}
-        className="flex min-h-12 items-center justify-center text-center text-cuerpo font-semibold text-texto-primario underline"
+        subrayado
+        className="flex min-h-control justify-center text-center text-cuerpo font-semibold"
       >
         Trabajo en la empresa y no puedo usar ese correo o mi verificación en dos pasos
-      </Link>
+      </EnlaceTexto>
     </MarcoPublico>
   );
 }

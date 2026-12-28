@@ -6,6 +6,7 @@ import { buscarClientesFacturas, listarFacturas, obtenerClienteFactura } from '.
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearFecha } from '../../utilidades/fechas';
 import { formatearPesos } from '../../utilidades/formato';
+import { consultarEstado, obtenerEstado, textoVisible } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -127,7 +128,7 @@ describe('PaginaFacturas', function () {
 
     renderizarComo(ENCARGADA, '/facturas');
 
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando facturas…');
+    expect(obtenerEstado()).toHaveTextContent('Cargando facturas…');
   });
 
   it('muestra la lista vacía', async function () {
@@ -226,7 +227,7 @@ describe('PaginaFacturas', function () {
         within(grupo())
           .getAllByRole('button')
           .map(function (boton) {
-            return boton.textContent;
+            return textoVisible(boton);
           }),
       ).toEqual(['Todas', 'Pendientes', 'Pagadas', 'Anuladas']);
       expect(opcion('Todas')).toHaveAttribute('aria-pressed', 'true');
@@ -556,7 +557,7 @@ describe('PaginaFacturas', function () {
       ).toBeInTheDocument();
       expect(desde()).toHaveAttribute('aria-invalid', 'true');
       expect(listarSimulado).not.toHaveBeenCalled();
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(consultarEstado()).not.toBeInTheDocument();
       expect(screen.queryByRole('list', { name: 'Facturas' })).not.toBeInTheDocument();
     });
 
@@ -609,7 +610,7 @@ describe('PaginaFacturas', function () {
           within(lista)
             .getAllByRole('button')
             .map(function (boton) {
-              return boton.textContent;
+              return textoVisible(boton);
             }),
         ).toEqual([ESQUINA.nombre, CENTRO.nombre]);
       });

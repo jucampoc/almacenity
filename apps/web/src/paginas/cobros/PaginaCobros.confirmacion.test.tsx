@@ -16,6 +16,7 @@ import {
 import { renderizarComo } from '../../pruebas/catalogo';
 import { formatearPesos } from '../../utilidades/formato';
 import type { UsuarioDePrueba } from '../../pruebas/sesion';
+import { buscarEstado, consultarEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/finanzas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/finanzas')>();
@@ -130,7 +131,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
       const accion = within(tarjeta()).getByRole('button', {
         name: 'Confirmar transferencia de la factura #31',
       });
-      expect(accion.className).toContain('min-h-12');
+      expect(accion.className).toContain('min-h-control');
 
       await usuario.click(accion);
 
@@ -171,7 +172,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
 
       await usuario.click(within(dialogo()).getByRole('button', { name: 'Sí, confirmar' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado()).toHaveTextContent(
         'Transferencia de $ 30.000,5 confirmada en la factura #31. Saldo actual: $ 39.999,5.',
       );
       expect(confirmarSimulado).toHaveBeenCalledTimes(1);
@@ -202,7 +203,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
 
       await usuario.click(within(dialogo()).getByRole('button', { name: 'Sí, confirmar' }));
 
-      expect(await screen.findByRole('status')).toHaveTextContent(
+      expect(await buscarEstado()).toHaveTextContent(
         'Transferencia de $ 30.000,5 confirmada en la factura #31. La factura quedó pagada.',
       );
     });
@@ -224,7 +225,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
 
       espera.resolver(confirmacion());
 
-      expect(await screen.findByRole('status')).toBeInTheDocument();
+      expect(await buscarEstado()).toBeInTheDocument();
       expect(confirmarSimulado).toHaveBeenCalledTimes(1);
     });
 
@@ -246,7 +247,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
       });
       expect(confirmarSimulado).toHaveBeenCalledTimes(1);
       espera.resolver(confirmacion());
-      await screen.findByRole('status');
+      await buscarEstado();
     });
   });
 
@@ -268,7 +269,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
         expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(mensaje);
         expect(tarjeta()).toBeInTheDocument();
         expect(within(dialogo()).getByRole('button', { name: 'Sí, confirmar' })).toBeEnabled();
-        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(consultarEstado()).not.toBeInTheDocument();
         expect(invalidar).not.toHaveBeenCalled();
         expect(transferenciasSimulado).toHaveBeenCalledTimes(1);
       },
@@ -288,7 +289,7 @@ describe('PaginaCobros: confirmación de transferencias', function () {
 
       expect(within(dialogo()).queryByRole('alert')).not.toBeInTheDocument();
       espera.resolver(confirmacion());
-      expect(await screen.findByRole('status')).toBeInTheDocument();
+      expect(await buscarEstado()).toBeInTheDocument();
       expect(within(tarjeta()).queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(confirmarSimulado).toHaveBeenCalledTimes(2);
       expect(confirmarSimulado.mock.calls).toEqual([[90], [90]]);

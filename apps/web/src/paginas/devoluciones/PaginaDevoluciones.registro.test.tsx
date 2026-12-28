@@ -21,6 +21,7 @@ import { ProveedorCarrito } from '../../carrito/ProveedorCarrito';
 import { crearSesion, type UsuarioDePrueba } from '../../pruebas/sesion';
 import { rutas } from '../../rutas/enrutador';
 import { ContextoSesion } from '../../sesion/contexto';
+import { obtenerEstado } from '../../pruebas/consultas';
 
 vi.mock('../../api/ventas', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/ventas')>();
@@ -314,7 +315,7 @@ describe('PaginaDevoluciones: registrar devolución', function () {
         name: 'Ver devolución #41',
       });
       expect(enlace).toHaveAttribute('href', '/devoluciones/41');
-      expect(within(linea(ESCOBA)).getByRole('status')).toHaveTextContent(
+      expect(obtenerEstado(linea(ESCOBA))).toHaveTextContent(
         'Devolución #41 registrada como pendiente.',
       );
       expect(registrarSimulado).toHaveBeenCalledTimes(1);

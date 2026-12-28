@@ -1,6 +1,9 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { PedidoAsignacion, PedidoEntrega, RepartidorDespacho } from '@almacenity/tipos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
 import { ErrorApi, mensajesDeError } from '../../api/cliente';
 import {
   asignarEntrega,
@@ -13,8 +16,6 @@ import { EstadoVacio } from '../../componentes/EstadoVacio';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import {
   CLASES_AYUDA,
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
   CLASES_CONTROL,
   CLASES_ETIQUETA,
 } from '../../componentes/formulario/estilos';
@@ -132,29 +133,27 @@ function ControlesAsignacion({
         )}
       </div>
       <div className={`grid gap-2 ${actual ? 'sm:grid-cols-2' : ''}`}>
-        <button
-          type="button"
+        <Boton
           disabled={ocupado || elegido === '' || mismoRepartidor}
           aria-label={`${actual ? 'Reasignar' : 'Asignar'} pedido #${numero}`}
           onClick={function () {
             enviar(Number(elegido));
           }}
-          className={CLASES_BOTON_PRINCIPAL}
+          variante="principal"
         >
           {ocupado ? 'Guardando…' : actual ? 'Reasignar' : 'Asignar'}
-        </button>
+        </Boton>
         {actual && (
-          <button
-            type="button"
+          <Boton
             disabled={ocupado}
             aria-label={`Quitar asignación del pedido #${numero}`}
             onClick={function () {
               enviar(null);
             }}
-            className={CLASES_BOTON_SECUNDARIO}
+            variante="secundario"
           >
             Quitar asignación
-          </button>
+          </Boton>
         )}
       </div>
     </div>
@@ -180,7 +179,9 @@ function TarjetaDespacho({
       className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-subtitulo font-semibold text-texto">Pedido #{pedido.numero}</h3>
+        <Heading level={3} className="text-subtitulo font-semibold">
+          Pedido #{pedido.numero}
+        </Heading>
         <EtiquetaEstadoPedido estado={pedido.estado} interna />
       </div>
       <div className="flex flex-col gap-1">
@@ -240,9 +241,9 @@ function GrupoDespacho({
 }: PropiedadesGrupo) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-subtitulo font-semibold text-texto">
+      <Heading level={2} id={id} className="text-subtitulo font-semibold">
         {titulo} <span className="text-texto-suave">({pedidos.length})</span>
-      </h2>
+      </Heading>
       {pedidos.length === 0 ? (
         <EstadoVacio mensaje={vacio} />
       ) : (
@@ -340,12 +341,9 @@ export function PanelDespacho() {
     <div className="flex flex-col gap-6">
       {exito && <AvisoExito mensaje={exito} />}
       {fallo && (
-        <p
-          role="alert"
-          className="rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-        >
+        <Aviso role="alert" variante="error">
           {fallo}
-        </p>
+        </Aviso>
       )}
       {contenido}
     </div>

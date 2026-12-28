@@ -16,7 +16,7 @@ export function MarcaAplicacion({ className = '', compacta = false }: Propiedade
     <Link
       to={usuario ? RUTA_INICIO : '/'}
       aria-label="Almacenity, ir al inicio"
-      className={`inline-flex min-h-12 items-center gap-2 rounded-sm text-subtitulo text-texto ${className}`}
+      className={`inline-flex min-h-control items-center gap-2 rounded-sm text-subtitulo text-texto ${className}`}
     >
       <img
         src={RUTA_LOGO_MARCA}

@@ -1,3 +1,4 @@
+import { Boton } from '../../componentes/formulario/Boton';
 import { CLASES_CONTROL, CLASES_ETIQUETA } from '../../componentes/formulario/estilos';
 
 interface PropiedadesCampoMotivo {
@@ -17,16 +18,15 @@ export function CampoMotivo({ id, valor, sugerencias, error, alCambiar }: Propie
       <div role="group" aria-label="Sugerencias de motivo" className="flex flex-wrap gap-2">
         {sugerencias.map(function (sugerencia) {
           return (
-            <button
+            <Boton
               key={sugerencia}
-              type="button"
+              tamano="sm"
               onClick={function () {
                 alCambiar(sugerencia);
               }}
-              className="rounded-full border border-borde-interactivo bg-superficie px-3 py-1.5 text-cuerpo-pequeno text-texto hover:bg-fondo"
             >
               {sugerencia}
-            </button>
+            </Boton>
           );
         })}
       </div>

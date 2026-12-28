@@ -1,8 +1,12 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import type { DetallePedidoEmpleado, FacturaEmpleado } from '@almacenity/tipos';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ArrowLeft, CircleAlert, CircleX, PackageX, Pencil, type LucideIcon } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, CircleAlert, PackageX, Pencil, type LucideIcon } from 'lucide-react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { Aviso } from '../../componentes/Aviso';
+import { Boton } from '../../componentes/formulario/Boton';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
 import {
   cancelarPedido,
@@ -15,10 +19,6 @@ import { AvisoExito } from '../../componentes/AvisoExito';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
-import {
-  CLASES_BOTON_PRINCIPAL,
-  CLASES_BOTON_SECUNDARIO,
-} from '../../componentes/formulario/estilos';
 import { TAMANO_ICONO } from '../../componentes/iconos';
 import { MensajeError } from '../../componentes/MensajeError';
 import { AvisoGestionPedido } from '../../componentes/pedidos/AvisoGestionPedido';
@@ -37,8 +37,6 @@ import { RegistroDevolucion } from './RegistroDevolucion';
 
 const ESTADO_SIN_PERMISO = 403;
 const ESTADO_NO_ENCONTRADO = 404;
-const CLASES_ENLACE_VOLVER =
-  'inline-flex min-h-12 items-center gap-2 self-start rounded-sm px-2 -ml-2 text-boton text-texto-primario hover:underline';
 
 interface PropiedadesLineas {
   pedido: DetallePedidoEmpleado;
@@ -102,11 +100,7 @@ function Cancelacion({ pedido }: { pedido: DetallePedidoEmpleado }) {
     return null;
   }
   return (
-    <section
-      aria-label="Cancelación"
-      className="flex gap-2 rounded-md bg-error-suave px-4 py-3 text-cuerpo text-error-texto"
-    >
-      <CircleX size={TAMANO_ICONO.control} className="mt-0.5 shrink-0" aria-hidden="true" />
+    <Aviso role="region" aria-label="Cancelación" variante="error">
       <div className="flex flex-col gap-1">
         <p className="font-semibold">Cancelación</p>
         <p>
@@ -115,7 +109,7 @@ function Cancelacion({ pedido }: { pedido: DetallePedidoEmpleado }) {
         </p>
         {cancelacion.motivo && <p>Motivo: {cancelacion.motivo}</p>}
       </div>
-    </section>
+    </Aviso>
   );
 }
 
@@ -141,7 +135,7 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
   return (
     <>
       <div className="flex flex-col gap-2">
-        <h1 className="text-titulo font-bold text-texto">Pedido #{pedido.numero}</h1>
+        <Heading level={1}>Pedido #{pedido.numero}</Heading>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-cuerpo-pequeno text-texto-suave">
             {formatearFecha(pedido.fecha)}
@@ -189,10 +183,9 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
           )}
           {pendiente ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <button type="button" onClick={gestion.editar} className={CLASES_BOTON_SECUNDARIO}>
-                <Pencil size={TAMANO_ICONO.control} aria-hidden="true" />
+              <Boton onClick={gestion.editar} variante="secundario" icono={Pencil}>
                 Editar pedido
-              </button>
+              </Boton>
               <ConfirmarCancelacion
                 motivoObligatorio
                 alConfirmar={function (motivo) {
@@ -220,10 +213,12 @@ function SinAcceso({ mensaje, icono: Icono }: { mensaje: string; icono: LucideIc
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
       <Icono size={TAMANO_ICONO.vacio} className="text-texto-suave" aria-hidden="true" />
-      <h1 className="text-subtitulo font-semibold text-texto">{mensaje}</h1>
-      <Link to={RUTA_PEDIDOS} className={CLASES_BOTON_PRINCIPAL}>
+      <Heading level={1} className="text-subtitulo font-semibold">
+        {mensaje}
+      </Heading>
+      <EnlaceBoton to={RUTA_PEDIDOS} variante="principal">
         Ir a pedidos
-      </Link>
+      </EnlaceBoton>
     </div>
   );
 }
@@ -272,10 +267,14 @@ export function PaginaPedido() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to={rutaListadoPedidos(ubicacion.search)} className={CLASES_ENLACE_VOLVER}>
-        <ArrowLeft size={TAMANO_ICONO.control} aria-hidden="true" />
+      <EnlaceBoton
+        to={rutaListadoPedidos(ubicacion.search)}
+        variante="texto"
+        icono={ArrowLeft}
+        className="-ml-3 self-start"
+      >
         Volver a pedidos
-      </Link>
+      </EnlaceBoton>
       {contenido}
     </div>
   );

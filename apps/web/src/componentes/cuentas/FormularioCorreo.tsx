@@ -1,6 +1,8 @@
+import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { requiereMfa, type PerfilPropio, type Reautenticacion } from '@almacenity/tipos';
+import { Boton } from '../formulario/Boton';
 import { solicitarCambioCorreo } from '../../api/cuentas';
 import { clavesMfa, obtenerEstadoMfa } from '../../api/mfa';
 import { Reautenticar } from '../../paginas/PaginaSeguridadCuenta';
@@ -9,7 +11,7 @@ import { AvisoExito } from '../AvisoExito';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
 import { CodigosRecuperacion } from '../mfa/CodigosRecuperacion';
-import { CLASES_AYUDA, CLASES_BOTON_PRINCIPAL, CLASES_BOTON_TEXTO } from '../formulario/estilos';
+import { CLASES_AYUDA } from '../formulario/estilos';
 
 const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center';
 
@@ -84,9 +86,9 @@ export function FormularioCorreo({
 
   return (
     <section aria-labelledby="titulo-correo" className={className}>
-      <h2 id="titulo-correo" className="text-cuerpo-destacado font-semibold text-texto">
+      <Heading level={2} id="titulo-correo" className="text-cuerpo-destacado font-semibold">
         Correo de acceso
-      </h2>
+      </Heading>
       <p className="text-cuerpo text-texto">
         {perfil.correo ? (
           <>
@@ -150,25 +152,19 @@ export function FormularioCorreo({
       )}
       <div className={CLASES_ACCIONES}>
         {confirmandoFactor ? (
-          <button
-            type="button"
+          <Boton
             disabled={enviando}
-            className={CLASES_BOTON_TEXTO}
+            variante="texto"
             onClick={function () {
               asignarConfirmandoFactor(false);
             }}
           >
             Cancelar
-          </button>
+          </Boton>
         ) : (
-          <button
-            type="submit"
-            form="formulario-correo"
-            disabled={enviando}
-            className={CLASES_BOTON_PRINCIPAL}
-          >
+          <Boton type="submit" form="formulario-correo" disabled={enviando} variante="principal">
             {enviando ? 'Enviando…' : 'Cambiar correo'}
-          </button>
+          </Boton>
         )}
       </div>
     </section>
