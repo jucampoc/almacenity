@@ -14,5 +14,8 @@
     "dev": "tsc --watch",
     "lint": "eslint \"src/**/*.ts\"",
     "postinstall": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
   }
 }
