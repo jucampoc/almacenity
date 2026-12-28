@@ -1,7 +1,8 @@
+import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, ListChecks, Smartphone, Trash2 } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import type {
   EstadoMfaCuenta,
   Reautenticacion,
@@ -22,9 +23,10 @@ import {
   registrarPasskey,
 } from '../../api/mfa';
 import { AvisoExito } from '../AvisoExito';
+import { Etiqueta } from '../Etiqueta';
 import { MensajeError } from '../MensajeError';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { TAMANO_ICONO } from '../iconos';
+import { FilaCuenta, TarjetaFilas } from './FilaCuenta';
 import { CodigosRecuperacion } from '../mfa/CodigosRecuperacion';
 import { FormularioCodigoMfa } from '../mfa/FormularioCodigoMfa';
 import { RegistroTotp } from '../mfa/RegistroTotp';
@@ -158,26 +160,6 @@ export function Reautenticar({
   );
 }
 
-function Tarjeta({
-  titulo,
-  icono,
-  children,
-}: {
-  titulo: string;
-  icono: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="flex h-full flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <Heading level={3} className="flex items-center gap-2 text-subtitulo font-semibold">
-        {icono}
-        {titulo}
-      </Heading>
-      {children}
-    </section>
-  );
-}
-
 export function SeguridadCuenta() {
   const clienteConsultas = useQueryClient();
   const { completarAcceso } = useSesion();
@@ -265,30 +247,35 @@ export function SeguridadCuenta() {
     );
   } else if (codigos) {
     contenido = (
-      <CodigosRecuperacion
-        codigos={codigos}
-        textoBoton="Ya los guardé"
-        alContinuar={function () {
-          asignarCodigos(null);
-        }}
-      />
+      <Card>
+        <CodigosRecuperacion
+          codigos={codigos}
+          textoBoton="Ya los guardé"
+          alContinuar={function () {
+            asignarCodigos(null);
+          }}
+        />
+      </Card>
     );
   } else if (reemplazo) {
     contenido = (
-      <CodigosRecuperacion
-        codigos={[reemplazo]}
-        reemplazo
-        textoBoton="Ya lo guardé"
-        alContinuar={function () {
-          asignarReemplazo(null);
-        }}
-      />
+      <Card>
+        <CodigosRecuperacion
+          codigos={[reemplazo]}
+          reemplazo
+          textoBoton="Ya lo guardé"
+          alContinuar={function () {
+            asignarReemplazo(null);
+          }}
+        />
+      </Card>
     );
-  } else if (accion) {
+  } else {
     const estado = consulta.data;
-    contenido = (
-      <section className="flex max-w-xl flex-col gap-4 rounded-lg border border-borde bg-superficie p-4">
-        <Heading level={3} className="text-subtitulo font-semibold">
+    const ocupada = accion !== null;
+    const panel = accion && (
+      <>
+        <Heading level={4} className="text-cuerpo-destacado font-semibold">
           {TITULOS[accion.tipo]}
         </Heading>
         {registroTotp ? (
@@ -316,111 +303,132 @@ export function SeguridadCuenta() {
         >
           Cancelar
         </Boton>
-      </section>
+      </>
     );
-  } else {
-    const estado = consulta.data;
     contenido = (
-      <div className="grid grid-cols-1 items-stretch gap-4 @3xl:grid-cols-3">
-        <Tarjeta
+      <TarjetaFilas>
+        <FilaCuenta
           titulo="Llaves de acceso"
-          icono={<KeyRound size={TAMANO_ICONO.nav} aria-hidden="true" />}
-        >
-          {estado.passkeys.length === 0 ? (
-            <p className="text-cuerpo text-texto-suave">Aún no tienes llaves de acceso.</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {estado.passkeys.map(function (passkey, indice) {
-                return (
-                  <li
-                    key={passkey.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-borde p-3"
-                  >
-                    <div className="flex flex-col text-cuerpo-pequeno">
-                      <span className="text-cuerpo-destacado text-texto">Llave {indice + 1}</span>
-                      <span className="text-texto-suave">
-                        Creada: {formatearFechaHora(passkey.creadaEn)}
-                      </span>
-                      <span className="text-texto-suave">
-                        Último uso:{' '}
-                        {passkey.ultimoUsoEn ? formatearFechaHora(passkey.ultimoUsoEn) : 'nunca'}
-                      </span>
-                    </div>
-                    <Boton
-                      variante="texto"
-                      icono={Trash2}
-                      aria-label={`Quitar la llave ${indice + 1}`}
-                      onClick={function () {
-                        iniciar({ tipo: 'quitar-passkey', id: passkey.id });
-                      }}
-                    >
-                      Quitar
-                    </Boton>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {passkeysDisponibles() && (
-            <Boton
-              variante="principal"
-              icono={KeyRound}
-              className="mt-auto"
-              onClick={function () {
-                iniciar({ tipo: 'agregar-passkey' });
-              }}
-            >
-              Agregar una llave de acceso
-            </Boton>
-          )}
-        </Tarjeta>
-        <Tarjeta
-          titulo="App de autenticación"
-          icono={<Smartphone size={TAMANO_ICONO.nav} aria-hidden="true" />}
-        >
-          <p className="text-cuerpo text-texto-suave">
-            {estado.totp
-              ? 'Configurada. Puedes reemplazarla por otra o quitarla si tienes otro factor.'
-              : 'No configurada. Puedes usarla como respaldo de tus llaves de acceso.'}
-          </p>
-          <div className="mt-auto flex flex-wrap gap-2">
-            <Boton
-              variante="secundario"
-              onClick={function () {
-                iniciar({ tipo: 'configurar-totp' });
-              }}
-            >
-              {estado.totp ? 'Reemplazar' : 'Configurar'}
-            </Boton>
-            {estado.totp && (
+          icono={KeyRound}
+          detalle={
+            estado.passkeys.length === 0
+              ? 'Aún no tienes llaves de acceso.'
+              : 'Entra con la huella, el rostro o el PIN de tu dispositivo.'
+          }
+          acciones={
+            passkeysDisponibles() &&
+            !ocupada && (
               <Boton
-                variante="texto"
-                icono={Trash2}
+                aria-label="Agregar una llave de acceso"
                 onClick={function () {
-                  iniciar({ tipo: 'quitar-totp' });
+                  iniciar({ tipo: 'agregar-passkey' });
                 }}
               >
-                Quitar
+                Agregar
               </Boton>
-            )}
-          </div>
-        </Tarjeta>
-        <Tarjeta
-          titulo="Códigos de recuperación"
-          icono={<ListChecks size={TAMANO_ICONO.nav} aria-hidden="true" />}
+            )
+          }
+          contenido={
+            estado.passkeys.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {estado.passkeys.map(function (passkey, indice) {
+                  return (
+                    <li
+                      key={passkey.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-fondo px-3 py-2"
+                    >
+                      <div className="flex min-w-0 flex-col text-cuerpo-pequeno">
+                        <span className="text-cuerpo text-texto">Llave {indice + 1}</span>
+                        <span className="text-texto-suave">
+                          Creada: {formatearFechaHora(passkey.creadaEn)} · Último uso:{' '}
+                          {passkey.ultimoUsoEn ? formatearFechaHora(passkey.ultimoUsoEn) : 'nunca'}
+                        </span>
+                      </div>
+                      {!ocupada && (
+                        <Boton
+                          variante="texto"
+                          icono={Trash2}
+                          aria-label={`Quitar la llave ${indice + 1}`}
+                          onClick={function () {
+                            iniciar({ tipo: 'quitar-passkey', id: passkey.id });
+                          }}
+                        >
+                          Quitar
+                        </Boton>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )
+          }
         >
-          <p className="text-cuerpo text-texto-suave">{textoCodigos(estado)}</p>
-          <Boton
-            variante="secundario"
-            className="mt-auto"
-            onClick={function () {
-              iniciar({ tipo: 'codigos' });
-            }}
-          >
-            Generar códigos nuevos
-          </Boton>
-        </Tarjeta>
-      </div>
+          {(accion?.tipo === 'agregar-passkey' || accion?.tipo === 'quitar-passkey') && panel}
+        </FilaCuenta>
+        <FilaCuenta
+          titulo="App de autenticación"
+          icono={Smartphone}
+          etiqueta={
+            <Etiqueta variante={estado.totp ? 'exito' : 'neutra'}>
+              {estado.totp ? 'Configurada' : 'Sin configurar'}
+            </Etiqueta>
+          }
+          detalle={
+            estado.totp
+              ? 'Puedes reemplazarla por otra o quitarla si tienes otro factor.'
+              : 'Puedes usarla como respaldo de tus llaves de acceso.'
+          }
+          acciones={
+            !ocupada && (
+              <>
+                {estado.totp && (
+                  <Boton
+                    variante="texto"
+                    icono={Trash2}
+                    onClick={function () {
+                      iniciar({ tipo: 'quitar-totp' });
+                    }}
+                  >
+                    Quitar
+                  </Boton>
+                )}
+                <Boton
+                  onClick={function () {
+                    iniciar({ tipo: 'configurar-totp' });
+                  }}
+                >
+                  {estado.totp ? 'Reemplazar' : 'Configurar'}
+                </Boton>
+              </>
+            )
+          }
+        >
+          {(accion?.tipo === 'configurar-totp' || accion?.tipo === 'quitar-totp') && panel}
+        </FilaCuenta>
+        <FilaCuenta
+          titulo="Códigos de recuperación"
+          icono={ListChecks}
+          etiqueta={
+            estado.codigosRecuperacionDeshabilitados && (
+              <Etiqueta variante="peligro">Deshabilitados</Etiqueta>
+            )
+          }
+          detalle={textoCodigos(estado)}
+          acciones={
+            !ocupada && (
+              <Boton
+                onClick={function () {
+                  iniciar({ tipo: 'codigos' });
+                }}
+              >
+                Generar códigos nuevos
+              </Boton>
+            )
+          }
+        >
+          {accion?.tipo === 'codigos' && panel}
+        </FilaCuenta>
+      </TarjetaFilas>
     );
   }
 

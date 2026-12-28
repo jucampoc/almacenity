@@ -34,6 +34,12 @@ function formulario() {
   return screen.getByRole('form', { name: 'Cambiar contraseña' });
 }
 
+async function abrir() {
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('button', { name: 'Cambiar la contraseña' }));
+}
+
 async function enviar(confirmacion = NUEVA) {
   const usuario = userEvent.setup();
   await usuario.type(screen.getByLabelText('Contraseña actual'), ACTUAL);
@@ -73,6 +79,7 @@ describe('PaginaMiCuenta: contraseña (D253)', function () {
 
       expect(enrutador.state.location.pathname).toBe(RUTA);
       expect(screen.getByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
+      await abrir();
       expect(within(formulario()).getByText(/desvincularemos Google/)).toHaveTextContent(
         'cerraremos tus demás sesiones y también esta',
       );
@@ -96,7 +103,7 @@ describe('PaginaMiCuenta: contraseña (D253)', function () {
       vi.mocked(obtenerPerfil).mockResolvedValue(crearPerfil(cuenta(rol)));
       guardarEmpresaPestana('bodega');
       const enrutador = renderizarConProveedor(RUTA);
-      await screen.findByRole('form', { name: 'Cambiar contraseña' });
+      await abrir();
 
       await enviar();
 
@@ -120,6 +127,7 @@ describe('PaginaMiCuenta: contraseña (D253)', function () {
     cambiar.mockRejectedValue(error);
     const cerrarSesion = vi.fn();
     const enrutador = renderizarComo(cuenta('encargada'), RUTA, { cerrarSesion });
+    await abrir();
 
     await enviar();
 
@@ -131,8 +139,22 @@ describe('PaginaMiCuenta: contraseña (D253)', function () {
     expect(within(formulario()).getByRole('button', { name: 'Cambiar contraseña' })).toBeEnabled();
   });
 
+  it('cancelar cierra el formulario y descarta lo escrito', async function () {
+    renderizarComo(cuenta('empleado'), RUTA);
+    await abrir();
+    const usuario = userEvent.setup();
+    await usuario.type(screen.getByLabelText('Contraseña actual'), ACTUAL);
+    await usuario.click(within(formulario()).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).toBeNull();
+
+    await abrir();
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
+    expect(cambiar).not.toHaveBeenCalled();
+  });
+
   it('si la confirmación no coincide avisa y no envía nada', async function () {
     renderizarComo(cuenta('empleado'), RUTA);
+    await abrir();
 
     await enviar('otra-clave-99');
 

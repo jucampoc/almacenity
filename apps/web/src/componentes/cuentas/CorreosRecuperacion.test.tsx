@@ -8,7 +8,7 @@ import type {
 } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
 import * as cuentas from '../../api/cuentas';
-import { TarjetaCorreosRecuperacion } from './TarjetaCorreosRecuperacion';
+import { CorreosRecuperacion } from './CorreosRecuperacion';
 
 vi.mock('../../api/cuentas', { spy: true });
 
@@ -50,13 +50,13 @@ function renderizar() {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <TarjetaCorreosRecuperacion className="" />
+      <CorreosRecuperacion />
     </QueryClientProvider>,
   );
   return userEvent.setup();
 }
 
-describe('TarjetaCorreosRecuperacion', function () {
+describe('CorreosRecuperacion', function () {
   beforeEach(function () {
     vi.resetAllMocks();
     vi.mocked(cuentas.obtenerCorreosRecuperacion).mockResolvedValue(VACIO);

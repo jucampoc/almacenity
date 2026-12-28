@@ -2,24 +2,25 @@ import { Avatar } from '@astryxdesign/core/Avatar';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate } from 'react-router';
-import { admiteCorreosRecuperacion, requiereMfa } from '@almacenity/tipos';
+import {
+  HORAS_ESPERA_CORREO_RECUPERACION,
+  admiteCorreosRecuperacion,
+  requiereMfa,
+} from '@almacenity/tipos';
 import { clavesSeguridad, obtenerPerfilPropio } from '../../api/seguridad';
 import { MensajeError } from '../../componentes/MensajeError';
-import { FormularioContrasena } from '../../componentes/cuentas/FormularioContrasena';
-import { FormularioCorreo } from '../../componentes/cuentas/FormularioCorreo';
+import { CorreosRecuperacion } from '../../componentes/cuentas/CorreosRecuperacion';
+import { TarjetaFilas } from '../../componentes/cuentas/FilaCuenta';
+import { FilaContrasena } from '../../componentes/cuentas/FormularioContrasena';
+import { FilaCorreo } from '../../componentes/cuentas/FormularioCorreo';
+import { SeccionCuenta } from '../../componentes/cuentas/SeccionCuenta';
 import { SeguridadCuenta } from '../../componentes/cuentas/SeguridadCuenta';
 import { SesionesPropias } from '../../componentes/cuentas/SesionesPropias';
-import { TarjetaCorreosRecuperacion } from '../../componentes/cuentas/TarjetaCorreosRecuperacion';
-import { TarjetaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
+import { FilaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
 import { RUTA_INICIO, RUTA_PERFIL } from '../../rutas/navegacion';
 import { nombreDelRol } from '../../sesion/etiquetasRol';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
-
-const CLASES_TARJETA =
-  'flex min-w-0 flex-col gap-4 rounded-lg border border-borde bg-superficie p-4 md:p-6';
-const CLASES_COLUMNA = 'flex min-w-0 flex-col gap-4 md:gap-6';
-const CLASES_SECCION = 'flex min-w-0 flex-col gap-4 border-t border-borde pt-6';
 
 function CorreoPropio() {
   const consulta = useQuery({
@@ -28,22 +29,24 @@ function CorreoPropio() {
   });
   if (consulta.isPending) {
     return (
-      <p role="status" className="text-texto-suave">
+      <p role="status" className="p-4 text-texto-suave">
         Cargando tu cuenta…
       </p>
     );
   }
   if (consulta.isError) {
     return (
-      <MensajeError
-        error={consulta.error}
-        alReintentar={function () {
-          void consulta.refetch();
-        }}
-      />
+      <div className="p-4">
+        <MensajeError
+          error={consulta.error}
+          alReintentar={function () {
+            void consulta.refetch();
+          }}
+        />
+      </div>
     );
   }
-  return <FormularioCorreo perfil={consulta.data} className={CLASES_TARJETA} />;
+  return <FilaCorreo perfil={consulta.data} />;
 }
 
 export function PaginaMiCuenta() {
@@ -56,7 +59,7 @@ export function PaginaMiCuenta() {
     return <Navigate to={RUTA_PERFIL} replace />;
   }
   return (
-    <div className="@container flex w-full max-w-6xl flex-col gap-6">
+    <div className="@container flex w-full max-w-6xl flex-col gap-8">
       <header className="flex min-w-0 items-center gap-4">
         <span aria-hidden="true" className="shrink-0">
           <Avatar name={usuario.nombre} size="lg" />
@@ -68,44 +71,38 @@ export function PaginaMiCuenta() {
           </p>
         </div>
       </header>
-      <div className="grid grid-cols-1 items-start gap-4 md:gap-6 @3xl:grid-cols-2">
-        <div className={CLASES_COLUMNA}>
+      <SeccionCuenta
+        titulo="Inicio de sesión"
+        descripcion="Los datos con los que entras a Almacenity."
+      >
+        <TarjetaFilas>
           <CorreoPropio />
-          <TarjetaGoogle className={CLASES_TARJETA} />
-        </div>
-        <div className={CLASES_COLUMNA}>
-          <FormularioContrasena origen={RUTA_INICIO} className={CLASES_TARJETA} />
-          {admiteCorreosRecuperacion(usuario.clase) && (
-            <TarjetaCorreosRecuperacion className={CLASES_TARJETA} />
-          )}
-        </div>
-      </div>
+          <FilaContrasena origen={RUTA_INICIO} />
+          <FilaGoogle />
+        </TarjetaFilas>
+      </SeccionCuenta>
       {requiereMfa(usuario.clase, usuario.permisos) && (
-        <section aria-labelledby="titulo-seguridad" className={CLASES_SECCION}>
-          <div className="flex flex-col gap-1">
-            <Heading level={2} id="titulo-seguridad" className="text-subtitulo">
-              Seguridad de la cuenta
-            </Heading>
-            <p className="text-cuerpo text-texto-suave">
-              Tu cuenta usa verificación en dos pasos. Ten al menos un factor de respaldo. Cada
-              cambio cierra tus otras sesiones.
-            </p>
-          </div>
+        <SeccionCuenta
+          titulo="Seguridad de la cuenta"
+          descripcion="Tu cuenta usa verificación en dos pasos. Ten al menos un factor de respaldo. Cada cambio cierra tus otras sesiones."
+        >
           <SeguridadCuenta />
-        </section>
+        </SeccionCuenta>
       )}
-      <section aria-labelledby="titulo-sesiones" className={CLASES_SECCION}>
-        <div className="flex flex-col gap-1">
-          <Heading level={2} id="titulo-sesiones" className="text-subtitulo">
-            Mis sesiones
-          </Heading>
-          <p className="text-cuerpo text-texto-suave">
-            Dispositivos donde tu cuenta está abierta en esta empresa. Cada sesión se cierra sola
-            tras 60 minutos sin uso o 12 horas.
-          </p>
-        </div>
+      {admiteCorreosRecuperacion(usuario.clase) && (
+        <SeccionCuenta
+          titulo="Correos de recuperación"
+          descripcion={`Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse ${HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos allí de los cambios de seguridad de tu cuenta.`}
+        >
+          <CorreosRecuperacion />
+        </SeccionCuenta>
+      )}
+      <SeccionCuenta
+        titulo="Mis sesiones"
+        descripcion="Dispositivos donde tu cuenta está abierta en esta empresa. Cada sesión se cierra sola tras 60 minutos sin uso o 12 horas."
+      >
         <SesionesPropias />
-      </section>
+      </SeccionCuenta>
     </div>
   );
 }

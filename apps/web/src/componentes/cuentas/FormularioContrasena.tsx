@@ -1,4 +1,5 @@
 import { Heading } from '@astryxdesign/core/Heading';
+import { LockKeyhole } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
@@ -9,11 +10,12 @@ import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
+import { FilaCuenta } from './FilaCuenta';
 
 const MENSAJE_CONTRASENAS_DISTINTAS = 'La confirmación no coincide con la contraseña nueva';
 const CLASES_ACCIONES = 'mt-auto flex flex-col gap-3 sm:flex-row sm:items-center';
 
-function Campos({ origen }: { origen: string }) {
+function Campos({ origen, alCancelar }: { origen: string; alCancelar?: () => void }) {
   const navegar = useNavigate();
   const { cerrarSesion } = useSesion();
   const [actual, asignarActual] = useState('');
@@ -53,7 +55,7 @@ function Campos({ origen }: { origen: string }) {
       onSubmit={function (evento) {
         void enviar(evento);
       }}
-      aria-labelledby="titulo-contrasena"
+      aria-label="Cambiar contraseña"
       className="flex flex-1 flex-col gap-4"
     >
       <p className="text-cuerpo text-texto">
@@ -110,6 +112,11 @@ function Campos({ origen }: { origen: string }) {
         <Boton type="submit" disabled={enviando} variante="principal">
           {enviando ? 'Cambiando…' : 'Cambiar contraseña'}
         </Boton>
+        {alCancelar && (
+          <Boton disabled={enviando} variante="texto" onClick={alCancelar}>
+            Cancelar
+          </Boton>
+        )}
       </div>
     </form>
   );
@@ -123,5 +130,37 @@ export function FormularioContrasena({ origen, className }: { origen: string; cl
       </Heading>
       <Campos origen={origen} />
     </section>
+  );
+}
+
+export function FilaContrasena({ origen }: { origen: string }) {
+  const [abierta, asignarAbierta] = useState(false);
+  return (
+    <FilaCuenta
+      titulo="Contraseña"
+      icono={LockKeyhole}
+      detalle="Cámbiala si crees que otra persona la conoce."
+      acciones={
+        !abierta && (
+          <Boton
+            aria-label="Cambiar la contraseña"
+            onClick={function () {
+              asignarAbierta(true);
+            }}
+          >
+            Cambiar
+          </Boton>
+        )
+      }
+    >
+      {abierta && (
+        <Campos
+          origen={origen}
+          alCancelar={function () {
+            asignarAbierta(false);
+          }}
+        />
+      )}
+    </FilaCuenta>
   );
 }

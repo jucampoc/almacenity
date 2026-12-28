@@ -11,7 +11,7 @@ import {
 import { ErrorApi } from '../../api/cliente';
 import * as google from '../../api/google';
 import { EntrarConGoogle } from '../../componentes/cuentas/EntrarConGoogle';
-import { TarjetaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
+import { FilaGoogle, TarjetaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
 import { crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import { leerIntentoGoogle } from '../../sesion/intentoGoogle';
@@ -240,6 +240,56 @@ describe('Google en las cuentas', function () {
         disponible: false,
       });
       renderizar(<TarjetaGoogle className="" />);
+      await waitFor(function () {
+        expect(google.obtenerVinculoGoogle).toHaveBeenCalled();
+      });
+      expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('fila de Mi cuenta', function () {
+    it('vincula desde su fila, y cancelar no envía nada', async function () {
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue(SIN_VINCULO);
+      vi.mocked(google.iniciarVinculoGoogle).mockResolvedValue(INICIO);
+      const usuario = renderizar(<FilaGoogle />);
+      await usuario.click(await screen.findByRole('button', { name: 'Vincular Google' }));
+      await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
+      await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByLabelText(/Confirma tu contraseña/)).not.toBeInTheDocument();
+      expect(google.iniciarVinculoGoogle).not.toHaveBeenCalled();
+
+      await usuario.click(screen.getByRole('button', { name: 'Vincular Google' }));
+      await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
+      await usuario.click(screen.getByRole('button', { name: 'Vincular Google' }));
+      await waitFor(function () {
+        expect(asignar).toHaveBeenCalledExactlyOnceWith(INICIO.url);
+      });
+    });
+
+    it('quitar cierra la fila, informa y la deja sin vincular', async function () {
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({
+        ...SIN_VINCULO,
+        vinculadaEn: '2026-12-18T15:00:00.000Z',
+      });
+      vi.mocked(google.desvincularGoogle).mockResolvedValue({ mensaje: 'Quitaste Google.' });
+      const usuario = renderizar(<FilaGoogle />);
+      await usuario.click(await screen.findByRole('button', { name: 'Quitar Google' }));
+      await usuario.type(screen.getByLabelText(/Confirma tu contraseña/), 'clave-actual');
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue(SIN_VINCULO);
+      await usuario.click(
+        screen.getByRole('button', { name: 'Quitar Google y cerrar las demás sesiones' }),
+      );
+      expect(await screen.findByText('Quitaste Google.')).toBeVisible();
+      expect(await screen.findByText('Sin vincular')).toBeVisible();
+      expect(screen.queryByLabelText(/Confirma tu contraseña/)).not.toBeInTheDocument();
+    });
+
+    it('sin configurar y sin vínculo no se muestra', async function () {
+      vi.mocked(google.obtenerVinculoGoogle).mockResolvedValue({
+        ...SIN_VINCULO,
+        disponible: false,
+      });
+      renderizar(<FilaGoogle />);
       await waitFor(function () {
         expect(google.obtenerVinculoGoogle).toHaveBeenCalled();
       });

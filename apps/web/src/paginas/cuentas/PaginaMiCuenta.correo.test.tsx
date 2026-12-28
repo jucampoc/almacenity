@@ -70,6 +70,10 @@ describe('PaginaMiCuenta: correo', function () {
     renderizar(ENCARGADA);
 
     expect(await screen.findByText('actual@correo.co')).toBeInTheDocument();
+    expect(screen.getByText('Verificado')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Correo nuevo')).not.toBeInTheDocument();
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar el correo de acceso' }));
+    expect(screen.getByLabelText('Correo nuevo')).toHaveFocus();
     await usuario.type(screen.getByLabelText('Correo nuevo'), ' nuevo@correo.co ');
     await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-actual');
     await usuario.click(screen.getByRole('button', { name: 'Cambiar correo' }));
@@ -80,6 +84,11 @@ describe('PaginaMiCuenta: correo', function () {
       contrasena: 'clave-actual',
       reautenticacion: undefined,
     });
+    expect(screen.queryByLabelText('Correo nuevo')).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('button', { name: 'Listo' }));
+    expect(screen.getByText('actual@correo.co')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cambiar el correo de acceso' })).toHaveFocus();
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar el correo de acceso' }));
     expect(screen.getByLabelText('Correo nuevo')).toHaveValue('');
     expect(screen.getByLabelText('Tu contraseña actual')).toHaveValue('');
     expect(estadoMfa).not.toHaveBeenCalled();
@@ -103,11 +112,12 @@ describe('PaginaMiCuenta: correo', function () {
     const usuario = userEvent.setup();
     renderizar(ENCARGADA);
 
-    await usuario.type(await screen.findByLabelText('Correo nuevo'), 'nuevo@correo.co');
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar el correo de acceso' }));
+    await usuario.type(screen.getByLabelText('Correo nuevo'), 'nuevo@correo.co');
     await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-mala');
     await usuario.click(screen.getByRole('button', { name: 'Cambiar correo' }));
 
-    const tarjeta = screen.getByRole('region', { name: 'Correo de acceso' });
+    const tarjeta = screen.getByRole('group', { name: 'Correo de acceso' });
     expect(await within(tarjeta).findByRole('alert')).toHaveTextContent(
       'La contraseña no es correcta',
     );
@@ -126,7 +136,8 @@ describe('PaginaMiCuenta: correo', function () {
     const usuario = userEvent.setup();
     renderizar(DUENO);
 
-    await usuario.type(await screen.findByLabelText('Correo nuevo'), 'nuevo@correo.co');
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar el correo de acceso' }));
+    await usuario.type(screen.getByLabelText('Correo nuevo'), 'nuevo@correo.co');
     await usuario.type(screen.getByLabelText('Tu contraseña actual'), 'clave-actual');
     await usuario.click(screen.getByRole('button', { name: 'Cambiar correo' }));
 
@@ -144,6 +155,7 @@ describe('PaginaMiCuenta: correo', function () {
       reautenticacion: { tipo: 'totp', codigo: '123456' },
     });
     expect(screen.getByText('EEEE-FFFF-GGGG-HHHH')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Listo' })).not.toBeInTheDocument();
     await usuario.click(screen.getByRole('button', { name: 'Ya lo guardé' }));
     expect(screen.queryByText('EEEE-FFFF-GGGG-HHHH')).not.toBeInTheDocument();
   });

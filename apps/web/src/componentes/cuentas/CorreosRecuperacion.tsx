@@ -1,8 +1,7 @@
-import { Heading } from '@astryxdesign/core/Heading';
+import { MailCheck, MailPlus, MailQuestionMark } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  HORAS_ESPERA_CORREO_RECUPERACION,
   MAXIMO_CORREOS_RECUPERACION,
   type CorreoRecuperacion,
   type CorreoRecuperacionPendiente,
@@ -21,9 +20,11 @@ import {
 import { Reautenticar } from './SeguridadCuenta';
 import { formatearFechaHora } from '../../utilidades/fechas';
 import { AvisoExito } from '../AvisoExito';
+import { Etiqueta, type VarianteEtiqueta } from '../Etiqueta';
 import { MensajeError } from '../MensajeError';
 import { CampoTexto } from '../formulario/CampoTexto';
 import { ErroresApi } from '../formulario/ErroresApi';
+import { FilaCuenta, TarjetaFilas } from './FilaCuenta';
 
 type AlCompletar = (mensaje: string) => void;
 
@@ -34,6 +35,15 @@ const TEXTO_INDEPENDENCIA: Record<ImpedimentoIndependencia, string> = {
     'No sirve para recuperar tu cuenta: no se puede comprobar su dominio. Cámbialo por uno de otro dominio.',
   dominio_corporativo:
     'No sirve para recuperar tu cuenta: es de un dominio de la empresa. Cámbialo por uno de otro dominio.',
+};
+
+const ETIQUETA_SITUACION: Record<
+  CorreoRecuperacion['situacion'],
+  { variante: VarianteEtiqueta; texto: string }
+> = {
+  disponible: { variante: 'exito', texto: 'Disponible' },
+  en_espera: { variante: 'advertencia', texto: 'En espera' },
+  saliente: { variante: 'neutra', texto: 'Reemplazado' },
 };
 
 function textoSituacion(correo: CorreoRecuperacion): string {
@@ -234,6 +244,18 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
     asignarMensaje(texto);
   }
 
+  const agregando = edicion !== null && edicion.reemplazado === null;
+  const formulario = edicion && (
+    <PedirCorreo
+      reemplazado={edicion.reemplazado}
+      factores={estado.factores}
+      alCompletar={completar}
+      alCancelar={function () {
+        asignarEdicion(null);
+      }}
+    />
+  );
+
   return (
     <>
       {estado.administradorUnico && (
@@ -248,32 +270,29 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
           la pediste, cambia tu contraseña: eso la detiene.
         </p>
       )}
-      {estado.correos.length === 0 ? (
-        <p className="text-cuerpo text-texto">Todavía no tienes correos de recuperación.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {estado.correos.map(function (correo) {
-            return (
-              <li
-                key={correo.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-borde p-3"
-              >
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-cuerpo-destacado break-all text-texto">
-                    {correo.correo}
-                  </span>
-                  <span className="text-cuerpo-pequeno text-texto-suave">
-                    {textoSituacion(correo)}
-                  </span>
+      {mensaje && <AvisoExito mensaje={mensaje} />}
+      <TarjetaFilas>
+        {estado.correos.map(function (correo) {
+          const situacion = ETIQUETA_SITUACION[correo.situacion];
+          return (
+            <FilaCuenta
+              key={correo.id}
+              titulo={correo.correo}
+              icono={MailCheck}
+              etiqueta={<Etiqueta variante={situacion.variante}>{situacion.texto}</Etiqueta>}
+              detalle={
+                <>
+                  <p>{textoSituacion(correo)}</p>
                   {correo.impedimento && (
-                    <span className="text-cuerpo-pequeno text-texto">
-                      {TEXTO_INDEPENDENCIA[correo.impedimento]}
-                    </span>
+                    <p className="text-texto">{TEXTO_INDEPENDENCIA[correo.impedimento]}</p>
                   )}
-                </div>
-                {correo.situacion !== 'saliente' && !edicion && !enRecuperacion && (
+                </>
+              }
+              acciones={
+                correo.situacion !== 'saliente' &&
+                !edicion &&
+                !enRecuperacion && (
                   <Boton
-                    variante="texto"
                     aria-label={`Cambiar ${correo.correo}`}
                     onClick={function () {
                       editar(correo);
@@ -281,46 +300,57 @@ function ContenidoCorreos({ estado }: { estado: EstadoCorreosRecuperacion }) {
                   >
                     Cambiar
                   </Boton>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {mensaje && <AvisoExito mensaje={mensaje} />}
-      {estado.pendiente && !edicion && (
-        <ConfirmarCodigo
-          key={estado.pendiente.venceEn}
-          pendiente={estado.pendiente}
-          alCompletar={completar}
-        />
-      )}
-      {edicion ? (
-        <PedirCorreo
-          reemplazado={edicion.reemplazado}
-          factores={estado.factores}
-          alCompletar={completar}
-          alCancelar={function () {
-            asignarEdicion(null);
-          }}
-        />
-      ) : (
-        vigentes < MAXIMO_CORREOS_RECUPERACION && (
-          <Boton
-            variante="secundario"
-            onClick={function () {
-              editar(null);
-            }}
+                )
+              }
+            >
+              {edicion?.reemplazado?.id === correo.id && formulario}
+            </FilaCuenta>
+          );
+        })}
+        {estado.pendiente && !edicion && (
+          <FilaCuenta
+            titulo="Correo por verificar"
+            icono={MailQuestionMark}
+            etiqueta={<Etiqueta variante="advertencia">Pendiente</Etiqueta>}
           >
-            Agregar un correo de recuperación
-          </Boton>
-        )
-      )}
+            <ConfirmarCodigo
+              key={estado.pendiente.venceEn}
+              pendiente={estado.pendiente}
+              alCompletar={completar}
+            />
+          </FilaCuenta>
+        )}
+        {(vigentes < MAXIMO_CORREOS_RECUPERACION || agregando) && (
+          <FilaCuenta
+            titulo="Agregar un correo"
+            icono={MailPlus}
+            detalle={
+              vigentes === 0
+                ? 'Todavía no tienes correos de recuperación.'
+                : 'Puedes registrar uno más.'
+            }
+            acciones={
+              !edicion && (
+                <Boton
+                  aria-label="Agregar un correo de recuperación"
+                  onClick={function () {
+                    editar(null);
+                  }}
+                >
+                  Agregar
+                </Boton>
+              )
+            }
+          >
+            {agregando && formulario}
+          </FilaCuenta>
+        )}
+      </TarjetaFilas>
     </>
   );
 }
 
-function ConsultaCorreos() {
+export function CorreosRecuperacion() {
   const consulta = useQuery({
     queryKey: clavesCorreosRecuperacion.estado,
     queryFn: obtenerCorreosRecuperacion,
@@ -344,20 +374,4 @@ function ConsultaCorreos() {
     );
   }
   return <ContenidoCorreos estado={consulta.data} />;
-}
-
-export function TarjetaCorreosRecuperacion({ className }: { className: string }) {
-  return (
-    <section aria-labelledby="titulo-recuperacion" className={className}>
-      <Heading level={2} id="titulo-recuperacion" className="text-cuerpo-destacado font-semibold">
-        Correos de recuperación
-      </Heading>
-      <p className="text-cuerpo text-texto">
-        Registra dos correos tuyos, distintos del de acceso. Cada uno podrá usarse{' '}
-        {HORAS_ESPERA_CORREO_RECUPERACION} horas después de verificarlo. También te avisaremos allí
-        de los cambios de seguridad de tu cuenta.
-      </p>
-      <ConsultaCorreos />
-    </section>
-  );
 }

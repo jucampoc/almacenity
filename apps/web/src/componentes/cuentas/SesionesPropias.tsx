@@ -13,14 +13,14 @@ import { AvisoExito } from '../AvisoExito';
 import { Etiqueta } from '../Etiqueta';
 import { MensajeError } from '../MensajeError';
 import { ErroresApi } from '../formulario/ErroresApi';
-import { TAMANO_ICONO } from '../iconos';
+import { FilaCuenta, TarjetaFilas } from './FilaCuenta';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { formatearFechaHora } from '../../utilidades/fechas';
 
 const DESCRIPCION_GENERICA = 'Navegador sin identificar';
 
-function TarjetaSesion({
+function FilaSesion({
   sesion,
   cerrando,
   alCerrar,
@@ -31,42 +31,38 @@ function TarjetaSesion({
 }) {
   const titulo = sesion.descripcion ?? DESCRIPCION_GENERICA;
   return (
-    <li className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
-      <div className="flex items-start gap-3">
-        <MonitorSmartphone
-          size={TAMANO_ICONO.nav}
-          className="mt-0.5 shrink-0 text-texto-suave"
-          aria-hidden="true"
-        />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-          <p className="text-cuerpo-destacado text-texto">{titulo}</p>
-          {sesion.actual && <Etiqueta variante="informacion">Esta sesión</Etiqueta>}
-        </div>
-      </div>
-      <dl className="grid grid-cols-1 gap-1 text-cuerpo-pequeno">
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-texto-suave">Inició:</dt>
-          <dd className="text-texto">{formatearFechaHora(sesion.creadaEn)}</dd>
-        </div>
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-texto-suave">Último uso:</dt>
-          <dd className="text-texto">{formatearFechaHora(sesion.ultimaActividadEn)}</dd>
-        </div>
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="text-texto-suave">Vence:</dt>
-          <dd className="text-texto">{formatearFechaHora(sesion.venceEn)}</dd>
-        </div>
-      </dl>
-      <Boton
-        disabled={cerrando}
-        onClick={alCerrar}
-        aria-label={`Cerrar la sesión de ${titulo}${sesion.actual ? ' (esta sesión)' : ''}`}
-        variante="texto"
-        icono={LogOut}
-        className="mt-auto -ml-3 self-start"
-      >
-        Cerrar
-      </Boton>
+    <li>
+      <FilaCuenta
+        titulo={titulo}
+        icono={MonitorSmartphone}
+        etiqueta={sesion.actual && <Etiqueta variante="informacion">Esta sesión</Etiqueta>}
+        detalle={
+          <dl className="flex flex-col gap-x-6 gap-y-1 text-cuerpo-pequeno @2xl:flex-row @2xl:flex-wrap">
+            <div className="flex flex-wrap gap-x-2">
+              <dt>Inició:</dt>
+              <dd className="text-texto">{formatearFechaHora(sesion.creadaEn)}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt>Último uso:</dt>
+              <dd className="text-texto">{formatearFechaHora(sesion.ultimaActividadEn)}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt>Vence:</dt>
+              <dd className="text-texto">{formatearFechaHora(sesion.venceEn)}</dd>
+            </div>
+          </dl>
+        }
+        acciones={
+          <Boton
+            disabled={cerrando}
+            onClick={alCerrar}
+            aria-label={`Cerrar la sesión de ${titulo}${sesion.actual ? ' (esta sesión)' : ''}`}
+            icono={LogOut}
+          >
+            Cerrar
+          </Boton>
+        }
+      />
     </li>
   );
 }
@@ -118,7 +114,10 @@ export function SesionesPropias() {
       />
     );
   } else {
-    const otras = consulta.data.filter(function (sesion) {
+    const sesiones = [...consulta.data].sort(function (una, otra) {
+      return Number(otra.actual) - Number(una.actual);
+    });
+    const otras = sesiones.filter(function (sesion) {
       return !sesion.actual;
     }).length;
     contenido = (
@@ -151,20 +150,22 @@ export function SesionesPropias() {
           />
         )}
         <ErroresApi error={cierre.error ?? cierreOtras.error} />
-        <ul className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
-          {consulta.data.map(function (sesion) {
-            return (
-              <TarjetaSesion
-                key={sesion.id}
-                sesion={sesion}
-                cerrando={cierre.isPending && cierre.variables.id === sesion.id}
-                alCerrar={function () {
-                  cierre.mutate(sesion);
-                }}
-              />
-            );
-          })}
-        </ul>
+        <TarjetaFilas>
+          <ul className="divide-y divide-borde">
+            {sesiones.map(function (sesion) {
+              return (
+                <FilaSesion
+                  key={sesion.id}
+                  sesion={sesion}
+                  cerrando={cierre.isPending && cierre.variables.id === sesion.id}
+                  alCerrar={function () {
+                    cierre.mutate(sesion);
+                  }}
+                />
+              );
+            })}
+          </ul>
+        </TarjetaFilas>
       </>
     );
   }

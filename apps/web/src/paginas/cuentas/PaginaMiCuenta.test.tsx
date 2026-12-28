@@ -56,19 +56,24 @@ describe('PaginaMiCuenta', function () {
     vi.unstubAllGlobals();
   });
 
-  it('reúne correo, contraseña, seguridad y sesiones en una sola vista, sin id repetidos', async function () {
+  it('ordena los apartados en una sola vista, con los formularios cerrados y sin id repetidos', async function () {
     preparar('dueno');
 
-    for (const nombre of [
-      'Correo de acceso',
-      'Cambiar contraseña',
-      'Correos de recuperación',
+    const apartados = await screen.findAllByRole('heading', { level: 2 });
+    expect(
+      apartados.map(function (apartado) {
+        return apartado.textContent;
+      }),
+    ).toEqual([
+      'Inicio de sesión',
       'Seguridad de la cuenta',
+      'Correos de recuperación',
       'Mis sesiones',
-    ]) {
-      expect(await screen.findByRole('region', { name: nombre })).toBeInTheDocument();
+    ]);
+    for (const nombre of ['Correo de acceso', 'Contraseña', 'Códigos de recuperación']) {
+      expect(await screen.findByRole('group', { name: nombre })).toBeInTheDocument();
     }
-    expect(await screen.findByText('Códigos de recuperación')).toBeInTheDocument();
+    expect(document.querySelectorAll('main form')).toHaveLength(0);
     const ids = [...document.querySelectorAll('[id]')].map(function (elemento) {
       return elemento.id;
     });
