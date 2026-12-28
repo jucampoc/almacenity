@@ -40,6 +40,7 @@ const TABLAS_CON_EMPRESA = [
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
   'solicitudes_invitacion',
+  'paginas_bienvenida',
   'direcciones_correo_empresa',
   'categorias',
   'cuartos',

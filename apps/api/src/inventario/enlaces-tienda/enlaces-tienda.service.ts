@@ -1,9 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { EnlacesTienda } from '@almacenity/tipos';
+import type { CambioSubdominioPropio, EnlacesTienda } from '@almacenity/tipos';
 import { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
 import { urlDeTienda } from '../../ventas/compra/reglas-compra';
+import { MENSAJE_ENLACES_SOLO_ADMINISTRADOR } from './administrador-empresa';
 import { EnlacesTiendaRepository } from './enlaces-tienda.repository';
+
+export const MENSAJE_DIRECCION_INVALIDA =
+  'Usa solo letras minúsculas, números y guiones, sin empezar ni terminar en guion. Algunos nombres, como www o app, están reservados.';
+export const MENSAJE_DIRECCION_OCUPADA = 'Esa dirección no está disponible. Prueba con otra.';
 
 @Injectable()
 export class EnlacesTiendaService {
@@ -29,5 +39,21 @@ export class EnlacesTiendaService {
       tienda: origen ? urlDeTienda(origen.origen, this.dominio, subdominio) : null,
       categorias,
     };
+  }
+
+  async cambiarSubdominio(usuarioId: number, valor: string): Promise<CambioSubdominioPropio> {
+    const subdominio = valor.normalize('NFC').trim().toLowerCase();
+    const resultado = await this.repositorio.cambiarSubdominio(usuarioId, subdominio);
+    switch (resultado) {
+      case 'cambiado':
+      case 'sin_cambios':
+        return { subdominio, cambiado: resultado === 'cambiado' };
+      case 'invalido':
+        throw new BadRequestException(MENSAJE_DIRECCION_INVALIDA);
+      case 'ocupado':
+        throw new ConflictException(MENSAJE_DIRECCION_OCUPADA);
+      default:
+        throw new ForbiddenException(MENSAJE_ENLACES_SOLO_ADMINISTRADOR);
+    }
   }
 }

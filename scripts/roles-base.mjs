@@ -53,6 +53,7 @@ export const FUNCIONES_APP = [
   'completar_recuperacion_cuenta(integer)',
   'condicion_correo_recuperacion(integer, text)',
   'empresas_con_archivos_por_eliminar()',
+  'cambiar_subdominio_propio(integer, text)',
 ];
 export const TABLAS_LECTURA_PLATAFORMA = [
   'empresas',

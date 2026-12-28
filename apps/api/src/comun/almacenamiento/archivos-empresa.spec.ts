@@ -39,6 +39,7 @@ describe('analizarClave', function () {
     [`empresas/1/productos/5/${UUID}.webp`, 1, 'productos', 5],
     [`empresas/2/productos/5/${UUID}-miniatura.webp`, 2, 'productos', 5],
     [`empresas/7/devoluciones/9/${UUID}.webp`, 7, 'devoluciones', 9],
+    [`empresas/7/logos/7/${UUID}.webp`, 7, 'logos', 7],
     [`productos/5/${UUID}.webp`, null, 'productos', 5],
     [`devoluciones/9/${UUID}.webp`, null, 'devoluciones', 9],
   ])('acepta %s', function (clave, empresaId, tipo, propietarioId) {
@@ -66,6 +67,7 @@ describe('analizarClave', function () {
     `empresas/1/productos/5/${UUID}.webp/extra`,
     `empresas/1/productos/5/.${UUID}.webp`,
     `empresas/1/devoluciones/5/${UUID}-miniatura.webp`,
+    `empresas/1/logos/1/${UUID}-miniatura.webp`,
     `empresas/1/facturas/5/${UUID}.webp`,
     `empresas/1/productos/5/${UUID}.webp.tmp`,
     'pruebas/limites-e2e.webp',

@@ -44,7 +44,7 @@ export class ServidorArchivos {
       siguiente();
       return;
     }
-    if (analizada.empresaId === null) {
+    if (analizada.empresaId === null || analizada.tipo === 'logos') {
       this.enviar(analizada.clave, CACHE_PUBLICO, peticion, respuesta, siguiente);
       return;
     }

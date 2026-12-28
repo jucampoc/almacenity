@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import type {
   Categoria,
+  PaginaBienvenidaPublica,
   PaginaCatalogo,
   ProductoCatalogoDetalle,
   VarianteCarrito,
@@ -11,6 +12,7 @@ import { EmpresaPublicaGuard } from '../../comun/empresa-publica/empresa-publica
 import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica.repository';
 import { LimitePublico } from '../../comun/limites/limites';
 import { VALIDAR_ID } from '../../comun/validacion/validar-id';
+import { BienvenidaService } from '../bienvenida/bienvenida.service';
 import { ListarCatalogoDto } from '../dto/listar-catalogo.dto';
 import { ListarVariantesCarritoDto } from '../dto/listar-variantes-carrito.dto';
 import { CatalogoService } from './catalogo.service';
@@ -20,7 +22,15 @@ import { CatalogoService } from './catalogo.service';
 @UseGuards(EmpresaPublicaGuard)
 @Controller('catalogo')
 export class CatalogoController {
-  constructor(private readonly servicio: CatalogoService) {}
+  constructor(
+    private readonly servicio: CatalogoService,
+    private readonly bienvenida: BienvenidaService,
+  ) {}
+
+  @Get('bienvenida')
+  obtenerBienvenida(@EmpresaDelHost() empresa: EmpresaPublica): Promise<PaginaBienvenidaPublica> {
+    return this.bienvenida.publica(empresa.id);
+  }
 
   @Get('categorias')
   listarCategorias(@EmpresaDelHost() empresa: EmpresaPublica): Promise<Categoria[]> {

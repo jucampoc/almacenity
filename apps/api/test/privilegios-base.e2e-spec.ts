@@ -31,6 +31,7 @@ const TABLAS_APP = [
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
   'solicitudes_invitacion',
+  'paginas_bienvenida',
   'categorias',
   'cuartos',
   'ubicaciones',

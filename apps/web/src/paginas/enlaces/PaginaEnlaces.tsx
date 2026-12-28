@@ -1,14 +1,16 @@
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
-import { Globe, Store, Tags } from 'lucide-react';
+import { PanelTop, Store, Tags } from 'lucide-react';
 import { useState } from 'react';
-import type { Categoria, EnlacesTienda } from '@almacenity/tipos';
+import { RUTA_BIENVENIDA, type Categoria, type EnlacesTienda } from '@almacenity/tipos';
 import { clavesEnlaces, obtenerEnlacesTienda } from '../../api/enlaces';
 import { Aviso } from '../../componentes/Aviso';
 import { FilaCuenta, TarjetaFilas } from '../../componentes/cuentas/FilaCuenta';
 import { SeccionCuenta } from '../../componentes/cuentas/SeccionCuenta';
+import { DireccionEmpresa } from '../../componentes/enlaces/DireccionEmpresa';
 import { FilaEnlace } from '../../componentes/enlaces/FilaEnlace';
 import { CampoSelector } from '../../componentes/formulario/CampoSelector';
+import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { MensajeError } from '../../componentes/MensajeError';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
@@ -75,6 +77,11 @@ function EnlacesPorCategoria({ tienda, subdominio, categorias }: PropiedadesCate
 }
 
 function ContenidoEnlaces({ subdominio, tienda, categorias }: EnlacesTienda) {
+  const personalizar = (
+    <EnlaceBoton to="/enlaces/bienvenida" variante="principal">
+      Personalizar
+    </EnlaceBoton>
+  );
   return (
     <>
       {tienda ? (
@@ -106,15 +113,30 @@ function ContenidoEnlaces({ subdominio, tienda, categorias }: EnlacesTienda) {
         </Aviso>
       )}
       <SeccionCuenta
+        titulo="Página de bienvenida"
+        descripcion="Reúne tu logo, tu catálogo y tus redes en una sola página para compartir."
+      >
+        <TarjetaFilas>
+          {tienda ? (
+            <FilaEnlace
+              titulo="Página de bienvenida"
+              descripcion="Ideal para el perfil de tus redes sociales."
+              icono={PanelTop}
+              url={new URL(RUTA_BIENVENIDA, tienda).href}
+              archivoQr={`qr-${subdominio}-bienvenida`}
+              accion={personalizar}
+            />
+          ) : (
+            <FilaCuenta titulo="Página de bienvenida" icono={PanelTop} acciones={personalizar} />
+          )}
+        </TarjetaFilas>
+      </SeccionCuenta>
+      <SeccionCuenta
         titulo="Dominio"
         descripcion="La dirección propia de tu empresa. Todas sus páginas públicas cuelgan de ella."
       >
         <TarjetaFilas>
-          <FilaCuenta
-            titulo={tienda ? new URL(tienda).host : subdominio}
-            icono={Globe}
-            detalle="Para cambiarla, escribe al soporte de Almacenity. Al cambiarla dejan de funcionar los enlaces y los códigos QR que ya compartiste."
-          />
+          <DireccionEmpresa subdominio={subdominio} tienda={tienda} />
         </TarjetaFilas>
       </SeccionCuenta>
     </>

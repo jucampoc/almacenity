@@ -1,13 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EnlacesTienda } from '@almacenity/tipos';
-import { obtenerEnlacesTienda } from '../../api/enlaces';
+import { ErrorApi } from '../../api/cliente';
+import { cambiarSubdominioPropio, obtenerEnlacesTienda } from '../../api/enlaces';
 import { renderizarComo } from '../../pruebas/catalogo';
 import type { RolDePrueba } from '../../pruebas/sesion';
 
 vi.mock('../../api/enlaces', async function (importarOriginal) {
   const original = await importarOriginal<typeof import('../../api/enlaces')>();
-  return { ...original, obtenerEnlacesTienda: vi.fn() };
+  return { ...original, cambiarSubdominioPropio: vi.fn(), obtenerEnlacesTienda: vi.fn() };
 });
 
 const ENLACES: EnlacesTienda = {
@@ -98,6 +99,51 @@ describe('PaginaEnlaces', function () {
     await usuario.click(within(catalogo).getByRole('button', { name: 'Descargar QR' }));
 
     expect(descargas).toEqual(['qr-supertoys-catalogo.png']);
+  });
+
+  it('ofrece el enlace de la página de bienvenida y el camino para personalizarla', async function () {
+    abrir();
+
+    const fila = await screen.findByRole('group', { name: 'Página de bienvenida' });
+    expect(within(fila).getByRole('link', { name: 'Personalizar' })).toHaveAttribute(
+      'href',
+      '/enlaces/bienvenida',
+    );
+    expect(
+      within(fila).getByRole('link', { name: 'https://supertoys.almacenity.com/bienvenida' }),
+    ).toBeInTheDocument();
+  });
+
+  it('cambia la dirección después de advertir y conserva el formulario si se rechaza', async function () {
+    const usuario = userEvent.setup();
+    abrir();
+    const fila = await screen.findByRole('group', { name: 'supertoys.almacenity.com' });
+
+    await usuario.click(within(fila).getByRole('button', { name: 'Cambiar' }));
+    expect(
+      within(fila).getByText('Los enlaces que ya compartiste dejarán de abrir'),
+    ).toBeInTheDocument();
+    await usuario.type(within(fila).getByLabelText(/Dirección nueva/), 'Toys');
+    expect(within(fila).getByText('toys.almacenity.com')).toBeInTheDocument();
+
+    vi.mocked(cambiarSubdominioPropio).mockRejectedValueOnce(new ErrorApi(409, ['No disponible']));
+    await usuario.click(within(fila).getByRole('button', { name: 'Cambiar dirección' }));
+    expect(await within(fila).findByText('No disponible')).toBeInTheDocument();
+
+    vi.mocked(cambiarSubdominioPropio).mockResolvedValueOnce({
+      subdominio: 'toys',
+      cambiado: true,
+    });
+    vi.mocked(obtenerEnlacesTienda).mockResolvedValue({
+      ...ENLACES,
+      subdominio: 'toys',
+      tienda: 'https://toys.almacenity.com',
+    });
+    await usuario.click(within(fila).getByRole('button', { name: 'Cambiar dirección' }));
+
+    const nueva = await screen.findByRole('group', { name: 'toys.almacenity.com' });
+    expect(await within(nueva).findByText(/La dirección cambió/)).toBeInTheDocument();
+    expect(vi.mocked(cambiarSubdominioPropio).mock.calls[1][0]).toBe('toys');
   });
 
   it('sin dominio público no ofrece enlaces', async function () {

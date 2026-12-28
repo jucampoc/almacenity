@@ -17,6 +17,14 @@ export class EnlacesTiendaRepository {
     return empresa.subdominio;
   }
 
+  async cambiarSubdominio(usuarioId: number, subdominio: string): Promise<string | null> {
+    const [fila] = await this.prisma.enEmpresa(function (tx) {
+      return tx.$queryRaw<{ resultado: string | null }[]>`
+        SELECT public.cambiar_subdominio_propio(${usuarioId}::int, ${subdominio}) AS resultado`;
+    });
+    return fila.resultado;
+  }
+
   categoriasPublicadas(ahora: Date): Promise<Categoria[]> {
     return this.prisma.enEmpresa(function (tx) {
       return tx.categoria.findMany({

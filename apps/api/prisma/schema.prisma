@@ -324,6 +324,7 @@ model Empresa {
   cambiosCorreoContacto   CambioCorreoContacto[]
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
+  paginaBienvenida        PaginaBienvenida?
 
   @@map("empresas")
 }
@@ -395,17 +396,34 @@ model CodigoEmpresa {
 model CambioSubdominioEmpresa {
   id         Int      @id @default(autoincrement())
   empresaId  Int      @map("empresa_id")
-  operadorId Int      @map("operador_id")
+  operadorId Int?     @map("operador_id")
+  usuarioId  Int?     @map("usuario_id")
   anterior   String
   nuevo      String
   creadoEn   DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
 
-  empresa  Empresa            @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  operador OperadorPlataforma @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  empresa  Empresa             @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operador OperadorPlataforma? @relation(fields: [operadorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  usuario  Usuario?            @relation(fields: [empresaId, usuarioId], references: [empresaId, id], onDelete: Restrict, onUpdate: Restrict, map: "cambios_subdominio_empresa_usuario_id_fkey")
 
   @@index([empresaId])
   @@index([operadorId])
+  @@index([empresaId, usuarioId])
   @@map("cambios_subdominio_empresa")
+}
+
+model PaginaBienvenida {
+  empresaId       Int      @id @map("empresa_id")
+  color           String
+  mostrarCatalogo Boolean  @default(true) @map("mostrar_catalogo")
+  enlaces         Json     @default("[]")
+  logoUrl         String?  @map("logo_url")
+  creadoEn        DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@map("paginas_bienvenida")
 }
 
 model VerificacionCorreoOperador {
@@ -562,6 +580,7 @@ model Usuario {
   reembolsosEntregados          ReembolsoPago[]               @relation("ReembolsoEntregadoPor")
   reembolsosRegistrados         ReembolsoPago[]               @relation("ReembolsoRegistradoPor")
   cambiosEstadoClientes         ClienteEstadoHistorial[]
+  cambiosSubdominio             CambioSubdominioEmpresa[]
   enlacesCuenta                 EnlaceCuenta[]
   sesionesCuenta                SesionCuenta[]
   mfaTotp                       MfaTotpCuenta[]

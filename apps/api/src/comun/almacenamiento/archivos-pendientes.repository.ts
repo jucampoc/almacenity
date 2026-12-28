@@ -51,7 +51,10 @@ export class ArchivosPendientesRepository {
                 AND ${prefijo}::text || a.clave IN (f.url, f.url_miniatura))
             OR EXISTS (
               SELECT 1 FROM devolucion_fotos d
-              WHERE d.empresa_id = ${empresaId} AND ${prefijo}::text || a.clave = d.url))`;
+              WHERE d.empresa_id = ${empresaId} AND ${prefijo}::text || a.clave = d.url)
+            OR EXISTS (
+              SELECT 1 FROM paginas_bienvenida b
+              WHERE b.empresa_id = ${empresaId} AND ${prefijo}::text || a.clave = b.logo_url))`;
       return tx.$queryRaw<{ clave: string }[]>`
         UPDATE archivos_por_eliminar a
         SET intentos = a.intentos + 1,

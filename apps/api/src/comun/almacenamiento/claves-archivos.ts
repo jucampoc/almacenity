@@ -2,7 +2,7 @@ import { EMPRESA_INICIAL_ID } from '../contexto/contexto-peticion';
 
 export const MAXIMO_ID_ARCHIVO = 2147483647;
 
-export type TipoArchivo = 'productos' | 'devoluciones';
+export type TipoArchivo = 'productos' | 'devoluciones' | 'logos';
 
 export interface ClaveArchivo {
   clave: string;
@@ -15,12 +15,12 @@ export interface ClaveArchivo {
 const ID = '[1-9][0-9]{0,9}';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const PATRON_CLAVE_EMPRESA = new RegExp(
-  `^empresas/(${ID})/(productos|devoluciones)/(${ID})/(${UUID}(?:-miniatura)?\\.webp)$`,
+  `^empresas/(${ID})/(productos|devoluciones|logos)/(${ID})/(${UUID}(?:-miniatura)?\\.webp)$`,
 );
 const PATRON_CLAVE_ANTIGUA = new RegExp(
   `^(productos|devoluciones)/(${ID})/(${UUID}(?:-miniatura)?\\.webp)$`,
 );
-const PATRON_ARCHIVO_DEVOLUCION = new RegExp(`^${UUID}\\.webp$`);
+const PATRON_ARCHIVO_UNICO = new RegExp(`^${UUID}\\.webp$`);
 
 function idValido(texto: string): number | null {
   const valor = Number(texto);
@@ -39,7 +39,7 @@ function armar(
   if ((empresaTexto !== null && empresaId === null) || propietarioId === null) {
     return null;
   }
-  if (tipo === 'devoluciones' && !PATRON_ARCHIVO_DEVOLUCION.test(archivo)) {
+  if (tipo !== 'productos' && !PATRON_ARCHIVO_UNICO.test(archivo)) {
     return null;
   }
   return { clave, empresaId, tipo: tipo as TipoArchivo, propietarioId, archivo };

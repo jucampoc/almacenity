@@ -1,6 +1,6 @@
 import { Copy, Download, QrCode, Share2, type LucideIcon } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Aviso } from '../Aviso';
 import { AvisoExito } from '../AvisoExito';
 import { FilaCuenta } from '../cuentas/FilaCuenta';
@@ -15,9 +15,17 @@ interface PropiedadesFilaEnlace {
   icono: LucideIcon;
   url: string;
   archivoQr: string;
+  accion?: ReactNode;
 }
 
-export function FilaEnlace({ titulo, descripcion, icono, url, archivoQr }: PropiedadesFilaEnlace) {
+export function FilaEnlace({
+  titulo,
+  descripcion,
+  icono,
+  url,
+  archivoQr,
+  accion,
+}: PropiedadesFilaEnlace) {
   const [copia, asignarCopia] = useState<'copiado' | 'manual' | null>(null);
   const [conQr, asignarConQr] = useState(false);
   const codigo = useRef<HTMLCanvasElement>(null);
@@ -68,6 +76,7 @@ export function FilaEnlace({ titulo, descripcion, icono, url, archivoQr }: Propi
       }
       acciones={
         <>
+          {accion}
           <Boton
             icono={Copy}
             onClick={function () {

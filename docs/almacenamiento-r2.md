@@ -33,6 +33,7 @@ Código en `apps/api/src/comun/almacenamiento/`: `almacenamiento.module.ts` (eli
   - antes de subir un archivo se anota su clave; al guardar la foto, un trigger la retira;
   - al borrar una foto, un trigger anota sus claves en la misma transacción y la API las retira cuando el objeto se borró;
   - cada 5 minutos, `LimpiezaArchivosService` borra los que siguen pendientes (una hora después en una subida sin terminar, dos minutos en un borrado) y reintenta con esperas crecientes de hasta un día. Antes de borrar comprueba que ninguna foto los use.
+- **Logos.** El logo de la página de bienvenida (`empresas/{id}/logos/…`, uno por empresa y de máximo 512 px) tampoco se suma. Al cambiarlo o quitarlo, el anterior pasa a `archivos_por_eliminar`.
 - **Fotos sin tamaño.** Las anteriores a la columna `bytes` suman cero y el panel las cuenta aparte.
 - **Consulta.** `GET /api/plataforma/almacenamiento`, con `plataforma.empresas.ver`, y la página `/plataforma/almacenamiento`. Solo devuelve totales por empresa. No bloquea subidas.
 - **Unidades.** 1 GB son 1.000.000.000 de bytes, como en los límites de los planes.

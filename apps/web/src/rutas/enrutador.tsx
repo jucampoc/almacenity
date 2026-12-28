@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import {
   RUTA_ACTIVAR_CUENTA,
+  RUTA_BIENVENIDA,
   RUTA_COMPRA_CENTRAL,
   RUTA_CONFIRMAR_REGISTRO,
   RUTA_COMPLETAR_RECUPERACION,
@@ -121,10 +122,16 @@ async function cargarPlanes() {
   return { Component: PaginaPlanes };
 }
 
+async function cargarBienvenida() {
+  const { PaginaBienvenida } = await import('../paginas/enlaces/PaginaBienvenida');
+  return { Component: PaginaBienvenida };
+}
+
 export const rutas: RouteObject[] = [
   { path: '/', Component: RaizPublica },
   { path: RUTA_PORTADA, lazy: cargarPortada, HydrateFallback: IndicadorCarga },
   { path: RUTA_PLANES, lazy: cargarPlanes, HydrateFallback: IndicadorCarga },
+  { path: RUTA_BIENVENIDA, lazy: cargarBienvenida, HydrateFallback: IndicadorCarga },
   { path: RUTA_INICIAR_SESION, Component: PaginaIniciarSesion },
   { path: RUTA_COMPRA_CENTRAL, Component: PaginaComprar },
   { path: RUTA_CONFIRMAR_REGISTRO, Component: PaginaConfirmarRegistro },

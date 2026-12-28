@@ -4,6 +4,7 @@ import sharp from 'sharp';
 const FORMATOS_ADMITIDOS = ['jpeg', 'png', 'webp'];
 const LADO_MAXIMO = 1200;
 const LADO_MINIATURA = 300;
+const LADO_LOGO = 512;
 const CALIDAD_IMAGEN = 80;
 const CALIDAD_MINIATURA = 75;
 
@@ -31,6 +32,11 @@ export class ProcesadorImagenes {
       redimensionar(contenido, LADO_MINIATURA, CALIDAD_MINIATURA),
     ]);
     return { imagen, miniatura };
+  }
+
+  async procesarLogo(contenido: Buffer): Promise<Buffer> {
+    await this.validar(contenido);
+    return redimensionar(contenido, LADO_LOGO, CALIDAD_IMAGEN);
   }
 
   private async validar(contenido: Buffer): Promise<void> {

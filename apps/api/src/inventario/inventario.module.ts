@@ -4,6 +4,9 @@ import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
 import { OrigenCentralService } from '../seguridad/sesiones/origen-central.service';
 import { AlertasStockRepository } from './alertas/alertas-stock.repository';
 import { AlertasStockService } from './alertas/alertas-stock.service';
+import { BienvenidaController } from './bienvenida/bienvenida.controller';
+import { BienvenidaRepository } from './bienvenida/bienvenida.repository';
+import { BienvenidaService } from './bienvenida/bienvenida.service';
 import { CatalogoController } from './catalogo/catalogo.controller';
 import { CatalogoRepository } from './catalogo/catalogo.repository';
 import { CatalogoService } from './catalogo/catalogo.service';
@@ -21,7 +24,12 @@ import { InventarioService } from './inventario.service';
 
 @Module({
   imports: [EmpresaPublicaModule],
-  controllers: [InventarioController, CatalogoController, EnlacesTiendaController],
+  controllers: [
+    InventarioController,
+    CatalogoController,
+    EnlacesTiendaController,
+    BienvenidaController,
+  ],
   providers: [
     InventarioService,
     InventarioRepository,
@@ -37,6 +45,8 @@ import { InventarioService } from './inventario.service';
     CatalogoRepository,
     EnlacesTiendaService,
     EnlacesTiendaRepository,
+    BienvenidaService,
+    BienvenidaRepository,
     OrigenCentralService,
   ],
   exports: [InventarioService, MovimientosService, ReservasService, CatalogoService],
