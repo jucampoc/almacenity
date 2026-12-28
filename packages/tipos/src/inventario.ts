@@ -5,6 +5,12 @@ export interface Categoria {
   nombre: string;
 }
 
+export interface EnlacesTienda {
+  subdominio: string;
+  tienda: string | null;
+  categorias: Categoria[];
+}
+
 export interface CategoriaConConteo extends Categoria {
   productos: number;
   productosActivos: number;

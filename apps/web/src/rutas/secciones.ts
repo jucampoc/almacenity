@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Contact,
   FileText,
+  Link2,
   MapPin,
   PackageOpen,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
 } from '../paginas/cobros/PaginaCobros';
 import { VISTAS_COBROS, VISTAS_RETIRADAS_COBROS } from '../paginas/cobros/vistas';
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
+import { PaginaEnlaces } from '../paginas/enlaces/PaginaEnlaces';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
@@ -337,6 +339,16 @@ export const SECCIONES: Seccion[] = [
       { ruta: 'nuevo', elemento: createElement(PaginaInvitarEmpleado) },
       { ruta: ':id', elemento: createElement(PaginaEditarEmpleado) },
     ],
+  },
+  {
+    ruta: '/enlaces',
+    grupo: 'administracion',
+    etiqueta: 'Enlaces y dominio',
+    etiquetaCorta: 'Enlaces',
+    icono: Link2,
+    soloClase: 'dueno',
+    permisos: ['usuarios.gestionar'],
+    paginas: [{ elemento: createElement(PaginaEnlaces) }],
   },
   {
     ruta: '/auditoria',

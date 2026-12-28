@@ -59,6 +59,7 @@ describe('seccionesVisibles con los permisos por defecto', function () {
         '/reportes',
         '/usuarios',
         '/clientes',
+        '/enlaces',
         '/auditoria',
       ],
     ],

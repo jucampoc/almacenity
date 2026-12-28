@@ -38,6 +38,7 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/inventario/alertas-stock/resumen': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/categorias': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/cuartos': { caso: 'aislamiento-inventario.e2e-spec.ts' },
+  'GET /api/inventario/enlaces-tienda': { caso: 'empresas-publicas.e2e-spec.ts' },
   'GET /api/inventario/productos': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/productos/:id': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/productos/:id/movimientos': { caso: 'aislamiento-inventario.e2e-spec.ts' },

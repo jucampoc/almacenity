@@ -3,7 +3,7 @@ import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { PaginaCatalogo } from '@almacenity/tipos';
+import type { EnlacesTienda, PaginaCatalogo } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
@@ -15,7 +15,7 @@ import {
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
+import { DOMINIO_E2E, HOST_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario } from './propietario';
 
 const DOMINIO = DOMINIO_E2E;
@@ -153,6 +153,26 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
 
       expect(desdeA.body).toEqual([]);
       expect(desdeB.body).toEqual([expect.objectContaining({ codigo: semilla.productoCodigo })]);
+    });
+
+    it('cada Administrador recibe solo los enlaces de su empresa', async function () {
+      const a = (await privada('/inventario/enlaces-tienda', tokenA, HOST_CENTRAL_E2E).expect(200))
+        .body as EnlacesTienda;
+      const b = (await privada('/inventario/enlaces-tienda', tokenB, HOST_CENTRAL_E2E).expect(200))
+        .body as EnlacesTienda;
+
+      expect(a.tienda).toBe(`https://${HOST_A}`);
+      expect(b).toEqual({
+        subdominio: EMPRESA_B.identificador,
+        tienda: `https://${HOST_B}`,
+        categorias: [{ id: semilla.categoriaId, nombre: expect.any(String) as string }],
+      });
+      expect(
+        a.categorias.some(function (categoria) {
+          return categoria.id === semilla.categoriaId;
+        }),
+      ).toBe(false);
+      await publica('/inventario/enlaces-tienda', HOST_A).expect(401);
     });
 
     it('sin subdominio, el desarrollo local usa la empresa configurada en EMPRESA_PUBLICA_LOCAL', async function () {

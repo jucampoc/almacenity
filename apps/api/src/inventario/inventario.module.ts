@@ -1,11 +1,15 @@
 import { Module } from '@nestjs/common';
 import { EmpresaPublicaModule } from '../comun/empresa-publica/empresa-publica.module';
 import { ProcesadorImagenes } from '../comun/imagenes/procesador-imagenes';
+import { OrigenCentralService } from '../seguridad/sesiones/origen-central.service';
 import { AlertasStockRepository } from './alertas/alertas-stock.repository';
 import { AlertasStockService } from './alertas/alertas-stock.service';
 import { CatalogoController } from './catalogo/catalogo.controller';
 import { CatalogoRepository } from './catalogo/catalogo.repository';
 import { CatalogoService } from './catalogo/catalogo.service';
+import { EnlacesTiendaController } from './enlaces-tienda/enlaces-tienda.controller';
+import { EnlacesTiendaRepository } from './enlaces-tienda/enlaces-tienda.repository';
+import { EnlacesTiendaService } from './enlaces-tienda/enlaces-tienda.service';
 import { FotosProductoService } from './fotos-producto.service';
 import { MovimientosRepository } from './movimientos/movimientos.repository';
 import { MovimientosService } from './movimientos/movimientos.service';
@@ -17,7 +21,7 @@ import { InventarioService } from './inventario.service';
 
 @Module({
   imports: [EmpresaPublicaModule],
-  controllers: [InventarioController, CatalogoController],
+  controllers: [InventarioController, CatalogoController, EnlacesTiendaController],
   providers: [
     InventarioService,
     InventarioRepository,
@@ -31,6 +35,9 @@ import { InventarioService } from './inventario.service';
     AlertasStockRepository,
     CatalogoService,
     CatalogoRepository,
+    EnlacesTiendaService,
+    EnlacesTiendaRepository,
+    OrigenCentralService,
   ],
   exports: [InventarioService, MovimientosService, ReservasService, CatalogoService],
 })

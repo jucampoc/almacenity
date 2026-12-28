@@ -327,7 +327,7 @@ Con `NODE_ENV=production`, la API sirve también la web compilada (`apps/api/src
 - No hay `railway.json`: Railway lo declaró obsoleto y solo lo admite hasta el 2027-01-01. Los valores se escriben en el panel.
 - [ ] `CONFIAR_PROXY`: la documentación consultada no publica las direcciones de su proxy. Averiguarlas antes de abrir el servicio. Con `0`, todas las personas compartirían la IP del proxy y, con ella, los límites por IP.
 - [ ] Con `ALMACENAMIENTO=local` hace falta un volumen persistente. Sin él, las fotos se pierden en cada despliegue.
-- [ ] Asociar al mismo servicio el dominio de `CENTRAL_ORIGEN` y los de las tiendas.
+- [ ] Asociar al mismo servicio el dominio de `CENTRAL_ORIGEN` y los de las tiendas. Para las tiendas sirve un solo dominio comodín, `*.` seguido de `DOMINIO_PUBLICO`: Railway lo admite, pide dos registros CNAME y un TXT, y emite el certificado. Limita los dominios por servicio (2 en Hobby; 20 en Pro, ampliables si se piden), así que un dominio por tienda no escala. Documentación consultada el 2026-12-28, sin probar.
 
 ### Migraciones pendientes
 
