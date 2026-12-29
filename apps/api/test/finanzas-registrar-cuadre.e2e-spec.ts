@@ -19,7 +19,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cuadre-1';
 const PREFIJO_TELEFONO = '3990023';
 const RUTA = '/api/finanzas/cuadres';
@@ -38,7 +37,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
   let repartidor: { id: number; token: string };
   const pedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -59,7 +58,7 @@ describe('Registro de cuadres de efectivo eliminado (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   async function crearFactura(estado: 'pendiente' | 'anulada' = 'pendiente') {

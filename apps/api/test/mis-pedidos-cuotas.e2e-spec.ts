@@ -11,7 +11,6 @@ import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/ventas/mis-pedidos';
 const TELEFONO_AJENO = '3990088001';
 const NOTA_PRIVADA = 'Nota privada del cobro';

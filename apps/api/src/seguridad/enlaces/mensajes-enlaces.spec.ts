@@ -12,6 +12,7 @@ describe('Mensajes y vigencias de los enlaces de cuenta', function () {
       restablecimiento_contrasena: HORA,
       registro_cliente: HORA / 2,
       cambio_correo: HORA,
+      recuperacion_cuenta: HORA,
     });
   });
 

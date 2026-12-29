@@ -11,9 +11,7 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
-  HOST_EMPRESA_B,
   borrarExcepcionesDeFacturas,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
@@ -21,10 +19,9 @@ import {
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-finanzas.e2e-spec.ts';
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TABLAS_FINANZAS = [
   'pedidos',
   'facturas',
@@ -64,7 +61,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
     return request(app.getHttpServer())
       [metodo](`/api/finanzas${ruta}`)
       .set('Authorization', `Bearer ${tokens[rol]}`)
-      .set('Host', hostDeToken(tokens[rol]));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -411,7 +408,7 @@ describe('Aislamiento de finanzas, cobros y excepciones entre empresas (e2e)', f
       const pago = await request(app.getHttpServer())
         .post(`/api/finanzas/facturas/${facturaCobrableB}/pagos`)
         .set('Authorization', `Bearer ${token}`)
-        .set('Host', hostDeToken(token))
+        .set('Host', HOST_CENTRAL_E2E)
         .send({ monto: 1000, medio: 'efectivo', claveIdempotencia: clave });
 
       expect(pago.status).toBe(201);

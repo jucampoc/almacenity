@@ -27,7 +27,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-despacho-1';
 const PREFIJO_TELEFONO = '3990017';
 const RUTA = '/api/ventas/entregas/despacho';
@@ -54,7 +53,7 @@ describe('Despacho de entregas (e2e)', function () {
   let varianteAzul: number;
   const pedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -130,7 +129,7 @@ describe('Despacho de entregas (e2e)', function () {
     return {
       id: usuario.id,
       nombre: usuario.nombre,
-      token: activo ? await entrar(telefono, CONTRASENA_PRUEBA) : '',
+      token: activo ? await entrar(telefono) : '',
     };
   }
 

@@ -114,6 +114,26 @@ export async function borrarEmpresasDePrueba(empresas: number[]): Promise<void> 
       ids,
     );
     await borrarConTriggerApagado(cliente, 'roles_historial', 'roles_historial_inmutable', ids);
+    await cliente.query('ALTER TABLE aprobaciones_recuperacion_operador DISABLE TRIGGER USER');
+    await cliente.query(
+      `DELETE FROM aprobaciones_recuperacion_operador WHERE revision_id IN
+         (SELECT id FROM revisiones_recuperacion_operador WHERE empresa_id = ANY($1::int[]))`,
+      [ids],
+    );
+    await cliente.query('ALTER TABLE aprobaciones_recuperacion_operador ENABLE TRIGGER USER');
+    await borrarConTriggerApagado(
+      cliente,
+      'revisiones_recuperacion_operador',
+      'revisiones_recuperacion_operador_inmutables',
+      ids,
+    );
+    await borrarConTriggerApagado(
+      cliente,
+      'recuperaciones_cuenta',
+      'recuperaciones_cuenta_reglas',
+      ids,
+    );
+    await borrarConTriggerApagado(cliente, 'dominios_empresa', 'dominios_empresa_reglas', ids);
     await cliente.query('DELETE FROM rol_permisos WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM enlaces_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);
     await cliente.query('DELETE FROM sesiones_cuenta WHERE empresa_id = ANY($1::int[])', [ids]);

@@ -25,9 +25,6 @@ const TABLAS_APP = [
   'vinculos_google_cuenta',
   'intentos_google_cuenta',
   'aceptaciones_cuenta',
-  'migraciones_cuentas',
-  'migraciones_cuentas_detalle',
-  'comprobaciones_migracion_cuentas',
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
   'solicitudes_invitacion',
@@ -356,6 +353,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
             'avisos_suscripcion',
             'terminaciones_suscripcion',
             'pruebas_correo_cobros',
+            'revisiones_recuperacion_operador',
+            'aprobaciones_recuperacion_operador',
+            'dominios_empresa',
           ],
         ],
       );
@@ -382,7 +382,10 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                                  'rechazos_accion_soporte_id_seq', 'planes_id_seq',
                                  'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
                                  'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq',
-                                 'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq')`,
+                                 'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq',
+                                 'revisiones_recuperacion_operador_id_seq',
+                                 'aprobaciones_recuperacion_operador_id_seq',
+                                 'dominios_empresa_id_seq')`,
       );
       const secuenciaOperadores = await cliente.query<{
         secuencia: string;
@@ -408,7 +411,10 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                            'rechazos_accion_soporte_id_seq', 'planes_id_seq',
                            'suscripciones_id_seq', 'cobros_suscripcion_id_seq',
                            'saldos_suscripcion_id_seq', 'avisos_suscripcion_id_seq',
-                           'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq']) AS s`,
+                           'terminaciones_suscripcion_id_seq', 'pruebas_correo_cobros_id_seq',
+                           'revisiones_recuperacion_operador_id_seq',
+                           'aprobaciones_recuperacion_operador_id_seq',
+                           'dominios_empresa_id_seq']) AS s`,
       );
       const columnas = await cliente.query<{ total: number }>(
         `SELECT count(*)::int AS "total"
@@ -436,7 +442,10 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
                               'cobros_suscripcion'::regclass,
                               'saldos_suscripcion'::regclass, 'avisos_suscripcion'::regclass,
                               'terminaciones_suscripcion'::regclass,
-                              'pruebas_correo_cobros'::regclass)
+                              'pruebas_correo_cobros'::regclass,
+                              'revisiones_recuperacion_operador'::regclass,
+                              'aprobaciones_recuperacion_operador'::regclass,
+                              'dominios_empresa'::regclass)
            AND t.attnum > 0
            AND (has_column_privilege(t.attrelid, t.attnum, 'SELECT')
              OR has_column_privilege(t.attrelid, t.attnum, 'INSERT')
@@ -515,6 +524,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         'avisos_suscripcion',
         'terminaciones_suscripcion',
         'pruebas_correo_cobros',
+        'revisiones_recuperacion_operador',
+        'aprobaciones_recuperacion_operador',
+        'dominios_empresa',
       ].map(function (tabla) {
         return {
           tabla,
@@ -606,6 +618,19 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         actualizar: false,
       },
       { secuencia: 'pruebas_correo_cobros_id_seq', uso: false, leer: false, actualizar: false },
+      {
+        secuencia: 'revisiones_recuperacion_operador_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
+      {
+        secuencia: 'aprobaciones_recuperacion_operador_id_seq',
+        uso: false,
+        leer: false,
+        actualizar: false,
+      },
+      { secuencia: 'dominios_empresa_id_seq', uso: false, leer: false, actualizar: false },
     ]);
     expect(privilegios.columnasTokens).toBe(0);
   });
@@ -803,6 +828,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'anular_terminacion_suscripcion(text,integer,integer,text)',
           'aprobar_correccion_vinculo_operador(text,integer,text,text)',
           'aprobar_reclamo_operador(text,integer,integer,text,text)',
+          'aprobar_recuperacion_operador(text,integer,text,text,text)',
           'asignar_codigo_empresa(text,integer,text)',
           'avisos_correccion_operador(text,integer)',
           'avisos_en_revision_operador(text,text,text,integer,integer)',
@@ -825,8 +851,11 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'consultar_rechazos_telefono_operador(text,integer,integer,integer)',
           'consultar_reclamo_operador(text,integer)',
           'consultar_reclamos_operador(text,text,integer,integer)',
+          'consultar_recuperacion_operador(text,integer)',
+          'consultar_recuperaciones_operador(text,text,integer,integer)',
           'consultar_solicitudes_separacion_operador(text,integer,text,integer,integer)',
           'consumir_verificacion_correo_operador(text)',
+          'consumo_almacenamiento_operador(text)',
           'contar_limite_operacion(text,integer)',
           'contar_limite_versionado(text,integer,text)',
           'convertir_suspension_manual(text,integer,text,integer,text)',
@@ -834,9 +863,13 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'crear_desafio_webauthn_operador(text,text,text)',
           'crear_empresa(text,text,text,text)',
           'crear_sesion_operador(integer,text)',
+          'dominio_por_verificar_operador(text,integer)',
+          'dominios_empresa_operador(text,integer)',
+          'empresas_dominios_operador(text,text,integer,integer)',
           'estado_mfa_operador(text)',
           'fin_pagado_suscripcion(integer)',
           'historial_reclamo_operador(text,integer)',
+          'iniciar_dominio_empresa_operador(text,integer,text,text)',
           'inicio_periodo_suscripcion(date,integer)',
           'invitar_primer_administrador(text,integer,text,text,text)',
           'liquidar_saldo_suscripcion(text,integer,integer,text)',
@@ -869,7 +902,9 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'registrar_suscripcion_empresa(text,integer,integer,date,numeric)',
           'registrar_totp_operador(text,text)',
           'resoluciones_avisos_operador(text,integer,integer)',
+          'retirar_dominio_empresa_operador(text,integer,text)',
           'revisar_reclamo_operador(text,integer,text,text,integer)',
+          'revisar_recuperacion_operador(text,integer,text,text)',
           'revision_avisos_operador(text,integer,integer,text)',
           'revocar_sesiones_operador(text)',
           'situacion_suscripcion(integer)',
@@ -881,6 +916,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
           'totp_operador(text)',
           'usar_codigo_recuperacion_operador(text,text,text)',
           'validar_sesion_operador(text)',
+          'verificar_dominio_empresa_operador(text,integer,text[])',
           'verificar_passkey_operador(text,text,text,text,bigint)',
           'verificar_totp_operador(text,text,bigint)',
         ].map(function (objeto) {
@@ -1090,7 +1126,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(96);
+      ).toHaveLength(107);
     }, 30_000);
   });
 
@@ -1839,7 +1875,7 @@ describe('Privilegios de los roles de base de datos (e2e)', function () {
         despues.filter(function (fila) {
           return fila.rol === rolPlataforma;
         }),
-      ).toHaveLength(96);
+      ).toHaveLength(107);
     }, 30_000);
   });
 });

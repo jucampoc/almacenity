@@ -1,4 +1,3 @@
-import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -36,7 +35,6 @@ import {
   verificarRecuperacionSinApi,
   type SesionCentral,
 } from './cuentas-e2e';
-import { hostDeEmpresa } from './dominio-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -368,6 +366,7 @@ describe('Correos de recuperación, D245 (e2e)', function () {
           verificadoEn: fila.verificado_en!.toISOString(),
           disponibleDesde: fila.disponible_desde!.toISOString(),
           vigenteHasta: null,
+          impedimento: 'sin_dominio_verificado',
         },
       ]);
       expect(JSON.stringify(despues)).not.toContain(correo);
@@ -450,47 +449,14 @@ describe('Correos de recuperación, D245 (e2e)', function () {
   });
 
   describe('sesión, reautenticación y MFA', function () {
-    it('rechaza una sesión heredada por teléfono en las tres rutas, también con MFA', async function () {
-      const correo = nuevoCorreo();
-      const cuerpo = { correo, contrasena: CLAVE };
-      const comun = await crearCuenta('empacador');
-      const servidor = app.getHttpServer();
-      const host = hostDeEmpresa(empresa.codigo);
-      const inicio = await respuestaSesionCuentaE2e(app, comun.telefono);
-      const administradora = await abrir(await crearCuenta());
-      const pendiente = await respuestaSesionCuentaE2e(app, administradora.telefono);
-      const { reautenticacion } = (await factorDe(administradora)) as {
-        reautenticacion: { codigo: string };
-      };
-      const conMfa = await request(servidor)
-        .post('/api/seguridad/mfa/ingreso/totp/verificar')
-        .set('Host', host)
-        .set('X-Almacenity-Mfa', (pendiente.body as { mfa: IngresoMfaPendiente }).mfa.token)
-        .send({ codigo: reautenticacion.codigo })
-        .expect(200);
-
-      for (const acceso of [inicio.body, (conMfa.body as { acceso: unknown }).acceso] as {
-        tokenAcceso: string;
-      }[]) {
-        const token = `Bearer ${acceso.tokenAcceso}`;
-        expect(token.length).toBeGreaterThan(50);
-        await request(servidor).get(RUTA).set('Host', host).set('Authorization', token).expect(403);
-        await request(servidor)
-          .post(RUTA)
-          .set('Host', host)
-          .set('Authorization', token)
-          .send(cuerpo)
-          .expect(403);
-        await request(servidor)
-          .post(`${RUTA}/confirmar`)
-          .set('Host', host)
-          .set('Authorization', token)
-          .send({ codigo: '123456' })
-          .expect(403);
-      }
+    it('sin sesión central responde 401 en las tres rutas', async function () {
       await peticionCentral(app, 'get', RUTA).expect(401);
-      expect(await filas(comun)).toEqual([]);
-      expect(await filas(administradora)).toEqual([]);
+      await peticionCentral(app, 'post', RUTA)
+        .send({ correo: nuevoCorreo(), contrasena: CLAVE })
+        .expect(401);
+      await peticionCentral(app, 'post', `${RUTA}/confirmar`)
+        .send({ codigo: '123456' })
+        .expect(401);
     });
 
     it('exige la contraseña y, en una cuenta administrativa, un factor vigente que no sea un código guardado', async function () {
@@ -1448,6 +1414,7 @@ describe('Correos de recuperación, D245 (e2e)', function () {
           DELETE FROM correos_recuperacion_historial;
           DELETE FROM correos_recuperacion_cuenta;`);
         await tx.query(REVERSION_UNICIDAD);
+        await tx.query('DROP TABLE recuperaciones_cuenta CASCADE');
         await tx.query(REVERSION);
         const { rows } = await tx.query<{ tabla: string | null }>(
           `SELECT to_regclass('public.correos_recuperacion_cuenta')::text AS tabla`,

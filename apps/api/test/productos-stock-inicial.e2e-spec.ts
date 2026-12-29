@@ -10,7 +10,6 @@ import { MovimientosService } from './../src/inventario/movimientos/movimientos.
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'E2E-SI-';
 const RUTA = '/api/inventario/productos';
 

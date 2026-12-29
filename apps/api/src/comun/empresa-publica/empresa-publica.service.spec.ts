@@ -110,15 +110,4 @@ describe('EmpresaPublicaService', function () {
       EmpresaPublicaService,
     );
   });
-
-  it('en rutas privadas devuelve la empresa del subdominio, null si no existe y nunca usa la empresa local', async function () {
-    const servicio = crear({ DOMINIO_PUBLICO: DOMINIO, EMPRESA_PUBLICA_LOCAL: 'bodega' });
-
-    await expect(servicio.empresaDelHostPrivado('tienda.almacenity.co')).resolves.toBe(2);
-    await expect(servicio.empresaDelHostPrivado('cerrada.almacenity.co')).resolves.toBe(3);
-    await expect(servicio.empresaDelHostPrivado('desconocida.almacenity.co')).resolves.toBeNull();
-    await expect(servicio.empresaDelHostPrivado('almacenity.co')).resolves.toBeNull();
-    await expect(servicio.empresaDelHostPrivado('localhost')).resolves.toBe(SIN_SUBDOMINIO);
-    expect(repositorio.buscarPorSubdominio).not.toHaveBeenCalledWith('bodega');
-  });
 });

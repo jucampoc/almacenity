@@ -9,7 +9,6 @@ import { AppModule } from './../src/app.module';
 import { Publico } from './../src/comun/decoradores/publico.decorator';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const MENSAJE_SECRETO = 'detalle interno que no debe salir';
 
 @Controller('prueba-errores')

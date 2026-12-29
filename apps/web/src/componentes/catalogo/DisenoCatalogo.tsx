@@ -1,7 +1,10 @@
 import { Outlet, useMatch } from 'react-router';
+import { useConfiguracionCentral } from '../../carrito/useCompraCentral';
+import { AnclaBoton } from '../formulario/AnclaBoton';
 import { EnlaceBoton } from '../formulario/EnlaceBoton';
 import { RUTA_INICIO, type EstadoInicioSesion } from '../../rutas/navegacion';
 import { AvisoNotificacionesPush } from '../../notificaciones/AvisoNotificacionesPush';
+import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { BotonTema } from '../BotonTema';
 import { MarcaAplicacion } from '../navegacion/MarcaAplicacion';
@@ -10,6 +13,27 @@ import { BotonCarrito } from './BotonCarrito';
 import { NavegacionCliente } from './NavegacionCliente';
 
 const ORIGEN_CATALOGO: EstadoInicioSesion = { origen: '/catalogo' };
+
+function EnlaceEntrada() {
+  const { entradaCentral } = useConfiguracionCentral();
+  const central = entradaCentral === undefined ? null : new URL(entradaCentral);
+  if (central !== null && central.origin !== window.location.origin) {
+    return (
+      <AnclaBoton href={central.href} variante="principal">
+        Iniciar sesión
+      </AnclaBoton>
+    );
+  }
+  return (
+    <EnlaceBoton
+      to={{ pathname: RUTA_INICIAR_SESION, search: central?.search }}
+      state={ORIGEN_CATALOGO}
+      variante="principal"
+    >
+      Iniciar sesión
+    </EnlaceBoton>
+  );
+}
 
 function AccesoSesion() {
   const { usuario, cargando } = useSesion();
@@ -28,11 +52,7 @@ function AccesoSesion() {
   if (cargando) {
     return null;
   }
-  return (
-    <EnlaceBoton to="/iniciar-sesion" state={ORIGEN_CATALOGO} variante="principal">
-      Iniciar sesión
-    </EnlaceBoton>
-  );
+  return <EnlaceEntrada />;
 }
 
 const CLASES_ANCHO_COMPLETO = 'w-full';

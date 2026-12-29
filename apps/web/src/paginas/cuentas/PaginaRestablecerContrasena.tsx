@@ -61,7 +61,8 @@ export function PaginaRestablecerContrasena() {
   } else if (completado) {
     contenido = (
       <p role="status" className="text-cuerpo text-texto">
-        Tu contraseña cambió y se cerraron tus sesiones abiertas. Entra con la contraseña nueva.
+        Tu contraseña cambió y se cerraron tus sesiones abiertas. Entra con tu correo y la
+        contraseña nueva.
       </p>
     );
   } else {
@@ -90,5 +91,9 @@ export function PaginaRestablecerContrasena() {
     );
   }
 
-  return <MarcoPublico titulo="Elegir contraseña nueva">{contenido}</MarcoPublico>;
+  return (
+    <MarcoPublico titulo="Elegir contraseña nueva" codigoEmpresa={enlace?.codigoEmpresa}>
+      {contenido}
+    </MarcoPublico>
+  );
 }

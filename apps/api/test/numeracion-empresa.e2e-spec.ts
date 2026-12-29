@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -10,8 +9,6 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
-  HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
@@ -24,9 +21,8 @@ import {
 } from './aislamiento/sql-revertido';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, poolPropietario, usuarioDeEmpresaInicial } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO = 'NUMEMP-';
 const PRECIO = 12000;
 const CODIGO_UNICO = '23505';
@@ -71,7 +67,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     facturas: { id: number; numero: number }[];
   };
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -79,7 +75,7 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     return request(app.getHttpServer())
       [metodo](ruta)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   function pedirEnA() {
@@ -247,20 +243,12 @@ describe('Numeración de pedidos y facturas por empresa (e2e)', function () {
     await prisma.variante.update({ where: { id: semilla.varianteId }, data: { stockActual: 100 } });
 
     sesionesA = {
-      encargada: await entrar('3000000001', CONTRASENA_A),
-      cliente: await entrar('3000000004', CONTRASENA_A),
+      encargada: await entrar('3000000001'),
+      cliente: await entrar('3000000004'),
     };
     sesionesB = {
-      encargada: await entrar(
-        semilla.usuarios.encargada.telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      ),
-      cliente: await entrar(
-        semilla.usuarios.cliente.telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      ),
+      encargada: await entrar(semilla.usuarios.encargada.telefono),
+      cliente: await entrar(semilla.usuarios.cliente.telefono),
     };
   });
 

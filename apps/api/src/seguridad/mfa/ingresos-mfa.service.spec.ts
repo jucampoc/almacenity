@@ -25,9 +25,9 @@ const TERMINOS = {
   url: 'https://ejemplo.test/terminos',
 };
 const TX = { tx: true };
-const ACCESO = { metodo: 'heredado', tokenAcceso: 'jwt', usuario: { id: 9 } };
+const ACCESO = { metodo: 'central', codigoEmpresa: 'bodega' };
 
-function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
+function preparar(tieneFactor: boolean, metodo: 'central' | 'heredado' = 'central') {
   const repositorio = {
     crearIngreso: jest.fn().mockResolvedValue({ resultado: 'creado', venceEn: VENCE, tieneFactor }),
     buscarIngreso: jest.fn().mockResolvedValue({
@@ -82,14 +82,10 @@ function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
     esOrigenCentral: jest.fn(function (origen: unknown) {
       return origen === 'https://app.almacenity.test';
     }),
-    esHostDeEmpresa: jest.fn(function (host: string, empresaId: number) {
-      return Promise.resolve(host === 'bodega.almacenity.test' && empresaId === 3);
-    }),
     webauthnCentral: jest.fn().mockReturnValue({
       origen: 'https://app.almacenity.test',
       rpId: 'almacenity.test',
     }),
-    webauthnHeredado: jest.fn().mockReturnValue(null),
   };
   const aceptaciones = {
     exigirTextos: jest.fn().mockReturnValue([TERMINOS]),
@@ -104,14 +100,14 @@ function preparar(metodo: 'central' | 'heredado', tieneFactor: boolean) {
     contexto as unknown as ContextoMfaService,
     aceptaciones as unknown as AceptacionesAccesoService,
   );
-  return { servicio, repositorio, factores, accesos, limites, aceptaciones };
+  return { servicio, repositorio, factores, accesos, limites, contexto, aceptaciones };
 }
 
 function peticion(cambios: Partial<PeticionMfa> = {}): PeticionMfa {
   return {
-    hostname: 'bodega.almacenity.test',
+    hostname: 'app.almacenity.test',
     metodoHttp: 'POST',
-    origen: 'https://bodega.almacenity.test',
+    origen: 'https://app.almacenity.test',
     ip: '203.0.113.5',
     agente: 'Navegador',
     cookies: undefined,
@@ -120,15 +116,15 @@ function peticion(cambios: Partial<PeticionMfa> = {}): PeticionMfa {
   };
 }
 
-const CENTRAL = {
-  hostname: 'app.almacenity.test',
-  origen: 'https://app.almacenity.test',
+const TIENDA = {
+  hostname: 'bodega.almacenity.test',
+  origen: 'https://bodega.almacenity.test',
 };
 
 describe('IngresosMfaService', function () {
   it('crea el ingreso guardando solo el hash del token y dice qué falta', async function () {
-    const { servicio, repositorio } = preparar('heredado', false);
-    const ingreso = await servicio.crear({ empresaId: 3, usuarioId: 9, metodo: 'heredado' });
+    const { servicio, repositorio } = preparar(false);
+    const ingreso = await servicio.crear({ empresaId: 3, usuarioId: 9, metodo: 'central' });
 
     expect(ingreso?.token).toMatch(/^3\./);
     expect(ingreso).toMatchObject({ venceEn: VENCE.toISOString(), requiere: 'enrolamiento' });
@@ -138,7 +134,7 @@ describe('IngresosMfaService', function () {
     );
     repositorio.crearIngreso.mockResolvedValue({ resultado: 'cuenta_no_vigente' });
     await expect(
-      servicio.crear({ empresaId: 3, usuarioId: 9, metodo: 'heredado' }),
+      servicio.crear({ empresaId: 3, usuarioId: 9, metodo: 'central' }),
     ).resolves.toBeNull();
   });
 
@@ -146,30 +142,38 @@ describe('IngresosMfaService', function () {
     ['sin token', { token: undefined }],
     ['con un token mal formado', { token: 'x' }],
     ['desde el host de otra empresa', { hostname: 'otra.almacenity.test' }],
-    ['desde el origen central', CENTRAL],
-  ])('el ingreso heredado responde 401 %s', async function (_caso, cambios) {
-    const { servicio, factores } = preparar('heredado', true);
+    ['desde el host de la tienda', TIENDA],
+  ])('responde 401 %s', async function (_caso, cambios) {
+    const { servicio, factores } = preparar(true);
     await expect(servicio.verificarTotp(peticion(cambios), '123456')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
     expect(factores.verificarTotp).not.toHaveBeenCalled();
   });
 
+  it('un ingreso del acceso por teléfono, retirado por D296, responde 401', async function () {
+    const { servicio, factores } = preparar(true, 'heredado');
+    await expect(servicio.verificarTotp(peticion(), '123456')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(factores.verificarTotp).not.toHaveBeenCalled();
+  });
+
   it('un token que no corresponde a un ingreso vigente responde 401', async function () {
-    const { servicio, repositorio } = preparar('heredado', true);
+    const { servicio, repositorio } = preparar(true);
     repositorio.buscarIngreso.mockResolvedValue(null);
     await expect(servicio.estado(peticion())).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('el ingreso central exige su host y, al escribir, su origen; el MFA de una empresa no autentica otra', async function () {
-    const { servicio, accesos } = preparar('central', true);
-    await expect(servicio.verificarTotp(peticion(), '123456')).rejects.toBeInstanceOf(
+    const { servicio, accesos } = preparar(true);
+    await expect(servicio.verificarTotp(peticion(TIENDA), '123456')).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
     await expect(
-      servicio.verificarTotp(peticion({ ...CENTRAL, origen: 'https://otro.test' }), '123456'),
+      servicio.verificarTotp(peticion({ origen: 'https://otro.test' }), '123456'),
     ).rejects.toBeInstanceOf(ForbiddenException);
-    await servicio.verificarTotp(peticion(CENTRAL), '123456');
+    await servicio.verificarTotp(peticion(), '123456');
     expect(accesos.emitir).toHaveBeenCalledWith(
       expect.objectContaining({ metodo: 'central', empresaId: 3, codigoEmpresa: 'bodega' }),
       2,
@@ -178,7 +182,7 @@ describe('IngresosMfaService', function () {
   });
 
   it('el ingreso central se rechaza si la empresa dejó de estar operativa', async function () {
-    const { servicio, repositorio } = preparar('central', true);
+    const { servicio, repositorio } = preparar(true);
     repositorio.datosCuenta.mockResolvedValue({
       nombre: 'Ana',
       correo: 'ana@ejemplo.test',
@@ -186,18 +190,18 @@ describe('IngresosMfaService', function () {
       codigoEmpresa: 'bodega',
       empresaOperativa: false,
     });
-    await expect(servicio.estado(peticion(CENTRAL))).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(servicio.estado(peticion())).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('sin factor solo permite enrolar; con factor solo permite verificar', async function () {
-    const sinFactor = preparar('heredado', false);
+    const sinFactor = preparar(false);
     await expect(sinFactor.servicio.verificarTotp(peticion(), '1')).rejects.toBeInstanceOf(
       ConflictException,
     );
     await expect(sinFactor.servicio.usarCodigo(peticion(), '1')).rejects.toBeInstanceOf(
       ConflictException,
     );
-    const conFactor = preparar('heredado', true);
+    const conFactor = preparar(true);
     await expect(conFactor.servicio.nuevoTotp(peticion())).rejects.toBeInstanceOf(
       ConflictException,
     );
@@ -207,12 +211,12 @@ describe('IngresosMfaService', function () {
   });
 
   it('al confirmar el primer TOTP entrega el acceso y los códigos de recuperación', async function () {
-    const { servicio, accesos, limites } = preparar('heredado', false);
+    const { servicio, accesos, limites } = preparar(false);
     const realizado = await servicio.confirmarTotp(peticion(), '123456');
 
     expect(realizado.respuesta).toEqual({ acceso: ACCESO, codigosRecuperacion: ['A'] });
     expect(accesos.emitir).toHaveBeenCalledWith(
-      { metodo: 'heredado', empresaId: 3, usuarioId: 9 },
+      expect.objectContaining({ metodo: 'central', empresaId: 3, usuarioId: 9 }),
       3,
       true,
     );
@@ -221,29 +225,23 @@ describe('IngresosMfaService', function () {
     );
   });
 
-  it('solo el ingreso central completado quita el bloqueo de inicio de sesión de esa cuenta (D225)', async function () {
+  it('solo el ingreso completado quita el bloqueo de inicio de sesión de esa cuenta (D225)', async function () {
     const inicio = {
       operacion: 'inicio_sesion',
       ip: '203.0.113.5',
       empresa: 'bodega',
       correo: 'ana@ejemplo.test',
     };
-    const { servicio, factores, limites } = preparar('central', true);
+    const { servicio, factores, limites } = preparar(true);
     factores.reconocerCodigo.mockResolvedValueOnce(null);
-    await expect(servicio.usarCodigo(peticion(CENTRAL), 'X')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(servicio.usarCodigo(peticion(), 'X')).rejects.toBeInstanceOf(BadRequestException);
     expect(limites.registrarExito).not.toHaveBeenCalled();
-    await servicio.usarCodigo(peticion(CENTRAL), 'A');
+    await servicio.usarCodigo(peticion(), 'A');
     expect(limites.registrarExito).toHaveBeenCalledWith(inicio);
-
-    const heredado = preparar('heredado', true);
-    await heredado.servicio.usarCodigo(peticion(), 'A');
-    expect(heredado.limites.registrarExito).toHaveBeenCalledTimes(1);
   });
 
   it('un código incorrecto cuenta un fallo y no emite acceso', async function () {
-    const { servicio, factores, accesos, limites } = preparar('heredado', true);
+    const { servicio, factores, accesos, limites } = preparar(true);
     factores.reconocerCodigo.mockResolvedValueOnce(null);
 
     await expect(servicio.usarCodigo(peticion(), 'AAAA')).rejects.toBeInstanceOf(
@@ -259,13 +257,13 @@ describe('IngresosMfaService', function () {
   });
 
   it('el código de recuperación emite el acceso en la transacción del canje y entrega su reemplazo', async function () {
-    const { servicio, accesos, limites } = preparar('heredado', true);
+    const { servicio, accesos, limites } = preparar(true);
     await expect(servicio.usarCodigo(peticion(), 'AAAA')).resolves.toEqual({
       respuesta: { acceso: ACCESO, codigosRecuperacion: ['NUEVO'] },
       cookie: null,
     });
     expect(accesos.emitir.mock.calls).toEqual([
-      [{ metodo: 'heredado', empresaId: 3, usuarioId: 9 }, 2, true, TX],
+      [expect.objectContaining({ metodo: 'central', empresaId: 3, usuarioId: 9 }), 2, true, TX],
     ]);
     limites.registrarExito.mockClear();
 
@@ -277,7 +275,7 @@ describe('IngresosMfaService', function () {
   });
 
   it('con el límite alcanzado no verifica el factor', async function () {
-    const { servicio, factores, limites } = preparar('heredado', true);
+    const { servicio, factores, limites } = preparar(true);
     limites.exigir.mockRejectedValue(new DemasiadosIntentosCuenta(60));
 
     await expect(servicio.verificarTotp(peticion(), '123456')).rejects.toBeInstanceOf(
@@ -287,7 +285,8 @@ describe('IngresosMfaService', function () {
   });
 
   it('sin un origen válido para WebAuthn las passkeys responden 400', async function () {
-    const { servicio, factores } = preparar('heredado', false);
+    const { servicio, factores, contexto } = preparar(false);
+    contexto.webauthnCentral.mockReturnValue(null);
     await expect(servicio.opcionesRegistro(peticion())).rejects.toBeInstanceOf(BadRequestException);
     expect(factores.opcionesRegistro).not.toHaveBeenCalled();
   });
@@ -300,13 +299,12 @@ describe('IngresosMfaService', function () {
     'en la entrada central %s sin las aceptaciones vigentes no toca el factor, los límites ni emite acceso',
     async function (operacion, comprobacion) {
       const { servicio, factores, accesos, limites, aceptaciones } = preparar(
-        'central',
         operacion !== 'confirmarTotp',
       );
       const pendientes = new AceptacionesPendientes([TERMINOS], false);
       aceptaciones.exigir.mockRejectedValue(pendientes);
 
-      await expect(servicio[operacion](peticion(CENTRAL), '123456')).rejects.toBe(pendientes);
+      await expect(servicio[operacion](peticion(), '123456')).rejects.toBe(pendientes);
       expect(factores[comprobacion]).not.toHaveBeenCalled();
       expect(limites.exigir).not.toHaveBeenCalled();
       expect(accesos.emitir).not.toHaveBeenCalled();
@@ -314,8 +312,8 @@ describe('IngresosMfaService', function () {
   );
 
   it('entrega las aceptaciones recibidas a la transacción que confirma el factor', async function () {
-    const { servicio, factores } = preparar('central', true);
-    await servicio.verificarTotp(peticion(CENTRAL), '123456', { terminos: 'prueba-1' });
+    const { servicio, factores } = preparar(true);
+    await servicio.verificarTotp(peticion(), '123456', { terminos: 'prueba-1' });
     expect(factores.verificarTotp).toHaveBeenCalledWith(
       expect.objectContaining({
         aceptaciones: { textos: [TERMINOS], recibidas: { terminos: 'prueba-1' } },
@@ -324,15 +322,10 @@ describe('IngresosMfaService', function () {
     );
   });
 
-  it('el estado informa los textos pendientes solo en la entrada central', async function () {
-    const central = preparar('central', true);
-    await expect(central.servicio.estado(peticion(CENTRAL))).resolves.toMatchObject({
+  it('el estado informa los textos pendientes', async function () {
+    const central = preparar(true);
+    await expect(central.servicio.estado(peticion())).resolves.toMatchObject({
       aceptaciones: [TERMINOS],
     });
-    const heredado = preparar('heredado', true);
-    await expect(heredado.servicio.estado(peticion())).resolves.toMatchObject({ aceptaciones: [] });
-    await heredado.servicio.verificarTotp(peticion(), '123456');
-    expect(heredado.aceptaciones.exigir).not.toHaveBeenCalled();
-    expect(heredado.aceptaciones.exigirTextos).not.toHaveBeenCalled();
   });
 });

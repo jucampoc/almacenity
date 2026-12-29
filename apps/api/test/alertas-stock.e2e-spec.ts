@@ -15,7 +15,6 @@ import { Prisma } from './../src/generated/prisma/client';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_ALERTAS = '/api/inventario/alertas-stock';
 
 interface RespaldoVariante {

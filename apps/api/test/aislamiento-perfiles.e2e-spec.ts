@@ -16,7 +16,7 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { clientePropietario } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-perfiles.e2e-spec.ts';
 const TABLAS = ['usuarios', 'clientes', 'clientes_estado_historial'];
@@ -36,7 +36,7 @@ describe('Aislamiento de empleados comunes y perfiles de clientes entre empresas
     return request(app.getHttpServer())
       [metodo](`/api${ruta}`)
       .set('Authorization', `Bearer ${tokenDueno}`)
-      .set('Host', hostDeToken(tokenDueno));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -94,7 +94,7 @@ describe('Aislamiento de empleados comunes y perfiles de clientes entre empresas
         activo: false,
       },
     });
-    tokenDueno = await sesionCuentaE2e(app, process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenDueno = await sesionCuentaE2e(app, process.env.SEMILLA_DUENO_TELEFONO);
   });
 
   afterAll(async function () {

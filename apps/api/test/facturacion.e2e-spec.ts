@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -24,8 +23,6 @@ import { clavesConCosto } from './detector-claves';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
-
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 interface EstadoVariante {
   id: number;

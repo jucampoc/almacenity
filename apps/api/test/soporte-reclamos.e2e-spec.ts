@@ -4540,7 +4540,6 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
             function () {
               return request(app.getHttpServer())
                 .post('/api/seguridad/usuarios/invitaciones')
-                .set('Host', hostDeEmpresa('principal'))
                 .set('Authorization', `Bearer ${tokenAcceso}`)
                 .send({ nombre: 'Invitada ficticia', correo: `i.${nuevo}`, rolId: rol.id });
             },
@@ -5108,7 +5107,6 @@ describe('Soporte central de reclamos y rechazos por teléfono (e2e)', function 
     function cambiarDesdePanel(perfilId: number, correoContacto: string | null) {
       return request(app.getHttpServer())
         .patch(`/api/ventas/clientes/${perfilId}`)
-        .set('Host', hostDeEmpresa('principal'))
         .set('Authorization', `Bearer ${tokenDueno}`)
         .send({ correoContacto });
     }

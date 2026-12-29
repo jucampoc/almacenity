@@ -11,7 +11,6 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/inventario/movimientos/entradas';
 
 interface EstadoVariante {
@@ -32,7 +31,7 @@ describe('Entradas de mercancía (e2e)', function () {
   let idProductoInactivo: number;
 
   async function entrar(telefono: string) {
-    return respuestaSesionCuentaE2e(app, telefono);
+    return (await respuestaSesionCuentaE2e(app, telefono)).body;
   }
 
   function registrar(token: string, cuerpo: object) {

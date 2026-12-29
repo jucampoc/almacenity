@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { ConfiguracionPublica } from '@almacenity/tipos';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
+import { ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 
 describe('Configuración pública (e2e)', function () {
   let app: NestExpressApplication;
@@ -42,6 +43,7 @@ describe('Configuración pública (e2e)', function () {
       whatsappBodega: '573132788496',
       comprasDisponibles: true,
       compraCentral: 'disponible',
+      entradaCentral: `${ORIGEN_CENTRAL_E2E}/iniciar-sesion?empresa=principal`,
     });
   });
 
@@ -52,6 +54,7 @@ describe('Configuración pública (e2e)', function () {
       whatsappBodega: null,
       comprasDisponibles: true,
       compraCentral: 'disponible',
+      entradaCentral: `${ORIGEN_CENTRAL_E2E}/iniciar-sesion?empresa=principal`,
     });
   });
 });

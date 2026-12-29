@@ -1,4 +1,3 @@
-import './compra-local';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';

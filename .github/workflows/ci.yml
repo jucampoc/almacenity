@@ -38,7 +38,7 @@ jobs:
       JWT_SECRETO: secreto-solo-para-ci-no-usar-en-produccion
       JWT_EXPIRACION: 12h
       SEMILLA_DUENO_NOMBRE: Dueño de CI
-      SEMILLA_DUENO_TELEFONO: '3000000000'
+      SEMILLA_DUENO_NOMBRE_USUARIO: administrador
       SEMILLA_DUENO_CONTRASENA: contrasena-solo-para-ci
 
     steps:

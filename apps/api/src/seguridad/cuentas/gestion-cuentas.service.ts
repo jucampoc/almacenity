@@ -56,6 +56,8 @@ import {
   MENSAJE_EMPRESA_SIN_CODIGO,
   MENSAJE_CORRECCION_SOLICITADA,
   MENSAJE_INVITACION_SOLICITADA,
+  MENSAJE_NOMBRE_USUARIO_INVALIDO,
+  MENSAJE_NOMBRE_USUARIO_OCUPADO,
   MENSAJE_REINTENTO_SOLICITADO,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_ROL_EMPLEADO_NO_COMUN,
@@ -72,9 +74,6 @@ import { TareasCuentasService } from './tareas-cuentas';
 export type AlcanceGestion = 'empresa' | 'tienda';
 
 export const MENSAJE_SIN_GESTION_CUENTAS = 'Tu cuenta no puede gestionar cuentas de empleados';
-export const MENSAJE_NOMBRE_USUARIO_INVALIDO =
-  'Usa un nombre de usuario de 3 a 40 letras, números, puntos, guiones o guiones bajos';
-export const MENSAJE_NOMBRE_USUARIO_OCUPADO = 'Ese nombre de usuario ya está en uso en la empresa';
 export const MENSAJE_ROL_NO_EMPLEADO = 'Solo puedes crear cuentas con un rol de empleado';
 
 export interface DatosInvitacion {

@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { LimitesCuentasService } from '../limites-cuentas/limites-cuentas.service';
@@ -65,7 +66,6 @@ function preparar() {
   };
   const contexto = {
     webauthnCentral: jest.fn().mockReturnValue(null),
-    webauthnHeredado: jest.fn().mockReturnValue(null),
   };
   const servicio = new GestionMfaService(
     repositorio as unknown as MfaCuentaRepository,
@@ -77,7 +77,7 @@ function preparar() {
   return { servicio, repositorio, factores, accesos, limites };
 }
 
-function actual(usuario: UsuarioAutenticado = DUENO, central = false): SesionMfaActual {
+function actual(usuario: UsuarioAutenticado = DUENO, central = true): SesionMfaActual {
   return {
     usuario,
     sesionCuenta: central
@@ -112,6 +112,14 @@ describe('GestionMfaService', function () {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('sin sesión central responde 401', async function () {
+    const { servicio, limites } = preparar();
+    await expect(servicio.eliminarTotp(actual(DUENO, false), TOTP)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(limites.exigir).not.toHaveBeenCalled();
+  });
+
   it('exige reautenticación con un factor vigente antes de cambiar factores', async function () {
     const { servicio, factores, repositorio, limites, accesos } = preparar();
     factores.verificarTotp.mockResolvedValue(null);
@@ -136,7 +144,7 @@ describe('GestionMfaService', function () {
 
   it('tras un cambio renueva el acceso del cliente actual con la versión nueva', async function () {
     const { servicio, accesos, repositorio, factores } = preparar();
-    const realizado = await servicio.regenerarCodigos(actual(DUENO, true), CODIGO);
+    const realizado = await servicio.regenerarCodigos(actual(), CODIGO);
 
     expect(realizado).toMatchObject({
       respuesta: { acceso: { metodo: 'central' } },

@@ -47,6 +47,8 @@ const TABLAS_SIN_ACTUALIZADO_EN = [
   'reenvios_aviso_vinculo',
   'intentos_aviso_vinculo',
   'cierres_aviso_vinculo',
+  'revisiones_recuperacion_operador',
+  'cambios_subdominio_empresa',
 ];
 
 export async function insertar(
@@ -237,26 +239,17 @@ export async function crearCadena(
   };
 }
 
-export interface CadenaConMigracion extends Cadena {
-  migracion: Fila;
+export interface CadenaConRecuperacion extends Cadena {
   correoRecuperacion: Fila;
 }
 
-export async function crearCadenaConMigracion(
+export async function crearCadenaConRecuperacion(
   cliente: PoolClient,
   empresaId: number,
   usuarioId: number,
   sufijo: string,
-): Promise<CadenaConMigracion> {
+): Promise<CadenaConRecuperacion> {
   const cadena = await crearCadena(cliente, empresaId, usuarioId, sufijo);
-  const migracion = await insertar(cliente, 'migraciones_cuentas', {
-    empresa_id: empresaId,
-    datos_ficticios: true,
-  });
-  await cliente.query(
-    `UPDATE migraciones_cuentas SET estado = 'revertida', revertida_en = now() WHERE id = $1`,
-    [migracion.id],
-  );
   const correoRecuperacion = await insertar(cliente, 'correos_recuperacion_cuenta', {
     empresa_id: empresaId,
     usuario_id: usuarioId,
@@ -265,7 +258,7 @@ export async function crearCadenaConMigracion(
   await cliente.query(`UPDATE correos_recuperacion_cuenta SET anulado_en = now() WHERE id = $1`, [
     correoRecuperacion.id,
   ]);
-  return { ...cadena, migracion, correoRecuperacion };
+  return { ...cadena, correoRecuperacion };
 }
 
 export async function probarInsercion(

@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -16,8 +15,6 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
-
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Detalle de factura con estado de cuotas (e2e)', function () {
   let app: NestExpressApplication;

@@ -210,6 +210,7 @@ export class SeguridadService {
       telefono: usuario.telefono,
       correo: usuario.correo,
       nombreUsuario: usuario.nombreUsuario,
+      identificadorEmpresa: await this.repositorio.identificadorDeEmpresa(empresaId),
       correoVerificado: usuario.correoVerificadoEn !== null,
       clase: vigente.clase,
       rolAsignado: vigente.rolAsignado,

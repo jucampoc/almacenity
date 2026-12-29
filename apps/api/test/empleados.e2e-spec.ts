@@ -11,7 +11,6 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { asignacionDeRol, clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-empleados-e2e-1';
 const PREFIJO = '3990133';
 const RUTA = '/api/seguridad/empleados';
@@ -30,7 +29,7 @@ describe('Cuentas de empleados comunes (e2e)', function () {
   let idCliente: number;
   let idEncargada: number;
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -72,10 +71,10 @@ describe('Cuentas de empleados comunes (e2e)', function () {
     tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
     tokenEncargada = await entrar('3000000001');
     const adminTienda = await crearUsuario('001', 'administrador_tienda');
-    tokenAdminTienda = await entrar(adminTienda.telefono, CONTRASENA_PRUEBA);
+    tokenAdminTienda = await entrar(adminTienda.telefono);
     idOtroAdminTienda = (await crearUsuario('002', 'administrador_tienda')).id;
     const desarrollador = await crearUsuario('003', 'desarrollador');
-    tokenDesarrollador = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
+    tokenDesarrollador = await entrar(desarrollador.telefono);
     idDueno = await idDe(process.env.SEMILLA_DUENO_TELEFONO as string);
     idCliente = await idDe('3000000004');
     idEncargada = await idDe('3000000001');

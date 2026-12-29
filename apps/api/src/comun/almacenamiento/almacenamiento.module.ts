@@ -9,6 +9,7 @@ import {
   EmpresaPublicaService,
   MENSAJE_EMPRESA_INEXISTENTE,
 } from '../empresa-publica/empresa-publica.service';
+import { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
 import { ALMACENAMIENTO_ARCHIVOS, type AlmacenamientoArchivos } from './almacenamiento-archivos';
 import { AlmacenamientoLocal, RUTA_PUBLICA_ARCHIVOS } from './almacenamiento-local';
 import { AlmacenamientoR2, crearClienteR2 } from './almacenamiento-r2';
@@ -100,6 +101,7 @@ export class AlmacenamientoModule implements OnModuleInit {
     @Inject(ORIGEN_ARCHIVOS) private readonly origen: OrigenArchivos,
     @Inject(FIRMA_ARCHIVOS) private readonly firma: FirmaArchivos,
     private readonly empresas: EmpresaPublicaService,
+    private readonly configuracion: ConfigService,
   ) {}
 
   onModuleInit(): void {
@@ -108,19 +110,27 @@ export class AlmacenamientoModule implements OnModuleInit {
       mkdirSync(lectura, { recursive: true });
     }
     const empresas = this.empresas;
-    const servidor = new ServidorArchivos(lectura, this.firma, function (host) {
-      return empresas.exigirPublica(host).then(
-        function (empresa) {
-          return empresa.id;
-        },
-        function (error: unknown) {
-          if (esEmpresaInexistente(error)) {
-            return null;
-          }
-          throw error;
-        },
-      );
-    });
+    const central = new OrigenCentralService(this.configuracion);
+    const servidor = new ServidorArchivos(
+      lectura,
+      this.firma,
+      function (host) {
+        return empresas.exigirPublica(host).then(
+          function (empresa) {
+            return empresa.id;
+          },
+          function (error: unknown) {
+            if (esEmpresaInexistente(error)) {
+              return null;
+            }
+            throw error;
+          },
+        );
+      },
+      function (host) {
+        return central.esHostCentral(host);
+      },
+    );
     this.adaptador.httpAdapter.use(
       RUTA_PUBLICA_ARCHIVOS,
       function (peticion: Request, respuesta: Response, siguiente: NextFunction) {

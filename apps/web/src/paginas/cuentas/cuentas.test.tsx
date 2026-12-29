@@ -44,6 +44,7 @@ const ENLACE = { codigoEmpresa: 'bodega', token: TOKEN };
 const DATOS: DatosActivacion = {
   nombre: 'Persona invitada',
   correo: 'invitada@correo.co',
+  identificadorEmpresa: 'supertoys',
   requiereMfa: false,
   textos: [
     { finalidad: 'terminos', version: 'terminos-v1', url: 'https://textos.prueba/terminos' },
@@ -153,6 +154,8 @@ describe('páginas públicas de cuentas', function () {
 
       await screen.findByLabelText('Nombre');
       expect(screen.getByText(/configurarás la verificación en dos pasos/)).toBeInTheDocument();
+      await usuario.type(screen.getByLabelText('Nombre de usuario'), 'Sofia');
+      expect(screen.getByText(/Entrarás como sofia@supertoys/)).toBeInTheDocument();
       await escribirContrasenas(usuario);
       await usuario.click(screen.getByLabelText('Acepto los términos y condiciones'));
       await usuario.click(
@@ -164,6 +167,7 @@ describe('páginas públicas de cuentas', function () {
       expect(activar).toHaveBeenCalledWith({
         ...ENLACE,
         nombre: 'Persona invitada',
+        nombreUsuario: 'Sofia',
         contrasena: CONTRASENA,
         aceptaciones: { terminos: 'terminos-v1', avisoTratamiento: 'aviso-v1' },
       });
@@ -177,6 +181,7 @@ describe('páginas públicas de cuentas', function () {
       renderizar('/activar-cuenta', PaginaActivarCuenta, `/activar-cuenta?empresa=bodega#${TOKEN}`);
 
       await screen.findByLabelText('Nombre');
+      await usuario.type(screen.getByLabelText('Nombre de usuario'), 'sofia');
       await escribirContrasenas(usuario, 'otra-clave-distinta');
       await usuario.click(screen.getByLabelText('Acepto los términos y condiciones'));
       await usuario.click(
@@ -204,7 +209,7 @@ describe('páginas públicas de cuentas', function () {
       const usuario = userEvent.setup();
       renderizar('/olvide-mi-contrasena', PaginaOlvideContrasena, '/olvide-mi-contrasena');
 
-      await usuario.type(screen.getByLabelText('Código de empresa'), ' bodega ');
+      await usuario.type(screen.getByLabelText('Empresa'), ' bodega ');
       await usuario.type(screen.getByLabelText('Correo'), 'persona@correo.co');
       await usuario.click(screen.getByRole('button', { name: 'Enviar enlace' }));
 
@@ -229,6 +234,20 @@ describe('páginas públicas de cuentas', function () {
 
       expect(await buscarEstado()).toHaveTextContent('se cerraron tus sesiones abiertas');
       expect(completar).toHaveBeenCalledWith({ ...ENLACE, contrasena: CONTRASENA });
+      expect(screen.getByRole('link', { name: 'Ir a «Iniciar sesión»' })).toHaveAttribute(
+        'href',
+        '/iniciar-sesion?empresa=bodega',
+      );
+    });
+
+    it('trae la empresa escrita si viene en la dirección', function () {
+      renderizar(
+        '/olvide-mi-contrasena',
+        PaginaOlvideContrasena,
+        '/olvide-mi-contrasena?empresa=bodega',
+      );
+
+      expect(screen.getByLabelText('Empresa')).toHaveValue('bodega');
     });
 
     it('si la cuenta exige verificación en dos pasos, continúa con ella', async function () {

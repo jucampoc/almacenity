@@ -21,7 +21,6 @@ import {
   usuarioDeEmpresaInicial,
 } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA = '/api/inventario/categorias';
 const PREFIJO_CATEGORIA = 'E2E Cat';
 const PREFIJO_CODIGO = 'e2e-cat-';

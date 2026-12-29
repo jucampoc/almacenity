@@ -10,14 +10,12 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
-  HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import { asignacionDeRol, clientePropietario } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-roles.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990055';
@@ -42,7 +40,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     return request(app.getHttpServer())
       [metodo](`/api/seguridad${ruta}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -67,7 +65,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     return respuesta;
   }
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -81,19 +79,12 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
-    tokenDuenoA = await entrar(
-      process.env.SEMILLA_DUENO_TELEFONO as string,
-      process.env.SEMILLA_DUENO_CONTRASENA as string,
-    );
-    tokenDuenoB = await entrar(
-      semilla.usuarios.dueno.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    tokenDuenoA = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenDuenoB = await entrar(semilla.usuarios.dueno.telefono);
     const creado = await request(app.getHttpServer())
       .post('/api/seguridad/roles')
       .set('Authorization', `Bearer ${tokenDuenoB}`)
-      .set('Host', hostDeToken(tokenDuenoB))
+      .set('Host', HOST_CENTRAL_E2E)
       .send({ nombre: NOMBRE_ROL_B, permisos: ['productos.ver'] })
       .expect(201);
     rolB = creado.body as RolEmpresa;
@@ -200,7 +191,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
       request(app.getHttpServer())
         .patch(`/api/seguridad/usuarios/${usuarioA}`)
         .set('Authorization', `Bearer ${tokenDuenoA}`)
-        .set('Host', hostDeToken(tokenDuenoA))
+        .set('Host', HOST_CENTRAL_E2E)
         .send({ rolId: rolB.id }),
       400,
     );
@@ -214,7 +205,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
       request(app.getHttpServer())
         .post('/api/seguridad/usuarios/invitaciones')
         .set('Authorization', `Bearer ${tokenDuenoA}`)
-        .set('Host', hostDeToken(tokenDuenoA))
+        .set('Host', HOST_CENTRAL_E2E)
         .send({
           nombre: 'Aislamiento roles con rol ajeno',
           telefono: `${PREFIJO_TELEFONO}002`,
@@ -230,7 +221,7 @@ describe('Aislamiento de los roles entre empresas (e2e)', function () {
     const respuesta = await request(app.getHttpServer())
       .get(`/api/seguridad/roles/${rolB.id}`)
       .set('Authorization', `Bearer ${tokenDuenoB}`)
-      .set('Host', hostDeToken(tokenDuenoB))
+      .set('Host', HOST_CENTRAL_E2E)
       .expect(200);
 
     expect(respuesta.body).toMatchObject({ id: rolB.id, nombre: NOMBRE_ROL_B });

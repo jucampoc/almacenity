@@ -1,4 +1,3 @@
-import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -39,7 +38,6 @@ import {
   peticionCentral,
   type SesionCentral,
 } from './cuentas-e2e';
-import { hostDeEmpresa } from './dominio-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -126,6 +124,7 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
     rol: RolDeSemilla = 'encargada',
     correo = `aceptar.${sufijo()}@prueba.co`,
     verificado = true,
+    pendiente = false,
   ): Promise<Cuenta> {
     telefonos += 1;
     const telefono = `${PREFIJO_TELEFONO}${String(telefonos).padStart(3, '0')}`;
@@ -135,7 +134,9 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
         telefono,
         correo,
         ...(await asignacionDeRol(rol, empresa.id)),
-        contrasenaHash: hashArgon,
+        ...(pendiente
+          ? { contrasenaHash: null, activo: false, activadaEn: null }
+          : { contrasenaHash: hashArgon }),
       },
     });
     if (verificado) {
@@ -210,7 +211,7 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
 
   async function emitirEnlace(
     cuenta: Cuenta,
-    proposito: 'restablecimiento_contrasena' | 'migracion_cuenta',
+    proposito: 'restablecimiento_contrasena' | 'invitacion_empleado',
   ): Promise<string> {
     const enlace = await app.get(PrismaService).enEmpresaDeSesion(cuenta.empresa.id, function (tx) {
       return app
@@ -516,8 +517,8 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
   });
 
   it('quien aceptó en la invitación entra después sin que se le vuelva a pedir', async function () {
-    const cuenta = await crearCuenta(a, 'encargada', undefined, false);
-    const token = await emitirEnlace(cuenta, 'migracion_cuenta');
+    const cuenta = await crearCuenta(a, 'encargada', undefined, false, true);
+    const token = await emitirEnlace(cuenta, 'invitacion_empleado');
     await peticionCentral(app, 'post', '/api/seguridad/activacion')
       .send(datosActivacion({ codigoEmpresa: a.codigo, token }, CLAVE_NUEVA))
       .expect(200);
@@ -533,21 +534,5 @@ describe('Aceptaciones vigentes en el acceso central, D235 (e2e)', function () {
     expect((respuesta.body as { message: string }).message).toBe(MENSAJE_ACCESO_SIN_TEXTOS);
     await peticionCentral(app, 'get', PERFIL, sesion).expect(503);
     expect(await sesionesDe(cuenta)).toEqual([{ abierta: true, mfa: false }]);
-  });
-
-  it('el token del inicio heredado no abre el panel en el origen central', async function () {
-    const cuenta = await crearCuenta(a);
-    const heredado = await respuestaSesionCuentaE2e(app, cuenta.telefono);
-    const token = (heredado.body as { tokenAcceso: string }).tokenAcceso;
-    const sinCabecera = await peticionCentral(app, 'get', PERFIL).set(
-      'Authorization',
-      `Bearer ${token}`,
-    );
-    expect(sinCabecera.status).toBeGreaterThanOrEqual(400);
-    await peticionCentral(app, 'get', PERFIL)
-      .set('Authorization', `Bearer ${token}`)
-      .set('X-Almacenity-Empresa', a.codigo)
-      .expect(401);
-    expect(await aceptaciones(cuenta)).toEqual([]);
   });
 });

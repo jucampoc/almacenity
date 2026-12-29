@@ -8,7 +8,6 @@ import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import {
-  CONTRASENA_EMPRESA_B,
   EMPRESA_B,
   HOST_EMPRESA_B,
   limpiarEmpresaB,
@@ -95,11 +94,10 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     app = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    process.env.CENTRAL_ORIGEN = '';
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
-    tokenCliente = await sesionCuentaE2e(app, semilla.usuarios.cliente.telefono, EMPRESA_B.id);
+    tokenCliente = await sesionCuentaE2e(app, semilla.usuarios.cliente.telefono);
   });
 
   afterEach(async function () {
@@ -140,6 +138,7 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     expect(suspendida.body).toEqual({
       ...(activa.body as object),
       comprasDisponibles: false,
+      compraCentral: 'no_disponible',
     });
   });
 
@@ -171,7 +170,6 @@ describe('Rutas públicas de una empresa suspendida (e2e)', function () {
     await cambiarEstadoB('suspendida');
     const respuesta = await servidor()
       .post('/api/ventas/pedidos')
-      .set('Host', HOST_EMPRESA_B)
       .set('Authorization', `Bearer ${tokenCliente}`)
       .send({
         lineas: [{ varianteId: semilla.varianteId, cantidad: 1, precioEsperado: 10000 }],

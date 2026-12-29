@@ -15,6 +15,7 @@ const TIPO_FOTO = 'image/webp';
 const PATRON_ETIQUETA = /^(?:W\/)?("[^",]*")$/;
 
 export type ResolverEmpresaDelHost = (host: string) => Promise<number | null>;
+export type ComprobarHostCentral = (host: string) => boolean;
 
 function etiquetaConocida(peticion: Request): string | null {
   return PATRON_ETIQUETA.exec(peticion.headers['if-none-match'] ?? '')?.[1] ?? null;
@@ -27,6 +28,7 @@ export class ServidorArchivos {
     private readonly origen: string | LectorArchivos,
     private readonly firma: FirmaArchivos,
     private readonly empresaDelHost: ResolverEmpresaDelHost,
+    private readonly esHostCentral: ComprobarHostCentral,
   ) {}
 
   manejar(peticion: Request, respuesta: Response, siguiente: NextFunction): void {
@@ -61,6 +63,10 @@ export class ServidorArchivos {
     respuesta: Response,
     siguiente: NextFunction,
   ): void {
+    if (this.esHostCentral(peticion.hostname)) {
+      this.enviar(analizada.clave, CACHE_PUBLICO, peticion, respuesta, siguiente);
+      return;
+    }
     const enviar = this.enviar.bind(this);
     this.empresaDelHost(peticion.hostname).then(function (empresaId) {
       if (empresaId === null || empresaId !== analizada.empresaId) {

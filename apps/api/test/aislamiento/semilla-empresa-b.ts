@@ -4,7 +4,7 @@ import type { PrismaClient } from './../../src/generated/prisma/client';
 import type { Transaccion } from './../../src/prisma/prisma.service';
 import { siguienteNumero } from './../../src/ventas/numeracion';
 import { asignacionPredeterminada, type RolDeSemilla } from './../../prisma/roles-predeterminados';
-import { hostDeEmpresa, registrarSubdominioDePrueba } from './../dominio-e2e';
+import { hostDeEmpresa } from './../dominio-e2e';
 import { clientePropietario } from './../propietario';
 
 export const EMPRESA_B = { nombre: 'Empresa de aislamiento B', identificador: 'aislamiento-b' };
@@ -82,12 +82,6 @@ export async function borrarExcepcionesDeFacturas(
   }
 }
 
-const TRIGGERS_MIGRACION_CUENTAS = [
-  ['comprobaciones_migracion_cuentas', 'comprobaciones_migracion_cuentas_inmutable'],
-  ['migraciones_cuentas_detalle', 'migraciones_cuentas_detalle_inmutable'],
-  ['migraciones_cuentas', 'migraciones_cuentas_proteger'],
-];
-
 export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
   const empresa = await prisma.empresa.findUnique({
     where: { identificador: EMPRESA_B.identificador },
@@ -107,11 +101,6 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
         return factura.id;
       }),
     );
-    for (const [tabla, trigger] of TRIGGERS_MIGRACION_CUENTAS) {
-      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" DISABLE TRIGGER "${trigger}"`);
-      await tx.$executeRawUnsafe(`DELETE FROM "${tabla}" WHERE empresa_id = $1`, empresaId);
-      await tx.$executeRawUnsafe(`ALTER TABLE "${tabla}" ENABLE TRIGGER "${trigger}"`);
-    }
     await tx.devolucionFoto.deleteMany({ where: { empresaId } });
     await tx.devolucion.deleteMany({ where: { empresaId } });
     await tx.pago.deleteMany({ where: { empresaId } });
@@ -160,7 +149,7 @@ export async function limpiarEmpresaB(prisma: PrismaClient): Promise<void> {
     await tx.sesionCuenta.deleteMany({ where: { empresaId } });
     await tx.aceptacionCuenta.deleteMany({ where: { empresaId } });
     await tx.enlaceCuenta.deleteMany({ where: { empresaId } });
-    await tx.usuario.deleteMany({ where: { empresaId } });
+    await tx.$executeRaw`DELETE FROM usuarios WHERE empresa_id = ${empresaId}`;
     await tx.rolEmpresa.deleteMany({ where: { empresaId } });
     await tx.traspasoCompra.deleteMany({ where: { empresaId } });
     await tx.empresa.delete({ where: { id: empresaId } });
@@ -175,7 +164,6 @@ export async function sembrarEmpresaB(prisma: PrismaClient): Promise<SemillaEmpr
     async function (tx) {
       const empresa = await tx.empresa.create({ data: EMPRESA_B });
       const empresaId = empresa.id;
-      registrarSubdominioDePrueba(empresaId, EMPRESA_B.identificador);
       const usuarios = {} as Record<RolEmpresaB, UsuarioEmpresaB>;
       for (const [indice, rol] of ROLES_B.entries()) {
         const telefono = telefonoB(indice + 1);

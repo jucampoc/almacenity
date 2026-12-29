@@ -25,7 +25,7 @@ const TITULO = 'Crear cuenta';
 function CuentaCreada({ codigoEmpresa }: { codigoEmpresa: string }) {
   const conCompra = leerCompraEnCurso(codigoEmpresa) !== null;
   return (
-    <MarcoPublico titulo="Tu cuenta está lista">
+    <MarcoPublico titulo="Tu cuenta está lista" codigoEmpresa={codigoEmpresa}>
       {conCompra ? (
         <EnlaceBoton
           to={`${RUTA_COMPRA_CENTRAL}?${PARAMETRO_EMPRESA_ENLACE}=${encodeURIComponent(codigoEmpresa)}`}
@@ -156,6 +156,7 @@ export function PaginaConfirmarRegistro() {
   }
   return (
     <MarcoPublico
+      codigoEmpresa={enlace.codigoEmpresa}
       titulo={TITULO}
       descripcion="Elige tu contraseña para crear tu cuenta de cliente. Al crearla, tu correo queda confirmado. El enlace vence 30 minutos después de pedirlo."
     >

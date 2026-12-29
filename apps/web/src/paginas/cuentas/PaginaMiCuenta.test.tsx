@@ -30,6 +30,8 @@ function preparar(rol: RolDePrueba, ruta = '/mi-cuenta') {
     telefono: null,
     correo: 'actual@correo.co',
     correoVerificado: true,
+    nombreUsuario: 'sofia',
+    identificadorEmpresa: 'supertoys',
   });
   return renderizarComo(cuenta(rol), ruta);
 }
@@ -54,6 +56,12 @@ describe('PaginaMiCuenta', function () {
 
   afterEach(function () {
     vi.unstubAllGlobals();
+  });
+
+  it('muestra el usuario completo con el que se entra', async function () {
+    preparar('encargada');
+
+    expect(await screen.findByText('sofia@supertoys')).toBeInTheDocument();
   });
 
   it('ordena los apartados en una sola vista, con los formularios cerrados y sin id repetidos', async function () {

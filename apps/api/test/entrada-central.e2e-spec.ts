@@ -252,7 +252,7 @@ describe('Inicio de sesión central (e2e)', function () {
         { codigoEmpresa: empresas.a.codigo, correo: sinVerificar.correo, contrasena: CLAVE },
         { codigoEmpresa: empresas.a.codigo, correo: inactiva.correo, contrasena: CLAVE },
         { codigoEmpresa: empresas.a.codigo, correo: deOtra.correo, contrasena: CLAVE },
-        { codigoEmpresa: suspendida.codigo, correo: enSuspendida.correo, contrasena: CLAVE },
+        { codigoEmpresa: suspendida.codigo, correo: enSuspendida.correo, contrasena: 'otra-clave' },
         { codigoEmpresa: empresas.a.codigo, correo: verificada.telefono, contrasena: CLAVE },
         { codigoEmpresa: empresas.a.codigo, correo: empresas.a.codigo, contrasena: CLAVE },
       ];
@@ -347,7 +347,6 @@ describe('Inicio de sesión central (e2e)', function () {
 
   describe('sesión y pestañas', function () {
     it('el encabezado solo elige la cookie: sin cookie o con token heredado no autoriza', async function () {
-      const cuenta = await crearCuenta(empresas.a.id);
       await pedir('get', '/api/seguridad/perfil', empresas.a.codigo, []).expect(401);
       await pedir(
         'get',

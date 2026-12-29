@@ -32,7 +32,6 @@ import { AlertasService } from './../src/comun/alertas/alertas.service';
 import { hashearContrasenaCuenta } from './../src/seguridad/contrasenas/contrasena-cuenta';
 import { ConexionLimitesService } from './../src/plataforma/conexion/conexion-limites.service';
 import { TareasCuentasService } from './../src/seguridad/cuentas/tareas-cuentas';
-import { hostDeEmpresa } from './dominio-e2e';
 import { ACEPTACIONES_E2E, peticionCentral } from './cuentas-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -50,6 +49,7 @@ const SOLO_POR_IP = [
   'seguridad/correo-acceso/confirmar',
   'seguridad/google/entrada',
   'seguridad/google/entrada/completar',
+  'seguridad/google/registro',
   'seguridad/mfa/ingreso/passkeys/opciones',
   'seguridad/mfa/ingreso/passkeys/opciones-registro',
   'seguridad/mfa/ingreso/passkeys/registro',
@@ -58,6 +58,7 @@ const SOLO_POR_IP = [
   'seguridad/mfa/ingreso/totp',
   'seguridad/mfa/ingreso/totp/confirmar',
   'seguridad/mfa/ingreso/totp/verificar',
+  'seguridad/recuperacion-cuenta/completar',
   'seguridad/registro-cliente/verificar',
   'seguridad/restablecimiento/completar',
 ];
@@ -275,7 +276,9 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
         const permiso = (leer(CLAVE_PERMISO_PLATAFORMA) as string | undefined) ?? '';
         const exigible =
           leer(CLAVE_PUBLICO) === true ||
-          /^plataforma\.(reclamos|avisos_vinculo|cola_correo)\./.test(permiso);
+          /^plataforma\.(reclamos|avisos_vinculo|cola_correo|recuperaciones|dominios)\./.test(
+            permiso,
+          );
         const base = Reflect.getMetadata(PATH_METADATA, clase) as string;
         const ruta = Reflect.getMetadata(PATH_METADATA, manejador) as string;
         if (leer(CLAVE_LIMITE_OPERACION) && !leer(CLAVE_IDENTIFICADOR_LIMITE)) {
@@ -364,7 +367,6 @@ describe('Límite compartido por operación sensible (D210, e2e)', function () {
           function cambiar(token: string) {
             return request(app.getHttpServer())
               .post('/api/seguridad/perfil/correo')
-              .set('Host', hostDeEmpresa('principal'))
               .set('Authorization', `Bearer ${token}`)
               .send({ sub: 1, empresaId: 1 });
           }

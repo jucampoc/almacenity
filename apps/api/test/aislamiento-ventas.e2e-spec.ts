@@ -1,6 +1,5 @@
 import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -19,10 +18,9 @@ import {
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-ventas.e2e-spec.ts';
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TABLAS_VENTAS = [
   'clientes',
   'pedidos',
@@ -76,7 +74,7 @@ describe('Aislamiento de ventas, empaque, entregas y devoluciones entre empresas
     return request(app.getHttpServer())
       [metodo](`/api/ventas${ruta}`)
       .set('Authorization', `Bearer ${tokens[rol]}`)
-      .set('Host', hostDeToken(tokens[rol]));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {

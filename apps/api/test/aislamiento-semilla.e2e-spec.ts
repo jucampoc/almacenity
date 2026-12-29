@@ -3,13 +3,10 @@ import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
-import request from 'supertest';
 
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import {
-  HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -34,9 +31,6 @@ const TABLAS_CON_EMPRESA = [
   'mfa_ingresos_cuenta',
   'vinculos_google_cuenta',
   'intentos_google_cuenta',
-  'migraciones_cuentas',
-  'migraciones_cuentas_detalle',
-  'comprobaciones_migracion_cuentas',
   'correos_recuperacion_cuenta',
   'correos_recuperacion_historial',
   'solicitudes_invitacion',

@@ -1,7 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { SolicitudGuardarSuscripcionPush } from '@almacenity/tipos';
 import { empresaExigida } from '../contexto/contexto-peticion';
-import { restriccionUnica, violaRestriccionUnica } from '../prisma/restriccion-unica';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MENSAJE_SUSCRIPCION_AJENA } from './mensajes-push';
 import type { DestinoPush } from './proveedor-push';
@@ -18,40 +17,20 @@ export class PushRepository {
 
   async guardar(usuarioId: number, datos: SolicitudGuardarSuscripcionPush): Promise<void> {
     const empresaId = empresaExigida();
-    try {
-      await this.prisma.enEmpresa(async function (tx) {
-        await tx.suscripcionPush.upsert({
-          where: { endpoint: datos.endpoint, empresaId },
-          create: {
-            empresaId,
-            usuarioId,
-            endpoint: datos.endpoint,
-            p256dh: datos.p256dh,
-            auth: datos.auth,
-          },
-          update: { usuarioId, p256dh: datos.p256dh, auth: datos.auth },
-        });
-        const guardada = await tx.suscripcionPush.findUnique({
-          where: { endpoint: datos.endpoint },
-          select: { empresaId: true },
-        });
-        if (guardada?.empresaId !== empresaId) {
-          throw new ConflictException(MENSAJE_SUSCRIPCION_AJENA);
-        }
+    await this.prisma.enEmpresa(async function (tx) {
+      const claves = { usuarioId, p256dh: datos.p256dh, auth: datos.auth };
+      await tx.suscripcionPush.createMany({
+        data: [{ empresaId, endpoint: datos.endpoint, ...claves }],
+        skipDuplicates: true,
       });
-    } catch (error) {
-      const restriccion = restriccionUnica(error);
-      // El adaptador pg puede devolver el índice/campo único sin el nombre de
-      // tabla. En este punto solo se está guardando un endpoint push, cuya
-      // unicidad es global, por lo que ese conflicto pertenece a otra cuenta.
-      if (
-        violaRestriccionUnica(restriccion, 'suscripciones_push', 'endpoint') ||
-        restriccion?.campos.includes('endpoint')
-      ) {
+      const { count } = await tx.suscripcionPush.updateMany({
+        where: { empresaId, endpoint: datos.endpoint },
+        data: claves,
+      });
+      if (count === 0) {
         throw new ConflictException(MENSAJE_SUSCRIPCION_AJENA);
       }
-      throw error;
-    }
+    });
   }
 
   async eliminarDeUsuario(usuarioId: number, endpoint: string): Promise<void> {

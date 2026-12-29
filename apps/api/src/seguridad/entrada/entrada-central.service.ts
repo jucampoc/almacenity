@@ -161,6 +161,7 @@ export class EntradaCentralService {
       hashNuevo: verificacion.requiereRehash
         ? await hashearContrasenaCuenta(solicitud.contrasena)
         : null,
+      conNombreUsuario: !esCorreo,
     };
     let conMfa: boolean;
     if (cuenta.pendiente) {

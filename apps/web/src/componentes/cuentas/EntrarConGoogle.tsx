@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   clavesGoogle,
   consultarDisponibilidadGoogle,
+  iniciarEntradaGoogle,
   iniciarRegistroGoogle,
 } from '../../api/google';
 import { irAGoogle } from '../../sesion/intentoGoogle';
@@ -12,9 +13,14 @@ import { BotonGoogle } from './BotonGoogle';
 interface PropiedadesEntrarConGoogle {
   origen: string;
   deshabilitado: boolean;
+  codigoEmpresa?: string;
 }
 
-export function EntrarConGoogle({ origen, deshabilitado }: PropiedadesEntrarConGoogle) {
+export function EntrarConGoogle({
+  origen,
+  deshabilitado,
+  codigoEmpresa,
+}: PropiedadesEntrarConGoogle) {
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const { data, isPending } = useQuery({
@@ -28,8 +34,15 @@ export function EntrarConGoogle({ origen, deshabilitado }: PropiedadesEntrarConG
     asignarError(null);
     asignarEnviando(true);
     try {
-      const { url, intento } = await iniciarRegistroGoogle();
-      irAGoogle(url, { proposito: 'entrada', intento, codigoEmpresa: '', origen });
+      const { url, intento } = codigoEmpresa
+        ? await iniciarEntradaGoogle(codigoEmpresa)
+        : await iniciarRegistroGoogle();
+      irAGoogle(url, {
+        proposito: 'entrada',
+        intento,
+        codigoEmpresa: codigoEmpresa ?? '',
+        origen,
+      });
     } catch (motivo) {
       asignarError(motivo);
       asignarEnviando(false);
@@ -40,7 +53,9 @@ export function EntrarConGoogle({ origen, deshabilitado }: PropiedadesEntrarConG
     <div className="flex flex-col gap-2 border-t border-borde pt-4">
       <BotonGoogle
         texto={enviando ? 'Abriendo Google…' : 'Continuar con Google'}
-        deshabilitado={deshabilitado || enviando || isPending || !disponible}
+        deshabilitado={
+          deshabilitado || enviando || isPending || !disponible || codigoEmpresa === ''
+        }
         alPulsar={function () {
           void continuar();
         }}

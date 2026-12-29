@@ -16,6 +16,7 @@ import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { CampoTexto } from '../../componentes/formulario/CampoTexto';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
 import { RUTA_INICIO } from '../../rutas/navegacion';
+import { usuarioDeEmpresa } from '../../sesion/usuarioDeEmpresa';
 import { RUTA_INICIAR_SESION } from '../../sesion/almacenamiento';
 import { useSesion } from '../../sesion/useSesion';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
@@ -46,6 +47,7 @@ export function PaginaActivarCuenta() {
   const [datos, asignarDatos] = useState<DatosActivacion | null>(null);
   const [errorConsulta, asignarErrorConsulta] = useState<unknown>(null);
   const [nombre, asignarNombre] = useState('');
+  const [nombreUsuario, asignarNombreUsuario] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [confirmacion, asignarConfirmacion] = useState('');
   const [errorConfirmacion, asignarErrorConfirmacion] = useState<string | undefined>();
@@ -119,6 +121,7 @@ export function PaginaActivarCuenta() {
         codigoEmpresa: enlace.codigoEmpresa,
         token: enlace.token,
         nombre: nombre.trim(),
+        nombreUsuario: nombreUsuario.trim(),
         contrasena,
         aceptaciones: {
           terminos: versionDe(textos, 'terminos'),
@@ -142,7 +145,7 @@ export function PaginaActivarCuenta() {
   return (
     <MarcoPublico
       titulo="Activar cuenta"
-      descripcion={`Elige tu contraseña para activar la cuenta de ${datos.correo}. Al activarla, este correo queda verificado.`}
+      descripcion={`Elige tu usuario y tu contraseña para activar la cuenta de ${datos.correo}. Al activarla, este correo queda verificado.`}
     >
       <form
         className="flex flex-col gap-4"
@@ -167,9 +170,25 @@ export function PaginaActivarCuenta() {
           etiqueta="Correo de acceso"
           name="correo"
           type="email"
-          autoComplete="username"
+          autoComplete="email"
           readOnly
           value={datos.correo}
+        />
+        <CampoTexto
+          id="nombre-usuario"
+          etiqueta="Nombre de usuario"
+          name="nombreUsuario"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          minLength={3}
+          maxLength={40}
+          ayuda={`Entrarás como ${usuarioDeEmpresa(nombreUsuario, datos.identificadorEmpresa)}. Usa letras sin tilde, números, puntos o guiones.`}
+          value={nombreUsuario}
+          onChange={function (evento) {
+            asignarNombreUsuario(evento.target.value);
+          }}
         />
         <CamposContrasenaNueva
           contrasena={contrasena}

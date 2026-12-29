@@ -11,8 +11,6 @@ import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
-  HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   PREFIJO_TELEFONO_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -26,7 +24,7 @@ import {
   quitarAjustesDePrueba,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-seguridad.e2e-spec.ts';
 const PREFIJO_TELEFONO = '3990051';
@@ -56,7 +54,7 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     return request(app.getHttpServer())
       [metodo](`/api/seguridad${ruta}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {
@@ -87,7 +85,7 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     expect(await huellaB()).toEqual(antes);
   }
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -149,16 +147,9 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     });
     idDesarrollador = await crearUsuarioA('001', 'desarrollador');
     idPruebaA = await crearUsuarioA('002', 'empacador');
-    tokenDueno = await entrar(
-      process.env.SEMILLA_DUENO_TELEFONO as string,
-      process.env.SEMILLA_DUENO_CONTRASENA as string,
-    );
-    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}001`, CONTRASENA_PRUEBA);
-    tokenEncargadaB = await entrar(
-      semilla.usuarios.encargada.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}001`);
+    tokenEncargadaB = await entrar(semilla.usuarios.encargada.telefono);
   });
 
   afterAll(async function () {
@@ -192,11 +183,7 @@ describe('Aislamiento de seguridad, usuarios y permisos entre empresas (e2e)', f
     });
 
     it('el listado de B solo incluye usuarios de B', async function () {
-      const tokenDuenoB = await entrar(
-        semilla.usuarios.dueno.telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      );
+      const tokenDuenoB = await entrar(semilla.usuarios.dueno.telefono);
       {
         const respuesta = await como(tokenDuenoB, 'get', '/usuarios', '/usuarios').expect(200);
         const filas = await prisma.usuario.findMany({

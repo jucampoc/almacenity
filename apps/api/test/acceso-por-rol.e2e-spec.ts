@@ -1,4 +1,4 @@
-import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import { encabezadosSesionE2e, respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -59,8 +59,6 @@ const TELEFONOS: Record<RolSemilla, string> = {
   cliente: '3000000004',
 };
 
-const CONTRASENA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-
 const PERMISOS: { ruta: string; permitidos: RolSemilla[] }[] = [
   { ruta: '/api/prueba-roles/libre', permitidos: ROLES },
   { ruta: '/api/prueba-roles/sin-marca', permitidos: [] },
@@ -83,14 +81,24 @@ const RUTAS = PERMISOS.map(function (permiso) {
   return permiso.ruta;
 });
 
-function manipularFirma(token: string): string {
-  const partes = token.split('.');
-  const firma = partes[2];
-  const posicion = Math.floor(firma.length / 2);
-  const reemplazo = firma[posicion] === 'A' ? 'B' : 'A';
-  partes[2] = firma.slice(0, posicion) + reemplazo + firma.slice(posicion + 1);
-  return partes.join('.');
+function cookieManipulada(token: string): Record<string, string> {
+  const encabezados = encabezadosSesionE2e(token);
+  const [nombre, valor] = encabezados.Cookie.split('=');
+  const posicion = Math.floor(valor.length / 2);
+  const reemplazo = valor[posicion] === 'A' ? 'B' : 'A';
+  return {
+    ...encabezados,
+    Cookie: `${nombre}=${valor.slice(0, posicion)}${reemplazo}${valor.slice(posicion + 1)}`,
+  };
 }
+
+const NOMBRE_USUARIO: Record<string, string> = {
+  dueno: 'administrador',
+  encargada: 'encargada',
+  empacador: 'empacador',
+  distribuidor: 'distribuidor',
+  cliente: 'cliente',
+};
 
 const NOMBRE_ROL: Record<string, string> = {
   dueno: 'Dueño',
@@ -127,11 +135,12 @@ describe('Acceso por rol (e2e)', function () {
     await request(app.getHttpServer()).get(ruta).expect(401);
   });
 
-  it.each(RUTAS)('%s responde 401 con la firma manipulada', async function (ruta: string) {
-    await request(app.getHttpServer())
-      .get(ruta)
-      .set('Authorization', `Bearer ${manipularFirma(tokens.dueno)}`)
-      .expect(401);
+  it.each(RUTAS)('%s responde 401 con la cookie manipulada', async function (ruta: string) {
+    const peticion = request(app.getHttpServer()).get(ruta);
+    for (const [clave, valor] of Object.entries(cookieManipulada(tokens.dueno))) {
+      void peticion.set(clave, valor);
+    }
+    await peticion.expect(401);
   });
 
   it.each(RUTAS)('%s responde 401 con un token inválido', async function (ruta: string) {
@@ -158,6 +167,8 @@ describe('Acceso por rol (e2e)', function () {
 
       expect(respuesta.body).toEqual({
         ...usuarios[rol],
+        nombreUsuario: NOMBRE_USUARIO[rol],
+        identificadorEmpresa: 'principal',
         permisos: [...PERMISOS_ROL_PREDETERMINADO[rol]],
         telefono: TELEFONOS[rol],
         correo: null,

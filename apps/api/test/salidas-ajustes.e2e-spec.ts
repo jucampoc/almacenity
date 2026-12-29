@@ -10,7 +10,6 @@ import { Prisma } from './../src/generated/prisma/client';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_SALIDAS = '/api/inventario/movimientos/salidas';
 const RUTA_AJUSTES = '/api/inventario/movimientos/ajustes';
 

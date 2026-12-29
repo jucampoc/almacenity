@@ -69,8 +69,8 @@ function crearUsuario(id: number, rol: Rol, cambios: Partial<UsuarioConRol> = {}
     correo: null,
     correoVerificadoEn: null,
     versionCredencial: 1,
-    versionMinimaToken: 1,
     codigosRecuperacionFallos: 0,
+    nombreUsuario: null,
     contrasenaHash: 'hash-guardado',
     activo: true,
     activadaEn: new Date('2026-10-01T12:00:00.000Z'),
@@ -194,7 +194,7 @@ describe('SeguridadService (usuarios)', function () {
           rolAsignado: { id: 12, nombre: 'Rol 12', clase: 'empleado' },
           activo: true,
           correoVerificado: false,
-
+          nombreUsuario: null,
           creadoEn: '2026-10-01T12:00:00.000Z',
         },
       ]);

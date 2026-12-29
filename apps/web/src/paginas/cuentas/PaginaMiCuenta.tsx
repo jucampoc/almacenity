@@ -1,16 +1,18 @@
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
+import { AtSign } from 'lucide-react';
 import { Navigate } from 'react-router';
 import {
   HORAS_ESPERA_CORREO_RECUPERACION,
   admiteCorreosRecuperacion,
   requiereMfa,
+  type PerfilPropio,
 } from '@almacenity/tipos';
 import { clavesSeguridad, obtenerPerfilPropio } from '../../api/seguridad';
 import { MensajeError } from '../../componentes/MensajeError';
 import { CorreosRecuperacion } from '../../componentes/cuentas/CorreosRecuperacion';
-import { TarjetaFilas } from '../../componentes/cuentas/FilaCuenta';
+import { FilaCuenta, TarjetaFilas } from '../../componentes/cuentas/FilaCuenta';
 import { FilaContrasena } from '../../componentes/cuentas/FormularioContrasena';
 import { FilaCorreo } from '../../componentes/cuentas/FormularioCorreo';
 import { SeccionCuenta } from '../../componentes/cuentas/SeccionCuenta';
@@ -20,9 +22,27 @@ import { FilaGoogle } from '../../componentes/cuentas/TarjetaGoogle';
 import { RUTA_INICIO, RUTA_PERFIL } from '../../rutas/navegacion';
 import { nombreDelRol } from '../../sesion/etiquetasRol';
 import { useSesion } from '../../sesion/useSesion';
+import { usuarioDeEmpresa } from '../../sesion/usuarioDeEmpresa';
 import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
-function CorreoPropio() {
+function FilaUsuario({ perfil }: { perfil: PerfilPropio }) {
+  if (!perfil.identificadorEmpresa) {
+    return null;
+  }
+  return (
+    <FilaCuenta
+      titulo="Usuario"
+      icono={AtSign}
+      detalle={
+        perfil.nombreUsuario
+          ? usuarioDeEmpresa(perfil.nombreUsuario, perfil.identificadorEmpresa)
+          : 'Esta cuenta no tiene nombre de usuario. Entra con tu correo desde «Iniciar sesión» en la tienda de tu empresa.'
+      }
+    />
+  );
+}
+
+function DatosDeAcceso() {
   const consulta = useQuery({
     queryKey: clavesSeguridad.perfilPropio,
     queryFn: obtenerPerfilPropio,
@@ -46,7 +66,12 @@ function CorreoPropio() {
       </div>
     );
   }
-  return <FilaCorreo perfil={consulta.data} />;
+  return (
+    <>
+      <FilaUsuario perfil={consulta.data} />
+      <FilaCorreo perfil={consulta.data} />
+    </>
+  );
 }
 
 export function PaginaMiCuenta() {
@@ -76,7 +101,7 @@ export function PaginaMiCuenta() {
         descripcion="Los datos con los que entras a Almacenity."
       >
         <TarjetaFilas>
-          <CorreoPropio />
+          <DatosDeAcceso />
           <FilaContrasena origen={RUTA_INICIO} />
           <FilaGoogle />
         </TarjetaFilas>

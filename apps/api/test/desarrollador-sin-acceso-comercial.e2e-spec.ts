@@ -26,7 +26,6 @@ import { asignacionDeRol, clientePropietario, poolPropietario } from './propieta
 
 const PREFIJO_TELEFONO = '3990156';
 const CONTRASENA_PRUEBA = 'clave-d156-e2e';
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const ROLES_SEMILLA: [RolPredeterminado, string][] = [
   ['dueno', process.env.SEMILLA_DUENO_TELEFONO as string],
   ['encargada', '3000000001'],
@@ -118,7 +117,7 @@ describe('El desarrollador sin acceso comercial (D156) (e2e)', function () {
   let tokenDesarrollador: string;
   let conPermiso: RutaConPermiso[];
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -165,7 +164,7 @@ describe('El desarrollador sin acceso comercial (D156) (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}001`, CONTRASENA_PRUEBA);
+    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}001`);
     conPermiso = rutasConPermiso(app);
   });
 
@@ -263,7 +262,7 @@ describe('El desarrollador sin acceso comercial (D156) (e2e)', function () {
   it.each(ROLES_SEMILLA)(
     'el rol predeterminado %s conserva exactamente sus permisos',
     async function (rol, telefono) {
-      const perfil = await perfilDe(await entrar(telefono, CONTRASENA_SEMILLA));
+      const perfil = await perfilDe(await entrar(telefono));
 
       expect([...perfil.permisos].sort()).toEqual([...PERMISOS_ROL_PREDETERMINADO[rol]].sort());
     },

@@ -180,12 +180,16 @@ describe('Permisos de plataforma (e2e)', function () {
 
   it('una ruta de plataforma sin permiso declarado, o con uno fuera del catálogo, se rechaza', async function () {
     const deReclamos = function (permiso: string) {
-      return /^plataforma\.(reclamos|avisos_vinculo|cola_correo)\./.test(permiso);
+      return /^plataforma\.(reclamos|recuperaciones|avisos_vinculo|cola_correo)\./.test(permiso);
+    };
+    const deDominios = function (permiso: string) {
+      return permiso === 'plataforma.dominios.gestionar';
     };
     for (const permisos of [
       PERMISOS_PLATAFORMA.filter(deReclamos),
+      PERMISOS_PLATAFORMA.filter(deDominios),
       PERMISOS_PLATAFORMA.filter(function (permiso) {
-        return !deReclamos(permiso);
+        return !deReclamos(permiso) && !deDominios(permiso);
       }),
     ]) {
       const { sesion } = await operador(permisos);

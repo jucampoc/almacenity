@@ -1,4 +1,4 @@
-import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
+import { respuestaSesionCuentaE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { RespuestaSesionCuentaE2e } from './tipos-sesion-e2e';
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -22,7 +22,6 @@ import { AppModule } from './../src/app.module';
 import { BuzonLocalCorreo } from './../src/comun/correo/buzon-local-correo';
 import { CORREO_TRANSACCIONAL } from './../src/comun/correo/correo-transaccional';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from './../src/comun/clientes/telefono-cliente';
-import { MENSAJE_COMPRA_SOLO_CENTRAL } from './../src/comun/guards/compra-local.guard';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { calcularHashToken } from './../src/plataforma/verificacion-correo/token-verificacion';
@@ -376,6 +375,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       const consumido = await consumir(datos).expect(200);
       expect(consumido.body as TraspasoCompraConsumido).toEqual({
         codigoEmpresa: codigoA,
+        codigoMayorista: null,
         lineas: [{ varianteId: varianteA, cantidad: 2 }],
       });
       const repetido = await consumir(datos).expect(400);
@@ -574,7 +574,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       });
     });
 
-    it('el enlace sirve hasta los 30 minutos, y los de 10 ya emitidos se pueden usar o reemplazar (D231)', async function () {
+    it('el enlace sirve hasta los 30 minutos y la base no admite otro plazo (D231)', async function () {
       const correo = correoNuevo();
       await registrar(codigoA, correo);
       await ajustarEnlace(
@@ -583,21 +583,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       );
       await verificar(codigoA, tokenRecibido(correo)).expect(200);
 
-      const diezMinutos = `vence_en = creado_en + interval '10 minutes'`;
-      const anterior = correoNuevo();
-      await registrar(codigoA, anterior);
-      await ajustarEnlace(anterior, diezMinutos);
-      await verificar(codigoA, tokenRecibido(anterior)).expect(200);
-
-      const reemplazado = correoNuevo();
-      await registrar(codigoA, reemplazado);
-      await ajustarEnlace(reemplazado, diezMinutos);
-      const viejo = tokenRecibido(reemplazado);
-      await registrar(codigoA, reemplazado);
-      await verificar(codigoA, viejo).expect(400);
-      await verificar(codigoA, tokenRecibido(reemplazado)).expect(200);
-
-      for (const plazo of ['31 minutes', '20 minutes', '1 hour']) {
+      for (const plazo of ['31 minutes', '10 minutes', '1 hour']) {
         await registrar(codigoA, correoNuevo('plazo'));
         await expect(
           ajustarEnlace('%plazo%', `vence_en = creado_en + interval '${plazo}'`),
@@ -1090,10 +1076,12 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         estado: 'pendiente',
         total: precioA,
         lineas: 1,
+        mayorista: false,
       });
       expect(Object.keys(consumido.body as object).sort()).toEqual([
         'estado',
         'lineas',
+        'mayorista',
         'numero',
         'total',
       ]);
@@ -1573,7 +1561,6 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         const nuevo = correoContacto();
         const editado = await request(app.getHttpServer())
           .patch(`/api/ventas/clientes/${perfil.id}`)
-          .set('Host', HOST_PRINCIPAL)
           .set('Authorization', `Bearer ${token}`)
           .send({ correoContacto: nuevo.toUpperCase() })
           .expect(200);
@@ -1583,7 +1570,6 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
         });
         const creado = await request(app.getHttpServer())
           .post('/api/ventas/clientes')
-          .set('Host', HOST_PRINCIPAL)
           .set('Authorization', `Bearer ${token}`)
           .send({
             nombre: 'Perfil del panel',
@@ -1616,7 +1602,7 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
       return (respuesta.body as { compraCentral: string }).compraCentral;
     }
 
-    it('el registro heredado ya no existe y el pedido heredado de la tienda responde 403 sin crear nada (D169, D249)', async function () {
+    it('el registro heredado ya no existe y la sesión no sirve en la tienda, que no crea pedidos (D169, D249)', async function () {
       const telefono = `${PREFIJO_TELEFONO}077`;
       await enTienda(HOST_PRINCIPAL, '/api/seguridad/registro')
         .send({ nombre: 'Local', telefono, direccion: 'Calle 1', contrasena: CONTRASENA })
@@ -1625,14 +1611,13 @@ describe('Compra desde el catálogo en el dominio central (e2e)', function () {
 
       const token = await sesionCuentaE2e(app, '3000000004');
       const pedidos = await prisma.pedido.count({ where: { empresaId: 1 } });
-      const pedido = await enTienda(HOST_PRINCIPAL, '/api/ventas/pedidos')
+      await enTienda(HOST_PRINCIPAL, '/api/ventas/pedidos')
         .set('Authorization', `Bearer ${token}`)
         .send({
           lineas: [{ varianteId: varianteA, cantidad: 1, precioEsperado: precioA }],
           claveIdempotencia: randomUUID(),
         })
-        .expect(403);
-      expect(mensaje(pedido.body)).toBe(MENSAJE_COMPRA_SOLO_CENTRAL);
+        .expect(404);
       expect(await prisma.pedido.count({ where: { empresaId: 1 } })).toBe(pedidos);
     });
 

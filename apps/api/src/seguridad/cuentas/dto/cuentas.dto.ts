@@ -68,6 +68,17 @@ export function ReglasCodigoEmpresa() {
   );
 }
 
+export function ReglasNombreUsuario() {
+  return applyDecorators(
+    IsString({ message: 'El nombre de usuario debe ser un texto' }),
+    IsNotEmpty({ message: 'El nombre de usuario es obligatorio' }),
+    MaxLength(40, { message: 'El nombre de usuario no puede tener más de 40 caracteres' }),
+    Matches(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}$/, {
+      message: 'Usa entre 3 y 40 letras, números, puntos, guiones o guiones bajos',
+    }),
+  );
+}
+
 export function ReglasTelefonoOpcional() {
   return applyDecorators(
     ValidateIf(function (solicitud: { telefono?: unknown }) {
@@ -99,12 +110,7 @@ export class CrearUsuarioConCredencialesDto implements SolicitudCrearUsuarioConC
   @ReglasNombre()
   nombre: string;
 
-  @IsString({ message: 'El nombre de usuario debe ser un texto' })
-  @IsNotEmpty({ message: 'El nombre de usuario es obligatorio' })
-  @MaxLength(40, { message: 'El nombre de usuario no puede tener más de 40 caracteres' })
-  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9._-]{2,39}$/, {
-    message: 'Usa entre 3 y 40 letras, números, puntos, guiones o guiones bajos',
-  })
+  @ReglasNombreUsuario()
   nombreUsuario: string;
 
   @ReglasContrasenaNueva()
@@ -186,6 +192,9 @@ export function ReglasAceptacionesAcceso() {
 export class ActivarCuentaDto extends EnlaceCuentaDto implements SolicitudActivarCuenta {
   @ReglasNombre()
   nombre: string;
+
+  @ReglasNombreUsuario()
+  nombreUsuario: string;
 
   @ReglasContrasenaNueva()
   contrasena: string;

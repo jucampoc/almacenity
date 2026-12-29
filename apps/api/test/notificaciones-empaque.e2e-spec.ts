@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -24,7 +23,6 @@ import {
   usuarioDeEmpresaInicial,
 } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/empaque-e2e-';
 const PREFIJO_TELEFONO = '3990031';
 const CONTRASENA_PRUEBA = 'clave-empaque-e2e';
@@ -66,7 +64,7 @@ describe('Notificaciones push de pedidos listos para empacar (e2e)', function ()
   let respaldo: { stockActual: number; stockReservado: number };
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 

@@ -642,10 +642,10 @@ describe('Correo de cuenta y enlaces de un solo uso (e2e)', function () {
 
   describe('migración', function () {
     async function reaplicar(cliente: pg.PoolClient, antes: string[]) {
-      await cliente.query('DROP TABLE "enlaces_cuenta"');
+      await cliente.query('DROP TABLE "enlaces_cuenta" CASCADE');
       await cliente.query('DROP FUNCTION "enlaces_cuenta_proteger"()');
       await cliente.query('DROP FUNCTION "vigencia_enlace_cuenta"("proposito_enlace_cuenta")');
-      await cliente.query('DROP TYPE "proposito_enlace_cuenta"');
+      await cliente.query('DROP TYPE "proposito_enlace_cuenta" CASCADE');
       await cliente.query('DROP TRIGGER "usuarios_correo_verificacion" ON "usuarios"');
       await cliente.query('DROP FUNCTION "usuarios_correo_verificacion"()');
       await cliente.query('ALTER TABLE "usuarios" DROP COLUMN "correo_verificado_en"');

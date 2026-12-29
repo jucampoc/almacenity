@@ -28,6 +28,7 @@ export interface DatosNuevaSesionCuenta {
 export interface ContrasenaVerificada {
   hashVerificado: string;
   hashNuevo: string | null;
+  conNombreUsuario?: boolean;
 }
 
 export type ResultadoCreacionSesion =
@@ -103,7 +104,8 @@ export class SesionesCuentaRepository {
         const verificacion = datos.verificacion;
         if (
           verificacion &&
-          (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
+          ((!verificacion.conNombreUsuario && !cuenta.verificado) ||
+            cuenta.contrasenaHash !== verificacion.hashVerificado)
         ) {
           return { resultado: 'cuenta_no_vigente' };
         }

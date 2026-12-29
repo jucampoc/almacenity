@@ -9,7 +9,7 @@ import { AppModule } from './../src/app.module';
 import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
-import { HOST_CENTRAL_E2E, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
+import { hostDeEmpresa } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
@@ -23,12 +23,8 @@ describe('Perfil propio (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
 
-  async function entrar(telefono: string) {
-    return sesionCuentaE2e(app, telefono);
-  }
-
   async function token(telefono: string) {
-    return entrar(telefono);
+    return sesionCuentaE2e(app, telefono);
   }
 
   function como(tokenAcceso: string, metodo: 'get' | 'patch' | 'put', ruta: string) {
@@ -111,7 +107,7 @@ describe('Perfil propio (e2e)', function () {
   });
 
   describe('PATCH /perfil', function () {
-    it('cambia el teléfono del usuario y de su cliente; el nuevo teléfono sirve para entrar', async function () {
+    it('cambia el teléfono del usuario y de su cliente, no el de un perfil ajeno', async function () {
       const cliente = await crearUsuario('02', 'cliente');
       const ajeno = await prisma.cliente.create({
         data: {
@@ -132,8 +128,6 @@ describe('Perfil propio (e2e)', function () {
       expect(propio.telefono).toBe(`${PREFIJO}92`);
       const intacto = await prisma.cliente.findUniqueOrThrow({ where: { id: ajeno.id } });
       expect(intacto.telefono).toBe(`${PREFIJO}02`);
-      expect((await entrar(`${PREFIJO}92`)).status).toBe(200);
-      expect((await entrar(`${PREFIJO}02`)).status).toBe(401);
     });
 
     it('el personal sin usuarios.gestionar también edita su perfil', async function () {
@@ -223,28 +217,19 @@ describe('Perfil propio (e2e)', function () {
     });
   });
 
-  it.each<RolDeSemilla>(['cliente', 'encargada', 'dueno', 'desarrollador'])(
-    'PUT /perfil/contrasena no acepta la sesión heredada por teléfono de %s (D253)',
-    async function (rol) {
-      const { id } = await crearUsuario('13', rol);
-      const tokenAcceso = await token(`${PREFIJO}13`);
-      const { contrasenaHash } = await prisma.usuario.findUniqueOrThrow({ where: { id } });
+  it('PUT /perfil/contrasena no responde en la dirección de una tienda', async function () {
+    const { id } = await crearUsuario('13', 'encargada');
+    const { contrasenaHash } = await prisma.usuario.findUniqueOrThrow({ where: { id } });
 
-      await como(tokenAcceso, 'put', RUTA_CONTRASENA)
-        .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
-        .expect(404);
-      await como(tokenAcceso, 'put', RUTA_CONTRASENA)
-        .set('Host', HOST_CENTRAL_E2E)
-        .set('Origin', ORIGEN_CENTRAL_E2E)
-        .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
-        .expect(401);
+    await como(await token(`${PREFIJO}13`), 'put', RUTA_CONTRASENA)
+      .set('Host', hostDeEmpresa('principal'))
+      .send({ contrasenaActual: CONTRASENA, contrasenaNueva: 'clave-nueva-13' })
+      .expect(404);
 
-      expect((await prisma.usuario.findUniqueOrThrow({ where: { id } })).contrasenaHash).toBe(
-        contrasenaHash,
-      );
-      await como(tokenAcceso, 'get', RUTA_PERFIL).expect(200);
-    },
-  );
+    expect((await prisma.usuario.findUniqueOrThrow({ where: { id } })).contrasenaHash).toBe(
+      contrasenaHash,
+    );
+  });
 
   it('las rutas administrativas siguen exigiendo usuarios.gestionar', async function () {
     const cliente = await crearUsuario('16', 'cliente');

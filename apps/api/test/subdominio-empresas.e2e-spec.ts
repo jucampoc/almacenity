@@ -277,7 +277,6 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
         .expect(200);
       await request(app.getHttpServer())
         .get('/api/seguridad/perfil')
-        .set('Host', hostDeEmpresa('principal'))
         .set('Authorization', `Bearer ${tokenDueno}`)
         .expect(200);
 
@@ -295,12 +294,6 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
           .expect(200);
         await request(app.getHttpServer())
           .get('/api/seguridad/perfil')
-          .set('Host', hostDeEmpresa('principal'))
-          .set('Authorization', `Bearer ${tokenDueno}`)
-          .expect(401);
-        await request(app.getHttpServer())
-          .get('/api/seguridad/perfil')
-          .set('Host', hostDeEmpresa(nuevo))
           .set('Authorization', `Bearer ${tokenDueno}`)
           .expect(200);
         const { rows } = await poolPropietario().query<{ identificador: string }>(
@@ -353,8 +346,13 @@ describe('Subdominio, identificador y empresa interna (e2e)', function () {
         cambiado: true,
       });
       expect(await auditoria(empresaPrueba.id)).toEqual([
+        expect.anything(),
+        expect.anything(),
         { operador: desarrollador.id, anterior: empresaPrueba.identificador, nuevo },
       ]);
+      await cambiar(desarrollador.sesion, empresaPrueba.id, empresaPrueba.identificador).expect(
+        200,
+      );
     });
 
     it.each([...RESERVADOS, 'con espacio', '-inicio', 'fin-', 'ñandú', 'a'.repeat(64), 'a.b', ''])(

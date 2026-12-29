@@ -116,7 +116,7 @@ describe('aceptaciones del acceso central', function () {
   });
 
   it('en desarrollo permite acceso de prueba sin textos legales configurados', async function () {
-    const repositorio = { pendientes: jest.fn() };
+    const repositorio = { pendientes: jest.fn().mockResolvedValue([]) };
     const servicio = new AceptacionesAccesoService(
       { textos: null, permitePruebasSinTextos: true } as unknown as TextosLegalesService,
       repositorio as unknown as AceptacionesAccesoRepository,

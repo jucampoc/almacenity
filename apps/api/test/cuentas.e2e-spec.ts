@@ -27,6 +27,7 @@ import {
   MENSAJE_CORREO_CAMBIADO,
   MENSAJE_CORRECCION_SOLICITADA,
   MENSAJE_INVITACION_SOLICITADA,
+  MENSAJE_NOMBRE_USUARIO_OCUPADO,
   MENSAJE_REINTENTO_SOLICITADO,
   MENSAJE_RESTABLECIMIENTO_INICIADO,
   MENSAJE_RESTABLECIMIENTO_SOLICITADO,
@@ -48,7 +49,7 @@ import {
   peticionCentral,
   type SesionCentral,
 } from './cuentas-e2e';
-import { hostDeEmpresa } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -56,9 +57,7 @@ const PREFIJO = '3990177';
 const DOMINIO_CORREO = 'cuentas-e2e.prueba';
 const CONTRASENA = 'clave-cuentas-e2e-1';
 const CONTRASENA_NUEVA = 'clave-cuentas-e2e-nueva';
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const HORA_MS = 60 * 60_000;
-const HOST_PRINCIPAL = hostDeEmpresa('principal');
 
 function correoNuevo(prefijo = 'persona'): string {
   return `${prefijo}.${randomBytes(5).toString('hex')}@${DOMINIO_CORREO}`;
@@ -80,14 +79,14 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
   let idOtroAdminTienda: number;
   let telefonos = 0;
 
-  async function entrar(telefono: string, contrasena = CONTRASENA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
   function como(token: string, metodo: 'get' | 'post' | 'patch' | 'put', ruta: string) {
     return request(app.getHttpServer())
       [metodo](`/api/seguridad${ruta}`)
-      .set('Host', HOST_PRINCIPAL)
+      .set('Host', HOST_CENTRAL_E2E)
       .set('Authorization', `Bearer ${token}`);
   }
 
@@ -290,8 +289,8 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     );
     codigoEmpresa = rows[0].codigo;
     identificadorEmpresa = rows[0].identificador;
-    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string, CONTRASENA_SEMILLA);
-    tokenEncargada = await entrar('3000000001', CONTRASENA_SEMILLA);
+    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenEncargada = await entrar('3000000001');
     const adminTienda = await crearUsuario('administrador_tienda');
     tokenAdminTienda = await entrar(adminTienda.telefono);
     idOtroAdminTienda = (await crearUsuario('administrador_tienda')).id;
@@ -335,7 +334,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       } satisfies SesionCentral;
       await peticionCentral(app, 'put', '/api/seguridad/perfil/contrasena', sesion)
         .send({ contrasenaActual: contrasenaInicial, contrasenaNueva: CONTRASENA_NUEVA })
-        .expect(200);
+        .expect(204);
       await entrarCentral(app, codigoEmpresa, nombreUsuario, contrasenaInicial).expect(401);
       await entrarCentral(app, codigoEmpresa, nombreUsuario, CONTRASENA_NUEVA).expect(200);
       const entradaCompuesta = await entrarCentral(
@@ -422,6 +421,34 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       const enlace = enlaceRecibido(buzon, correo);
       await activar(enlace).expect(400);
       await entrarCentral(app, codigoEmpresa, correo, CONTRASENA).expect(200);
+    });
+
+    it('la persona elige su nombre de usuario al activar, entra con él y uno ocupado no gasta el enlace', async function () {
+      const correo = correoNuevo();
+      await invitarComoAdministrador({ correo, rolId: await rolId('empacador') }).expect(202);
+      await tareas.esperar();
+      const enlace = enlaceRecibido(buzon, correo);
+      const nombreUsuario = `elegido.${randomBytes(5).toString('hex')}`;
+
+      const ocupado = await peticionCentral(app, 'post', '/api/seguridad/activacion')
+        .send(datosActivacion(enlace, CONTRASENA, 'Persona invitada', 'ENCARGADA'))
+        .expect(409);
+      expect((ocupado.body as { message: string }).message).toBe(MENSAJE_NOMBRE_USUARIO_OCUPADO);
+      await peticionCentral(app, 'post', '/api/seguridad/activacion')
+        .send(datosActivacion(enlace, CONTRASENA, 'Persona invitada', 'con espacio'))
+        .expect(400);
+      const activada = await peticionCentral(app, 'post', '/api/seguridad/activacion')
+        .send(datosActivacion(enlace, CONTRASENA, 'Persona invitada', nombreUsuario.toUpperCase()))
+        .expect(200);
+
+      const perfil = await peticionCentral(app, 'get', '/api/seguridad/perfil', {
+        cookie: cookieDeSesionCentral(activada) as string,
+        codigoEmpresa,
+      }).expect(200);
+      expect(perfil.body).toMatchObject({ nombreUsuario, identificadorEmpresa });
+      await entrarCentral(app, '', `${nombreUsuario}@${identificadorEmpresa}`, CONTRASENA).expect(
+        200,
+      );
     });
 
     it('una invitación a un rol con gestión de cuentas solo se activa después del MFA', async function () {
@@ -682,7 +709,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
       await request(app.getHttpServer())
         .delete(`/api/seguridad/roles/${rolTemporal.id}`)
-        .set('Host', HOST_PRINCIPAL)
+        .set('Host', HOST_CENTRAL_E2E)
         .set('Authorization', `Bearer ${tokenDueno}`)
         .expect(204);
       expect((await cuenta(id)).rol).toBe('empleado');
@@ -1007,7 +1034,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       }
       await request(app.getHttpServer())
         .post('/api/seguridad/invitaciones/aceptar')
-        .set('Host', HOST_PRINCIPAL)
+        .set('Host', HOST_CENTRAL_E2E)
         .send({ token: 'x', telefono: '3000000000', nombre: 'x', contrasena: CONTRASENA })
         .expect(404);
       await entrar(objetivo.telefono);
@@ -1094,10 +1121,10 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       const ganadora = respuestas[0].status === 200 ? CONTRASENA_NUEVA : 'otra-clave-carrera';
       await request(app.getHttpServer())
         .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_PRINCIPAL)
+        .set('Host', HOST_CENTRAL_E2E)
         .send({ telefono: objetivo.telefono, contrasena: CONTRASENA })
         .expect(404);
-      await entrar(objetivo.telefono, ganadora);
+      await entrarCentral(app, codigoEmpresa, correo, ganadora).expect(200);
       await completarRestablecimiento(enlace.token).expect(400);
     });
 
@@ -1148,7 +1175,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
 
     it('la solicitud propia responde lo mismo exista o no la cuenta y solo envía a un correo verificado', async function () {
       const correo = correoNuevo('propia');
-      const objetivo = await crearUsuario('empacador', { correo });
+      await crearUsuario('empacador', { correo });
       const casos = [
         { codigoEmpresa, correo: correo.toUpperCase() },
         { codigoEmpresa, correo: correoNuevo('no-existe') },
@@ -1165,7 +1192,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       expect(buzon.mensajes()).toHaveLength(antes + 1);
       const enlace = enlaceRecibido(buzon, correo);
       await completarRestablecimiento(enlace.token).expect(200);
-      await entrar(objetivo.telefono, CONTRASENA_NUEVA);
+      await entrarCentral(app, codigoEmpresa, correo, CONTRASENA_NUEVA).expect(200);
     });
 
     it('un enlace vencido no cambia la contraseña', async function () {
@@ -1184,7 +1211,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
     it('fuera del origen central no se solicita ni se completa', async function () {
       await request(app.getHttpServer())
         .post('/api/seguridad/restablecimiento')
-        .set('Host', HOST_PRINCIPAL)
+        .set('Host', HOST_CENTRAL_E2E)
         .send({ codigoEmpresa, correo: correoNuevo() })
         .expect(function (respuesta) {
           expect(respuesta.status).toBeGreaterThanOrEqual(400);
@@ -1298,7 +1325,7 @@ describe('Alta, restablecimiento y cambio de correo de cuentas de empresa (e2e)'
       try {
         ingreso = await request(app.getHttpServer())
           .post('/api/seguridad/iniciar-sesion')
-          .set('Host', HOST_PRINCIPAL)
+          .set('Host', HOST_CENTRAL_E2E)
           .send({ telefono: empleado.telefono, contrasena: CONTRASENA });
       } finally {
         reactivarMfaAutomatico();

@@ -9,13 +9,12 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import {
-  CONTRASENA_EMPRESA_B,
   EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { DOMINIO_E2E, hostDeEmpresa } from './dominio-e2e';
+import { DOMINIO_E2E, hostDeEmpresa, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { clientePropietario } from './propietario';
 
 const DOMINIO = DOMINIO_E2E;
@@ -24,7 +23,6 @@ const HOST_B = hostDeEmpresa(EMPRESA_B.identificador);
 const WHATSAPP_A = '573001110001';
 const WHATSAPP_B = '573002220002';
 const MENSAJE_EMPRESA_INEXISTENTE = 'La empresa no existe';
-const MENSAJE_SESION_INVALIDA = 'La sesión no es válida o expiró';
 
 describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function () {
   let app: NestExpressApplication;
@@ -34,6 +32,10 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
   let tokenB: string;
   let whatsappOriginalA: string | null;
   const confiarProxyOriginal = process.env.CONFIAR_PROXY;
+
+  function entradaDe(codigo: string): string {
+    return `${ORIGEN_CENTRAL_E2E}/iniciar-sesion?empresa=${codigo}`;
+  }
 
   function publica(ruta: string, host?: string) {
     const peticion = request(app.getHttpServer()).get(`/api${ruta}`);
@@ -47,7 +49,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
     return host ? peticion.set('Host', host) : peticion;
   }
 
-  async function entrar(telefono: string, contrasena: string, host: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -78,12 +80,8 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
       where: { id: semilla.empresaId },
       data: { whatsapp: WHATSAPP_B },
     });
-    tokenA = await entrar(
-      process.env.SEMILLA_DUENO_TELEFONO as string,
-      process.env.SEMILLA_DUENO_CONTRASENA as string,
-      HOST_A,
-    );
-    tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_B);
+    tokenA = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenB = await entrar(semilla.usuarios.dueno.telefono);
   });
 
   afterAll(async function () {
@@ -108,11 +106,13 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
         compraCentral: 'disponible',
+        entradaCentral: entradaDe('principal'),
       });
       expect(b.body).toEqual({
         whatsappBodega: WHATSAPP_B,
         comprasDisponibles: true,
         compraCentral: empresaB.codigoEmpresa === null ? 'no_disponible' : 'disponible',
+        entradaCentral: empresaB.codigoEmpresa && entradaDe(empresaB.codigoEmpresa),
       });
     });
 
@@ -162,6 +162,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
         compraCentral: 'disponible',
+        entradaCentral: entradaDe('principal'),
       });
     });
   });
@@ -209,6 +210,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
         compraCentral: 'disponible',
+        entradaCentral: entradaDe('principal'),
       });
     });
 
@@ -221,6 +223,7 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
         compraCentral: 'disponible',
+        entradaCentral: entradaDe('principal'),
       });
     });
 
@@ -239,27 +242,19 @@ describe('Empresa resuelta por el subdominio en rutas públicas (e2e)', function
         whatsappBodega: WHATSAPP_A,
         comprasDisponibles: true,
         compraCentral: 'disponible',
+        entradaCentral: entradaDe('principal'),
       });
     });
   });
 
   describe('rutas privadas', function () {
-    it('un token de una empresa en el subdominio de otra responde 401', async function () {
-      for (const [token, host] of [
-        [tokenA, HOST_B],
-        [tokenB, HOST_A],
-        [tokenA, `desconocida.${DOMINIO}`],
-      ] as const) {
-        const respuesta = await privada('/seguridad/perfil', token, host).expect(401);
-        expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
+    it('una sesión solo sirve en el dominio central, en ningún subdominio', async function () {
+      for (const token of [tokenA, tokenB]) {
+        await privada('/seguridad/perfil', token).expect(200);
+        for (const host of [HOST_A, HOST_B, `desconocida.${DOMINIO}`]) {
+          await privada('/seguridad/perfil', token, host).expect(404);
+        }
       }
-    });
-
-    it('con varias empresas, cada token responde en su subdominio y sin subdominio responde 401 (15f)', async function () {
-      await privada('/inventario/productos', tokenA, HOST_A).expect(200);
-      await privada('/seguridad/perfil', tokenB, HOST_B).expect(200);
-      await privada('/inventario/productos', tokenA).expect(401);
-      await privada('/seguridad/perfil', tokenB).expect(401);
     });
 
     it('el subdominio nunca autoriza: sin token sigue respondiendo 401', async function () {

@@ -101,6 +101,7 @@ export interface SolicitudEnlaceCuenta {
 export interface DatosActivacion {
   nombre: string;
   correo: string;
+  identificadorEmpresa: string;
   requiereMfa: boolean;
   textos: TextoLegal[];
 }
@@ -121,6 +122,7 @@ export interface RespuestaAceptacionesPendientes {
 
 export interface SolicitudActivarCuenta extends SolicitudEnlaceCuenta {
   nombre: string;
+  nombreUsuario: string;
   contrasena: string;
   aceptaciones: AceptacionesActivacion;
 }

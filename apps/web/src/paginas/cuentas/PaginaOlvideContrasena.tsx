@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
+import { PARAMETRO_EMPRESA_ENLACE } from '@almacenity/tipos';
 import { EnlaceTexto } from '../../componentes/formulario/EnlaceTexto';
 import { Boton } from '../../componentes/formulario/Boton';
 import { solicitarRestablecimiento } from '../../api/cuentas';
@@ -10,7 +12,10 @@ import { useTituloDocumento } from '../../utilidades/useTituloDocumento';
 
 export function PaginaOlvideContrasena() {
   useTituloDocumento('Olvidé mi contraseña');
-  const [codigoEmpresa, asignarCodigoEmpresa] = useState('');
+  const [parametros] = useSearchParams();
+  const [codigoEmpresa, asignarCodigoEmpresa] = useState(
+    parametros.get(PARAMETRO_EMPRESA_ENLACE) ?? '',
+  );
   const [correo, asignarCorreo] = useState('');
   const [enviando, asignarEnviando] = useState(false);
   const [mensaje, asignarMensaje] = useState<string | null>(null);
@@ -36,6 +41,7 @@ export function PaginaOlvideContrasena() {
   return (
     <MarcoPublico
       titulo="Olvidé mi contraseña"
+      codigoEmpresa={parametros.get(PARAMETRO_EMPRESA_ENLACE) ?? ''}
       descripcion="Te enviaremos un enlace al correo verificado de tu cuenta para que elijas una contraseña nueva."
     >
       {mensaje ? (
@@ -51,7 +57,8 @@ export function PaginaOlvideContrasena() {
         >
           <CampoTexto
             id="codigo-empresa"
-            etiqueta="Código de empresa"
+            etiqueta="Empresa"
+            ayuda="Si entras como usuario@empresa, es la parte que va después de la arroba."
             name="codigoEmpresa"
             autoComplete="organization"
             autoCapitalize="none"

@@ -11,7 +11,6 @@ import { clientePropietario } from './propietario';
 
 const PREFIJO_CODIGO = 'E2E-';
 const PREFIJO_CATEGORIA = 'E2E categoría';
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Productos (e2e)', function () {
   let app: NestExpressApplication;
@@ -34,7 +33,7 @@ describe('Productos (e2e)', function () {
   }
 
   async function entrar(telefono: string) {
-    return respuestaSesionCuentaE2e(app, telefono);
+    return (await respuestaSesionCuentaE2e(app, telefono)).body;
   }
 
   function como(token: string, metodo: 'get' | 'post' | 'patch', ruta: string) {

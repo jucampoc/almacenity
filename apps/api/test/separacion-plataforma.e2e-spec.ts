@@ -1,4 +1,4 @@
-import { sesionCuentaE2e } from './sesion-cuenta-e2e';
+import { encabezadosSesionE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { RequestMethod } from '@nestjs/common';
@@ -21,6 +21,7 @@ import {
   DOMINIO_E2E,
   HOST_PLATAFORMA_E2E,
   ORIGEN_PLATAFORMA_E2E,
+  HOST_CENTRAL_E2E,
   hostDeEmpresa,
 } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
@@ -61,6 +62,9 @@ const TABLAS_PLATAFORMA = [
   'avisos_suscripcion',
   'terminaciones_suscripcion',
   'pruebas_correo_cobros',
+  'revisiones_recuperacion_operador',
+  'aprobaciones_recuperacion_operador',
+  'dominios_empresa',
 ];
 const LECTURA_PLATAFORMA = [
   'empresas',
@@ -73,6 +77,16 @@ const LECTURA_PLATAFORMA = [
   'terminaciones_suscripcion',
 ];
 const RUTAS_PLATAFORMA = [
+  'GET /api/plataforma/almacenamiento',
+  'GET /api/plataforma/dominios/empresas',
+  'GET /api/plataforma/dominios/empresas/:empresaId',
+  'GET /api/plataforma/recuperaciones',
+  'GET /api/plataforma/recuperaciones/:id',
+  'POST /api/plataforma/dominios/empresas/:empresaId',
+  'POST /api/plataforma/dominios/:id/verificacion',
+  'POST /api/plataforma/dominios/:id/retiro',
+  'POST /api/plataforma/recuperaciones/:id/revision',
+  'POST /api/plataforma/recuperaciones/:id/aprobacion',
   'GET /api/plataforma/avisos-vinculo/en-revision',
   'GET /api/plataforma/cola-correo',
   'GET /api/plataforma/correo-cobros',
@@ -134,6 +148,11 @@ const RUTAS_PLATAFORMA = [
   'POST /api/plataforma/verificacion-correo',
 ];
 const RUTAS_SOPORTE = [
+  'GET /api/plataforma/almacenamiento',
+  'GET /api/plataforma/dominios/empresas',
+  'GET /api/plataforma/dominios/empresas/:empresaId',
+  'GET /api/plataforma/recuperaciones',
+  'GET /api/plataforma/recuperaciones/:id',
   'GET /api/plataforma/empresas/:id/suscripciones',
   'GET /api/plataforma/empresas/:id/cobros/periodo',
   'GET /api/plataforma/metricas-auditoria',
@@ -375,20 +394,21 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
 
     it('el token de empresa junto a una cookie de plataforma válida no mezcla identidades', async function () {
       const { completa } = await sesionCompleta();
+      const cookieDeEmpresa = encabezadosSesionE2e(tokens.dueno).Cookie;
       const plataforma = await request(app.getHttpServer())
         .get('/api/plataforma/sesion')
         .set('Host', HOST_PLATAFORMA_E2E)
-        .set('Cookie', `${NOMBRE_COOKIE_SEGURA}=${completa}`)
         .set('Authorization', `Bearer ${tokens.dueno}`)
+        .set('Cookie', `${cookieDeEmpresa}; ${NOMBRE_COOKIE_SEGURA}=${completa}`)
         .expect(200);
       expect(plataforma.body).not.toHaveProperty('rol');
       expect(JSON.stringify(plataforma.body)).not.toContain(PREFIJO_TELEFONO);
 
       const empresa = await request(app.getHttpServer())
         .get('/api/seguridad/perfil')
-        .set('Host', HOST_EMPRESA)
-        .set('Cookie', `${NOMBRE_COOKIE_SEGURA}=${completa}`)
+        .set('Host', HOST_CENTRAL_E2E)
         .set('Authorization', `Bearer ${tokens.dueno}`)
+        .set('Cookie', `${cookieDeEmpresa}; ${NOMBRE_COOKIE_SEGURA}=${completa}`)
         .expect(200);
       expect(empresa.body).toMatchObject({ telefono: `${PREFIJO_TELEFONO}001` });
     });
@@ -474,7 +494,7 @@ describe('Separación entre plataforma y empresas (e2e)', function () {
       const tablas = await tablasPublicas();
       expect(
         tablas.filter(function (tabla) {
-          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso|^planes$|^suscripciones$|cobros_suscripcion|saldos_suscripcion|avisos_suscripcion|terminaciones_suscripcion|pruebas_correo_cobros/.test(
+          return /operador|webauthn|cambios_subdominio|invitaciones_dueno|eventos_estado_empresa|codigos_empresa|reenvios_aviso|rechazos_reenvio|plazos_proveedor|cierres_aviso|reanudaciones_cola|rechazos_accion|detecciones_acceso|^planes$|^suscripciones$|cobros_suscripcion|saldos_suscripcion|avisos_suscripcion|terminaciones_suscripcion|pruebas_correo_cobros|dominios_empresa/.test(
             tabla,
           );
         }),

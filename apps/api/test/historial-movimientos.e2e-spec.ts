@@ -16,8 +16,6 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-
 interface RespaldoVariante {
   id: number;
   stockActual: number;
@@ -45,7 +43,7 @@ describe('Historial de movimientos (e2e)', function () {
   const idsMovimientos: number[] = [];
 
   async function entrar(telefono: string) {
-    return respuestaSesionCuentaE2e(app, telefono);
+    return (await respuestaSesionCuentaE2e(app, telefono)).body;
   }
 
   function historial(

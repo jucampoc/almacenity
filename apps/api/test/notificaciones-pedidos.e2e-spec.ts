@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -24,7 +23,6 @@ import {
   usuarioDeEmpresaInicial,
 } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CLAVE_PUBLICA = 'clave-publica-e2e';
 const TELEFONO_DESARROLLADOR = '3990011001';
 const CONTRASENA_DESARROLLADOR = 'clave-push-e2e';
@@ -74,7 +72,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
   const lineas: Linea[] = [];
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -137,7 +135,7 @@ describe('Notificaciones push de pedidos nuevos (e2e)', function () {
       },
     });
     ids.desarrollador = desarrollador.id;
-    tokens.desarrollador = await entrar(TELEFONO_DESARROLLADOR, CONTRASENA_DESARROLLADOR);
+    tokens.desarrollador = await entrar(TELEFONO_DESARROLLADOR);
     const telefonos: Record<string, string> = {
       dueno: process.env.SEMILLA_DUENO_TELEFONO as string,
       encargada: '3000000001',

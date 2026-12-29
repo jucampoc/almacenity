@@ -1,4 +1,3 @@
-import { respuestaSesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -43,7 +42,7 @@ import {
   peticionCentral,
   type SesionCentral,
 } from './cuentas-e2e';
-import { DOMINIO_E2E, hostDeEmpresa, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
+import { DOMINIO_E2E, ORIGEN_CENTRAL_E2E } from './dominio-e2e';
 import { desactivarMfaAutomatico, reactivarMfaAutomatico } from './mfa-automatico-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 
@@ -419,21 +418,16 @@ describe('Códigos de recuperación guardados, D243 y D244 (e2e)', function () {
     await terminarPausa();
   });
 
-  it('sin correo verificado el acceso heredado funciona y no se envía nada a la dirección sin verificar', async function () {
+  it('sin correo verificado entra con su nombre de usuario y no se envía nada a la dirección sin verificar', async function () {
     const cuenta = await enrolar(await crearCuenta());
-    await poolPropietario().query('UPDATE usuarios SET correo_verificado_en = NULL WHERE id = $1', [
-      cuenta.id,
-    ]);
-    const servidor = app.getHttpServer();
-    const host = hostDeEmpresa(empresa.codigo);
-    const inicio = await respuestaSesionCuentaE2e(app, cuenta.telefono);
-    const usado = await request(servidor)
-      .post(`${MFA}/ingreso/recuperacion`)
-      .set('Host', host)
-      .set(ENCABEZADO_MFA, (inicio.body as { mfa: IngresoMfaPendiente }).mfa.token)
-      .send({ codigo: cuenta.codigos[0] })
-      .expect(200);
-    reemplazoDe(usado);
+    const nombreUsuario = `codigos-${sufijo()}`;
+    await poolPropietario().query(
+      'UPDATE usuarios SET correo_verificado_en = NULL, nombre_usuario = $2 WHERE id = $1',
+      [cuenta.id, nombreUsuario],
+    );
+    const inicio = await entrarCentral(app, empresa.codigo, nombreUsuario, CLAVE).expect(200);
+    const { token } = (inicio.body as { mfa: IngresoMfaPendiente }).mfa;
+    reemplazoDe(await conCodigo(token, cuenta.codigos[0]).expect(200));
     expect(await avisos(cuenta)).toEqual([]);
   });
 
@@ -877,18 +871,6 @@ describe('Códigos de recuperación guardados, D243 y D244 (e2e)', function () {
         .expect(409);
       await enIngreso('/passkeys/opciones-registro', token).expect(409);
       await conCodigo(token, codigo).expect(400);
-
-      const servidor = app.getHttpServer();
-      const host = hostDeEmpresa(empresa.codigo);
-      const inicio = await respuestaSesionCuentaE2e(app, cuenta.telefono);
-      expect(inicio.body).not.toHaveProperty('tokenAcceso');
-      await adelantar(QUINCE_MINUTOS);
-      await request(servidor)
-        .post(`${MFA}/ingreso/recuperacion`)
-        .set('Host', host)
-        .set(ENCABEZADO_MFA, (inicio.body as { mfa: IngresoMfaPendiente }).mfa.token)
-        .send({ codigo })
-        .expect(400);
 
       expect(await fallos(cuenta)).toBe(100);
       expect(await filas(cuenta)).toEqual(original);

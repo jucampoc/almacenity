@@ -1,3 +1,4 @@
+import { hostDeEmpresa } from './dominio-e2e';
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -17,7 +18,6 @@ import { buscarClaves } from './detector-claves';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PATRON_PRIVADO =
   /costo|valorReposicion|stockActual|stockReservado|stockMinimo|ubicacion|^activo$/i;
 const VARIABLES = { CONFIAR_PROXY: '1', LIMITE_PUBLICO_POR_MINUTO: '120' };
@@ -42,7 +42,9 @@ describe('Catálogo público (e2e)', function () {
 
   function obtener(ruta: string, consulta: Record<string, string> = {}, token?: string) {
     const peticion = request(app.getHttpServer()).get(`/api/catalogo${ruta}`).query(consulta);
-    return token ? peticion.set('Authorization', `Bearer ${token}`) : peticion;
+    return token
+      ? peticion.set('Host', hostDeEmpresa('principal')).set('Authorization', `Bearer ${token}`)
+      : peticion;
   }
 
   async function listar(consulta: Record<string, string> = {}) {

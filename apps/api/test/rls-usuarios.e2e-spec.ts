@@ -14,13 +14,12 @@ import { MENSAJE_SUSCRIPCION_AJENA } from './../src/comun/push/mensajes-push';
 import { PrismaService } from './../src/prisma/prisma.service';
 import {
   CONTRASENA_EMPRESA_B,
-  HOST_EMPRESA_B,
   PREFIJO_TELEFONO_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { hostDeEmpresa, hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import {
   asignacionDeRol,
   borrarHistorialPermisosDePrueba,
@@ -160,7 +159,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
     };
   }
 
-  async function entrar(numero: string, contrasena: string, host: string): Promise<string> {
+  async function entrar(numero: string): Promise<string> {
     return sesionCuentaE2e(app, numero);
   }
 
@@ -168,7 +167,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
     const peticion = request(app.getHttpServer())
       [metodo](`/api${ruta}`)
       .set('Authorization', `Bearer ${token}`);
-    return peticion.set('Host', host ?? hostDeToken(token));
+    return peticion.set('Host', host ?? HOST_CENTRAL_E2E);
   }
 
   beforeAll(async function () {
@@ -474,12 +473,8 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
     let tokenB: string;
 
     beforeAll(async function () {
-      tokenA = await entrar(
-        process.env.SEMILLA_DUENO_TELEFONO as string,
-        process.env.SEMILLA_DUENO_CONTRASENA as string,
-        HOST_A,
-      );
-      tokenB = await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B);
+      tokenA = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+      tokenB = await entrar(semilla.usuarios.dueno.telefono);
     });
 
     it('la ruta heredada no permite iniciar desde un subdominio', async function () {
@@ -488,12 +483,12 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
         .set('Host', HOST_A)
         .send({ telefono: semilla.usuarios.dueno.telefono, contrasena: CONTRASENA_EMPRESA_B })
         .expect(404);
-      await entrar(telefono('01'), CONTRASENA, HOST_A);
+      await entrar(telefono('01'));
     });
 
     it('el perfil y la carga de permisos de cada sesión salen de su empresa', async function () {
-      const perfilA = await como(tokenA, 'get', '/seguridad/perfil', HOST_A).expect(200);
-      const perfilB = await como(tokenB, 'get', '/seguridad/perfil', HOST_EMPRESA_B).expect(200);
+      const perfilA = await como(tokenA, 'get', '/seguridad/perfil').expect(200);
+      const perfilB = await como(tokenB, 'get', '/seguridad/perfil').expect(200);
       const permisosA = await como(
         tokenA,
         'get',
@@ -528,7 +523,7 @@ describe('Row Level Security en las tablas de relación con usuarios (e2e)', fun
       await como(tokenA, 'put', '/push/suscripcion')
         .send({ endpoint, p256dh: P256DH, auth: AUTH })
         .expect(204);
-      const ajena = await como(tokenB, 'put', '/push/suscripcion', HOST_EMPRESA_B)
+      const ajena = await como(tokenB, 'put', '/push/suscripcion')
         .send({ endpoint, p256dh: P256DH, auth: AUTH })
         .expect(409);
 

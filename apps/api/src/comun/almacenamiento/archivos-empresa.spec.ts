@@ -184,6 +184,7 @@ describe('FirmaArchivos', function () {
   });
 });
 
+const HOST_CENTRAL = 'app.prueba';
 const EMPRESAS_POR_HOST: Record<string, number> = { 'a.prueba': 1, 'b.prueba': 2, '127.0.0.1': 1 };
 
 describe('ServidorArchivos', function () {
@@ -199,13 +200,20 @@ describe('ServidorArchivos', function () {
 
   beforeAll(async function () {
     directorio = await mkdtemp(join(tmpdir(), 'almacenity-servidor-'));
-    const servidor = new ServidorArchivos(directorio, firma, function (host) {
-      hostsConsultados.push(host);
-      if (host === 'falla.prueba') {
-        return Promise.reject(new Error('Base no disponible'));
-      }
-      return Promise.resolve(EMPRESAS_POR_HOST[host] ?? null);
-    });
+    const servidor = new ServidorArchivos(
+      directorio,
+      firma,
+      function (host) {
+        hostsConsultados.push(host);
+        if (host === 'falla.prueba') {
+          return Promise.reject(new Error('Base no disponible'));
+        }
+        return Promise.resolve(EMPRESAS_POR_HOST[host] ?? null);
+      },
+      function (host) {
+        return host === HOST_CENTRAL;
+      },
+    );
     aplicacion = express();
     aplicacion.use('/api/archivos', function (peticion, respuesta, siguiente) {
       servidor.manejar(peticion, respuesta, siguiente);
@@ -225,6 +233,19 @@ describe('ServidorArchivos', function () {
   afterAll(async function () {
     await rm(directorio, { recursive: true, force: true });
     await rm(join(directorio, '..', `fuera-${UUID}.webp`), { force: true });
+  });
+
+  it('en el dominio central sirve las fotos de producto de cualquier empresa, pero no las de devoluciones', async function () {
+    for (const empresa of [1, 2]) {
+      await request(aplicacion)
+        .get(`/api/archivos/empresas/${empresa}/productos/5/${UUID}.webp`)
+        .set('Host', HOST_CENTRAL)
+        .expect(200);
+      await request(aplicacion)
+        .get(`/api/archivos/empresas/${empresa}/devoluciones/9/${UUID}.webp`)
+        .set('Host', HOST_CENTRAL)
+        .expect(404);
+    }
   });
 
   it('sirve las fotos de producto de la empresa del catálogo con caché pública', async function () {

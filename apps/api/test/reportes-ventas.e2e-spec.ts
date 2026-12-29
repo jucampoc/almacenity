@@ -20,7 +20,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-reportes-1';
 const PREFIJO_TELEFONO = '3990028';
 const RUTA = '/api/reportes/ventas';
@@ -45,7 +44,7 @@ describe('Reporte de ventas (e2e)', function () {
   let idCliente: number;
   const pedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -70,11 +69,7 @@ describe('Reporte de ventas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, telefono, token: await entrar(telefono, CONTRASENA_PRUEBA) };
-  }
-
-  function reingresar(usuario: { telefono: string }) {
-    return entrar(usuario.telefono, CONTRASENA_PRUEBA);
+    return { id: usuario.id, telefono, token: await entrar(telefono) };
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -191,7 +186,7 @@ describe('Reporte de ventas (e2e)', function () {
         .expect(401);
     });
 
-    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token si la cuenta no exige MFA', async function () {
+    it('quitar reportes.ver retira el acceso y concederlo lo da en la siguiente petición, sin cerrar la sesión', async function () {
       const dueno = await crearUsuarioPrueba('002', 'dueno');
       const encargada = await crearUsuarioPrueba('003', 'encargada');
       await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(200);
@@ -200,8 +195,7 @@ describe('Reporte de ventas (e2e)', function () {
       await ajustarPermiso(dueno.id, 'reportes.ver', 'quitado');
       await ajustarPermiso(encargada.id, 'reportes.ver', 'concedido');
 
-      await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(401);
-      await consultar(await reingresar(dueno), '?desde=2041-03-01&hasta=2041-03-31').expect(403);
+      await consultar(dueno.token, '?desde=2041-03-01&hasta=2041-03-31').expect(403);
       await consultar(encargada.token, '?desde=2041-03-01&hasta=2041-03-31').expect(200);
     });
   });

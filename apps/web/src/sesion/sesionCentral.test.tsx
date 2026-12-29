@@ -6,7 +6,7 @@ import { ErrorApi } from '../api/cliente';
 import { obtenerPerfil } from '../api/seguridad';
 import { cerrarSesionActual, entrarCentral } from '../api/sesiones';
 import { crearPerfil } from '../pruebas/sesion';
-import { guardarEmpresaPestana, leerEmpresaPestana } from './almacenamiento';
+import { guardarEmpresaPestana, leerEmpresaPestana, leerTiendaCliente } from './almacenamiento';
 import { ProveedorSesion } from './ProveedorSesion';
 import { useSesion } from './useSesion';
 
@@ -84,6 +84,19 @@ describe('sesión central por pestaña', function () {
     cerrarActualSimulado.mockReset();
     cerrarActualSimulado.mockResolvedValue(undefined);
     obtenerPerfilSimulado.mockReset();
+  });
+
+  it('recuerda la tienda solo cuando entra un cliente', async function () {
+    entrarSimulado.mockResolvedValue({ codigoEmpresa: 'bodega', venceEn: '2026-12-03T22:00:00Z' });
+    obtenerPerfilSimulado.mockResolvedValue(
+      crearPerfil({ id: 5, nombre: 'Clara', rolPredeterminado: 'cliente' }),
+    );
+    renderizar();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar central' }));
+
+    expect(await screen.findByText('Con sesión: Clara')).toBeInTheDocument();
+    expect(leerTiendaCliente()).toBe('bodega');
   });
 
   it('guarda el código devuelto solo en sessionStorage y no crea token en localStorage', async function () {

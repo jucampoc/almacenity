@@ -14,6 +14,7 @@ const MENSAJE_SIN_PROPIETARIO =
 export const PREFIJO_ROL_DE_PRUEBA = 'Prueba usuario ';
 
 let base: PrismaClient | null = null;
+let extendido: PrismaClient | null = null;
 let pool: pg.Pool | null = null;
 
 function urlPropietario(): string {
@@ -61,8 +62,40 @@ function filtroDeUsuarios(filtro: FiltroAjustesPrueba): Prisma.UsuarioWhereInput
 }
 
 function crearCliente(): PrismaClient {
-  base ??= new PrismaClient({ adapter: new PrismaPg({ connectionString: urlPropietario() }) });
-  return base;
+  if (extendido) {
+    return extendido;
+  }
+  const propietario = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: urlPropietario() }),
+  });
+
+  async function borrarAccesos(where?: Prisma.UsuarioWhereInput): Promise<void> {
+    const cuentas = await propietario.usuario.findMany({ where, select: { id: true } });
+    const usuarioId = {
+      in: cuentas.map(function (cuenta) {
+        return cuenta.id;
+      }),
+    };
+    await propietario.sesionCuenta.deleteMany({ where: { usuarioId } });
+    await propietario.aceptacionCuenta.deleteMany({ where: { usuarioId } });
+  }
+
+  base = propietario;
+  extendido = propietario.$extends({
+    query: {
+      usuario: {
+        async delete({ args, query }) {
+          await borrarAccesos(args.where);
+          return query(args);
+        },
+        async deleteMany({ args, query }) {
+          await borrarAccesos(args.where);
+          return query(args);
+        },
+      },
+    },
+  }) as unknown as PrismaClient;
+  return extendido;
 }
 
 export type AsignacionDeRolPrueba = AsignacionRol & { empresaId: number };
@@ -128,6 +161,22 @@ async function rolDePrueba(
   return rolId;
 }
 
+async function cambiarRolSinCerrarSesiones(
+  prisma: PrismaClient,
+  usuarioId: number,
+  data: Prisma.UsuarioUncheckedUpdateInput,
+): Promise<void> {
+  await prisma.$transaction(async function (tx) {
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "usuarios" DISABLE TRIGGER "usuarios_version_credencial"',
+    );
+    await tx.usuario.update({ where: { id: usuarioId }, data });
+    await tx.$executeRawUnsafe(
+      'ALTER TABLE "usuarios" ENABLE TRIGGER "usuarios_version_credencial"',
+    );
+  });
+}
+
 export async function ajustarPermisosDePrueba(args: {
   data: AjustePrueba | AjustePrueba[];
 }): Promise<void> {
@@ -164,7 +213,7 @@ export async function ajustarPermisosDePrueba(args: {
         return permisoAsignableAClase(permiso, 'empleado');
       }),
     );
-    await prisma.usuario.update({ where: { id: usuarioId }, data: { rolId, clase: 'empleado' } });
+    await cambiarRolSinCerrarSesiones(prisma, usuarioId, { rolId, clase: 'empleado' });
   }
 }
 
@@ -186,10 +235,11 @@ export async function quitarAjustesDePrueba(args: { where: FiltroAjustesPrueba }
   });
   for (const usuario of usuarios) {
     const origen = (usuario.rolAsignado?.rolOrigen ?? 'empacador') as RolDeSemilla;
-    await prisma.usuario.update({
-      where: { id: usuario.id },
-      data: await asignacionPredeterminada(prisma, usuario.empresaId, origen),
-    });
+    await cambiarRolSinCerrarSesiones(
+      prisma,
+      usuario.id,
+      await asignacionPredeterminada(prisma, usuario.empresaId, origen),
+    );
     await prisma.rolEmpresa.deleteMany({ where: { id: usuario.rolId as number } });
   }
 }
@@ -211,6 +261,7 @@ export async function cerrarPropietario(): Promise<void> {
   if (base) {
     await base.$disconnect();
     base = null;
+    extendido = null;
   }
   if (pool) {
     await pool.end();

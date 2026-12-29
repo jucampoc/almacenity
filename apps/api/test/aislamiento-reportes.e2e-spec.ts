@@ -16,11 +16,10 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-reportes.e2e-spec.ts';
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TABLAS = [
   'clientes',
   'productos',
@@ -61,7 +60,7 @@ describe('Aislamiento de los reportes agregados entre empresas (e2e)', function 
     const respuesta = await request(app.getHttpServer())
       .get(rutas[ruta])
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token))
+      .set('Host', HOST_CENTRAL_E2E)
       .expect(200);
     return respuesta.body;
   }

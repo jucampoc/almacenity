@@ -12,7 +12,7 @@ import { Permiso } from './../src/comun/decoradores/permiso.decorator';
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
-import { asignacionDeRol, clientePropietario } from './propietario';
+import { asignacionDeRol, clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const PREFIJO_TELEFONO = '3990001';
 const TELEFONO_EMPACADOR = `${PREFIJO_TELEFONO}001`;
@@ -20,7 +20,6 @@ const TELEFONO_CLIENTE = `${PREFIJO_TELEFONO}002`;
 const CONTRASENA_INICIAL = 'clave-inicial-1';
 const CONTRASENA_NUEVA = 'clave-nueva-22';
 const TELEFONO_DUENO = process.env.SEMILLA_DUENO_TELEFONO as string;
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const MENSAJE_SESION_INVALIDA = 'La sesión no es válida o expiró';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
 
@@ -324,7 +323,7 @@ describe('Usuarios (e2e)', function () {
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SESION_INVALIDA);
     });
 
-    it('un cambio de rol aplica en la siguiente petición con el mismo token', async function () {
+    it('un cambio de rol cierra la sesión y aplica al volver a entrar', async function () {
       const { id, token } = await crearYEntrar(`${PREFIJO_TELEFONO}004`, 'encargada');
       await conToken('/api/prueba-vigencia/encargada', token).expect(200);
 
@@ -332,9 +331,11 @@ describe('Usuarios (e2e)', function () {
         .send({ rolId: idsRol.empacador })
         .expect(200);
 
-      const respuesta = await conToken('/api/prueba-vigencia/encargada', token).expect(403);
+      await conToken('/api/prueba-vigencia/encargada', token).expect(401);
+      const nuevo = await sesionCuentaE2e(app, `${PREFIJO_TELEFONO}004`);
+      const respuesta = await conToken('/api/prueba-vigencia/encargada', nuevo).expect(403);
       expect((respuesta.body as { message: string }).message).toBe(MENSAJE_SIN_PERMISO);
-      const perfil = await conToken('/api/seguridad/perfil', token).expect(200);
+      const perfil = await conToken('/api/seguridad/perfil', nuevo).expect(200);
       expect(perfil.body).toMatchObject({
         id,
         rolAsignado: { id: idsRol.empacador, nombre: 'Empacador', clase: 'empleado' },

@@ -65,6 +65,7 @@ export interface InvitacionVigente {
   usuarioId: number;
   nombre: string;
   correo: string;
+  identificadorEmpresa: string;
   clase: ClaseUsuario;
   permisos: string[];
 }
@@ -167,9 +168,11 @@ export class CuentasRepository {
   async invitacionVigente(empresaId: number, tokenHash: string): Promise<InvitacionVigente | null> {
     return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
       const filas = await tx.$queryRaw<(Omit<InvitacionVigente, 'permisos'> & { rolId: number })[]>`
-        SELECT u.id AS "usuarioId", u.nombre, l.correo, u.clase::text AS clase, u.rol_id AS "rolId"
+        SELECT u.id AS "usuarioId", u.nombre, l.correo, u.clase::text AS clase, u.rol_id AS "rolId",
+          e.identificador AS "identificadorEmpresa"
         FROM enlaces_cuenta l
         JOIN usuarios u ON u.empresa_id = l.empresa_id AND u.id = l.usuario_id
+        JOIN empresas e ON e.id = l.empresa_id
         WHERE l.empresa_id = ${empresaId} AND l.token_hash = ${tokenHash}
           AND l.proposito::text = ANY (${PROPOSITOS_INVITACION_CUENTA as string[]}::text[])
           AND l.usado_en IS NULL AND l.invalidado_en IS NULL AND now() < l.vence_en
@@ -185,6 +188,7 @@ export class CuentasRepository {
         usuarioId: fila.usuarioId,
         nombre: fila.nombre,
         correo: fila.correo,
+        identificadorEmpresa: fila.identificadorEmpresa,
         clase: fila.clase,
         permisos: permisos.map(function (permiso) {
           return permiso.permiso;
@@ -200,9 +204,11 @@ export class CuentasRepository {
     nombre: string,
     contrasenaHash: string,
     activada: boolean,
+    nombreUsuario: string | null = null,
   ): Promise<void> {
     await tx.$executeRaw`
-      UPDATE usuarios SET nombre = ${nombre}, contrasena_hash = ${contrasenaHash}, actualizado_en = now()
+      UPDATE usuarios SET nombre = ${nombre}, contrasena_hash = ${contrasenaHash},
+        nombre_usuario = COALESCE(${nombreUsuario}, nombre_usuario), actualizado_en = now()
       WHERE empresa_id = ${empresaId} AND id = ${usuarioId}
         AND (activada_en IS NOT NULL) = ${activada}`;
   }

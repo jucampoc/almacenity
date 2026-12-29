@@ -22,14 +22,11 @@ describe('identificadorDe (D215)', function () {
     ).not.toBe(escritos[0]);
   });
 
-  it('el teléfono no depende del encabezado Host, que elige quien llama', function () {
-    const primero = identificadorDe(
-      'telefono',
-      con({ hostname: 'a.test', body: { telefono: '300 000 0001' } }),
+  it('el correo no depende del encabezado Host, que elige quien llama', function () {
+    const body = { codigoEmpresa: 'bodega', correo: 'ana@bodega.test' };
+    expect(identificadorDe('correo_empresa', con({ hostname: 'b.test', body }))).toBe(
+      identificadorDe('correo_empresa', con({ hostname: 'a.test', body })),
     );
-    expect(
-      identificadorDe('telefono', con({ hostname: 'b.test', body: { telefono: '3000000001' } })),
-    ).toBe(primero);
   });
 
   it('la cuenta y el operador salen de la sesión, nunca del cuerpo', function () {

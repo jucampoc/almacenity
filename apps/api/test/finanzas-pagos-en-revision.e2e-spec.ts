@@ -19,7 +19,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-revision-1';
 const PREFIJO_TELEFONO = '3990027';
 const RUTAS_RETIRADAS = [
@@ -49,7 +48,7 @@ describe('Pagos de facturas anuladas fuera de las bandejas normales (e2e)', func
   let cliente: { id: number; nombre: string; telefono: string; direccion: string };
   const pedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 

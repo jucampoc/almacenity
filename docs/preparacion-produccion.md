@@ -34,8 +34,8 @@ Las casillas marcadas hoy son decisiones registradas y código probado en una ba
 - [ ] Capacidad de correos y umbrales de detección calibrados (D229, D230, sección 2).
 - [ ] Destino externo para las alertas, configurado y probado (sección 3). Hoy las alertas se generan, pero no salen de la api.
 - [ ] Copia restaurable y restauración probada, si el entorno tiene datos reales (sección 7).
-- [ ] **Las cuentas sin nombre de usuario pueden volver a entrar** (defecto 1 de la sección 8.41 de `autenticacion-centralizada.md`). Hoy un cliente que se registra o el primer Administrador de una empresa no pueden entrar con contraseña desde la web después de su primera sesión. **Sin corregir.**
-- [ ] D284 a D303 probadas y recorridas a mano: recuperación central, dominios, empresa suspendida y entrada única (secciones 8.30 a 8.41 de `autenticacion-centralizada.md`). Están implementadas, **sin probar**.
+- [ ] **Cada tipo de cuenta puede salir y volver a entrar** (D308, sección 8.41 de `autenticacion-centralizada.md`). Corregido y probado en bases desechables; falta comprobarlo a mano.
+- [ ] D284 a D303 recorridas a mano: recuperación central, dominios, empresa suspendida y entrada única (secciones 8.30 a 8.41 de `autenticacion-centralizada.md`). Pasaron sus pruebas en bases desechables.
 
 ## 2. Límites de tráfico (D210, D215 a D217)
 
@@ -462,9 +462,9 @@ Resultado de la auditoría del 2026-12-19, actualizado el 2026-12-22 con la entr
 
 | N.º | Pendiente | Tipo | Depende de | Se cierra cuando |
 |---|---|---|---|---|
-| 0 | Corregir los defectos 1 a 4 de la sección 8.41 de `autenticacion-centralizada.md`. El 1 deja sin acceso a clientes y Administradores | Decisión y código. **Bloquea** | — | Cada tipo de cuenta sale y vuelve a entrar desde la web |
-| 1 | Actualizar las pruebas que enumeran rutas, tablas, permisos y propósitos, y las que aún usan el JWT o las tablas retiradas (sección 8.41). No incluyen las rutas de recuperación ni de dominios, así que, por lectura, `aislamiento-rutas.e2e-spec.ts` debe fallar | Código. **Bloquea** | — | Suites y CI en verde |
-| 2 | Probar D284 a D303: dos personas distintas, enlaces, concurrencia, DNS simulado, empresa suspendida y entrada única | Código. **Bloquea** | 1 | Cada regla tiene una prueba que pasó en una base desechable |
+| 0 | *Hecho en el código el 2026-12-29 (D308):* defectos de acceso de la sección 8.41 de `autenticacion-centralizada.md` | Código | — | Falta comprobarlo a mano (punto 3) |
+| 1 | *Hecho el 2026-12-29 en bases desechables:* pruebas de la API actualizadas. Falta verlas en verde en el CI | Código. **Bloquea** | — | Suites y CI en verde |
+| 2 | *Hecho el 2026-12-29 en bases desechables, con DNS y Google simulados:* pruebas de D284 a D303 y D308 | Código. **Bloquea** | 1 | Cada regla tiene una prueba que pasó en una base desechable |
 | 3 | Recorrer las pantallas y los procedimientos de las secciones 8.33, 8.34 y 8.41 de `autenticacion-centralizada.md` | Comprobación manual. **Bloquea** | 2 | Resultado escrito, en celular, tableta y escritorio |
 | 4 | Comprobar el tiempo real y las notificaciones push con la sesión central. Implementados con D296, sin probar | Comprobación manual | 1 | Los avisos llegan con una sesión central |
 | 5 | Anular facturas desde la web. La API existe y la pantalla no | Código | — | Se anula con motivo desde la ficha de la factura |

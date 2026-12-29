@@ -552,6 +552,7 @@ describe('Alta de empresas e invitación del primer Administrador por correo (e2
         .send({ codigoEmpresa: enlace.codigoEmpresa, token: enlace.token })
         .expect(200);
       expect(consulta.body).toEqual({
+        identificadorEmpresa: empresa.identificador,
         nombre: 'Administradora invitada',
         correo,
         requiereMfa: true,

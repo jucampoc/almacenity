@@ -10,7 +10,7 @@
 | Procesamiento | WebP de 1200 px (calidad 80) y miniatura de 300 px (calidad 75), sin metadatos | Solo el WebP de 1200 px |
 | Original | No se guarda | No se guarda |
 | Objetos por foto | Dos | Uno |
-| Acceso | Público, solo en el subdominio de su empresa | Privado, con URL firmada de 60 a 75 minutos que entrega la API después de comprobar empresa, devolución y permiso |
+| Acceso | Público, en el subdominio de su empresa y en el dominio central, donde está el panel | Privado, con URL firmada de 60 a 75 minutos que entrega la API después de comprobar empresa, devolución y permiso |
 | Borrado | En cualquier momento, con permiso | Solo mientras está `pendiente`; después la foto se conserva sin plazo |
 
 ## 2. Arquitectura

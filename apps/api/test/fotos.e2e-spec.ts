@@ -16,7 +16,6 @@ import { clientePropietario } from './propietario';
 
 const PREFIJO_CODIGO = 'E2EF-';
 const RUTA_ARCHIVOS = '/api/archivos/';
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 describe('Fotos de productos (e2e)', function () {
   let app: NestExpressApplication;

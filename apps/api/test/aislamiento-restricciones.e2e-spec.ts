@@ -12,8 +12,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import {
-  type CadenaConMigracion as Cadena,
-  crearCadenaConMigracion as crearCadena,
+  type CadenaConRecuperacion as Cadena,
+  crearCadenaConRecuperacion as crearCadena,
   enTransaccionSqlRevertida,
   insertar,
   intentar,
@@ -565,40 +565,36 @@ const CASOS_LLAVE: CasoLlave[] = [
     },
   },
   {
-    llave: 'migraciones_cuentas_detalle_migracion_id_fkey',
-    tabla: 'migraciones_cuentas_detalle',
-    fila: function (_cliente, destino, propia) {
+    llave: 'recuperaciones_cuenta_correo_id_fkey',
+    tabla: 'recuperaciones_cuenta',
+    fila: async function (cliente, destino, propia) {
+      await cliente.query('ALTER TABLE recuperaciones_cuenta DISABLE TRIGGER USER');
       return {
         empresa_id: propia.empresaId,
-        migracion_id: destino.migracion.id,
         usuario_id: propia.pedido.creado_por,
-        situacion: 'sin_correo',
+        correo_id: destino.correoRecuperacion.id,
+        version_credencial: 1,
       };
     },
   },
   {
-    llave: 'comprobaciones_migracion_cuentas_migracion_id_fkey',
-    tabla: 'comprobaciones_migracion_cuentas',
-    fila: function (_cliente, destino, propia) {
+    llave: 'revisiones_recuperacion_operador_recuperacion_id_fkey',
+    tabla: 'revisiones_recuperacion_operador',
+    fila: async function (cliente, destino, propia) {
+      await cliente.query('ALTER TABLE recuperaciones_cuenta DISABLE TRIGGER USER');
+      const recuperacion = await insertar(cliente, 'recuperaciones_cuenta', {
+        empresa_id: destino.empresaId,
+        usuario_id: destino.pedido.creado_por,
+        correo_id: destino.correoRecuperacion.id,
+        version_credencial: 1,
+        anulada_en: new Date(),
+      });
       return {
         empresa_id: propia.empresaId,
-        migracion_id: destino.migracion.id,
-        momento: 'inicial',
-        correcta: true,
-        resultados: '{}',
-      };
-    },
-  },
-  {
-    llave: 'migraciones_cuentas_detalle_cliente_id_fkey',
-    tabla: 'migraciones_cuentas_detalle',
-    fila: function (_cliente, destino, propia) {
-      return {
-        empresa_id: propia.empresaId,
-        migracion_id: propia.migracion.id,
-        usuario_id: propia.pedido.creado_por,
-        cliente_id: destino.cliente.id,
-        situacion: 'sin_correo',
+        recuperacion_id: recuperacion.id,
+        decision: 'rechazada',
+        motivo: 'Motivo de prueba',
+        revisada_por: await operadorEn(cliente),
       };
     },
   },
@@ -1068,7 +1064,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
   });
 
   describe('llaves foráneas hacia registros padre de la misma empresa', function () {
-    it('cubre las 46 llaves entre tablas de negocio', async function () {
+    it('cubre las llaves entre tablas de negocio', async function () {
       const llaves = await prisma.$queryRawUnsafe<{ nombre: string }[]>(
         `SELECT c."conname" AS "nombre" FROM pg_constraint c
          WHERE c."contype" = 'f' AND c."connamespace" = 'public'::regnamespace
@@ -1083,6 +1079,7 @@ describe('Unicidades y llaves foráneas por empresa (e2e)', function () {
              'eventos_estado_empresa'::regclass, 'codigos_empresa'::regclass,
              'aprobaciones_reclamo_operador'::regclass,
              'aprobaciones_correccion_operador'::regclass,
+             'aprobaciones_recuperacion_operador'::regclass,
              'reanudaciones_cola_correo'::regclass, 'suscripciones'::regclass,
              'cobros_suscripcion'::regclass, 'saldos_suscripcion'::regclass,
              'avisos_suscripcion'::regclass, 'terminaciones_suscripcion'::regclass)

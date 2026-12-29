@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -16,7 +15,6 @@ import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import { asignacionDeRol, clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-perfiles-clientes-1';
 const PREFIJO_USUARIO = '3990131';
 const PREFIJO_CLIENTE = '3990132';
@@ -45,7 +43,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
   let idAdminTienda: number;
   let contador = 0;
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -141,9 +139,9 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
     tokenDistribuidor = await entrar('3000000003');
     const adminTienda = await crearUsuario('001', 'administrador_tienda');
     idAdminTienda = adminTienda.id;
-    tokenAdminTienda = await entrar(adminTienda.telefono, CONTRASENA_PRUEBA);
+    tokenAdminTienda = await entrar(adminTienda.telefono);
     const desarrollador = await crearUsuario('002', 'desarrollador');
-    tokenDesarrollador = await entrar(desarrollador.telefono, CONTRASENA_PRUEBA);
+    tokenDesarrollador = await entrar(desarrollador.telefono);
     idDueno = (
       await prisma.usuario.findUniqueOrThrow({
         where: usuarioDeEmpresaInicial(process.env.SEMILLA_DUENO_TELEFONO as string),
@@ -350,7 +348,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
           total: 9900,
         },
       });
-      const tokenTitular = await entrar(titular.telefono, CONTRASENA_PRUEBA);
+      const tokenTitular = await entrar(titular.telefono);
 
       await como(tokenAdminTienda, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
 
@@ -366,7 +364,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
       expect((await prisma.usuario.findUniqueOrThrow({ where: { id: titular.id } })).activo).toBe(
         true,
       );
-      await entrar(titular.telefono, CONTRASENA_PRUEBA);
+      await entrar(titular.telefono);
 
       expect(await idsDe(tokenAdminTienda, RUTA)).not.toContain(perfil.id);
       expect(await idsDe(tokenAdminTienda, `${RUTA}/inactivos`)).toContain(perfil.id);
@@ -406,7 +404,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
           total: 4500,
         },
       });
-      const tokenTitular = await entrar(titular.telefono, CONTRASENA_PRUEBA);
+      const tokenTitular = await entrar(titular.telefono);
 
       await como(tokenDueno, 'post', `${RUTA}/${perfil.id}/desactivar`).expect(204);
 
@@ -422,7 +420,7 @@ describe('Perfiles de clientes: actualizar, desactivar y reactivar (e2e)', funct
 
       const otro = await crearUsuario('012', 'cliente');
       await crearPerfil({ usuarioId: otro.id, telefono: otro.telefono });
-      const ajeno = await entrar(otro.telefono, CONTRASENA_PRUEBA);
+      const ajeno = await entrar(otro.telefono);
       await como(ajeno, 'get', `/api/ventas/mis-pedidos/${pendiente.numero}`).expect(404);
 
       expect(await prisma.pedido.findUniqueOrThrow({ where: { id: pendiente.id } })).toEqual(

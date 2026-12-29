@@ -48,7 +48,7 @@ const crearPedido = vi.mocked(crearPedidoCliente);
 const emitirResultado = vi.mocked(emitirResultadoCompra);
 
 const TOKEN = 't'.repeat(43);
-const USUARIO = 'ana@bodega';
+const USUARIO = 'ana@correo.co';
 const CONTRASENA = 'clave-segura-1';
 const COMPRA = { codigoEmpresa: 'bodega', lineas: [{ varianteId: 7, cantidad: 3 }] };
 const RUTA = '/comprar?empresa=bodega';
@@ -107,10 +107,7 @@ async function abrirAcceso(usuario: ReturnType<typeof userEvent.setup>) {
 }
 
 async function escribirCredenciales(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.type(
-    await screen.findByLabelText('Usuario de empresa o correo de operador'),
-    USUARIO,
-  );
+  await usuario.type(await screen.findByLabelText('Correo'), USUARIO);
   await usuario.type(screen.getByLabelText('Contraseña'), CONTRASENA);
   await usuario.click(screen.getByRole('button', { name: 'Ingresar' }));
 }
@@ -179,7 +176,7 @@ describe('compra en el dominio central', function () {
         search: '?empresa=bodega',
       });
       expect(sesion.iniciarSesionCentral).toHaveBeenCalledExactlyOnceWith(
-        '',
+        'bodega',
         USUARIO,
         CONTRASENA,
         undefined,
@@ -230,7 +227,7 @@ describe('compra en el dominio central', function () {
       await usuario.click(screen.getByRole('button', { name: 'Aceptar y continuar' }));
 
       expect(await screen.findByText('Tu pedido')).toBeVisible();
-      expect(sesion.iniciarSesionCentral).toHaveBeenLastCalledWith('', USUARIO, CONTRASENA, {
+      expect(sesion.iniciarSesionCentral).toHaveBeenLastCalledWith('bodega', USUARIO, CONTRASENA, {
         avisoTratamiento: 'prueba-a',
       });
     });

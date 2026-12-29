@@ -239,7 +239,8 @@ export class MfaCuentaRepository {
       const verificacion = datos.verificacion;
       if (
         verificacion &&
-        (!cuenta.verificado || cuenta.contrasenaHash !== verificacion.hashVerificado)
+        ((!verificacion.conNombreUsuario && !cuenta.verificado) ||
+          cuenta.contrasenaHash !== verificacion.hashVerificado)
       ) {
         return { resultado: 'cuenta_no_vigente' };
       }

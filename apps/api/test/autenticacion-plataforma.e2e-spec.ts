@@ -303,14 +303,6 @@ describe('Inicio de sesión de plataforma y guard exclusivo (e2e)', function () 
     expect(tokenComoCookie.body).toMatchObject({ message: MENSAJE_SESION_PLATAFORMA_INVALIDA });
   });
 
-  it('el token de empresa en el host de plataforma no da acceso a rutas de empresa', async function () {
-    await request(app.getHttpServer())
-      .get('/api/seguridad/perfil')
-      .set('Host', HOST_PLATAFORMA_E2E)
-      .set('Authorization', `Bearer ${tokenEmpresa}`)
-      .expect(401);
-  });
-
   it('cerrar la sesión la invalida y borra la cookie', async function () {
     const operador = await crearOperador();
     const sesion = await entrar(operador);

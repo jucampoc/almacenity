@@ -2,9 +2,7 @@ import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { hashSync } from 'bcryptjs';
 import { MENSAJE_TELEFONO_CLIENTE_NO_DISPONIBLE } from '../comun/clientes/telefono-cliente';
 import { Prisma } from '../generated/prisma/client';
-import type { JwtService } from '@nestjs/jwt';
 import type { SeguridadRepository, Transaccion } from './seguridad.repository';
-import type { IngresosMfaService } from './mfa/ingresos-mfa.service';
 import { MENSAJE_TELEFONO_REPETIDO, SeguridadService } from './seguridad.service';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
@@ -39,6 +37,7 @@ describe('SeguridadService: perfil propio', function () {
     registrarRechazoTelefono: jest.fn(),
     buscarUsuarioVigente: jest.fn(),
     buscarUsuarioPorId: jest.fn(),
+    identificadorDeEmpresa: jest.fn(),
   };
   let servicio: SeguridadService;
 
@@ -76,11 +75,8 @@ describe('SeguridadService: perfil propio', function () {
       permisos: ['mis_pedidos.crear', 'mis_pedidos.ver', 'mis_pedidos.gestionar'],
     });
     repositorio.buscarUsuarioPorId.mockResolvedValue(usuario());
-    servicio = new SeguridadService(
-      repositorio as unknown as SeguridadRepository,
-      {} as JwtService,
-      {} as IngresosMfaService,
-    );
+    repositorio.identificadorDeEmpresa.mockResolvedValue('bodega');
+    servicio = new SeguridadService(repositorio as unknown as SeguridadRepository);
   });
 
   describe('actualizarPerfil', function () {

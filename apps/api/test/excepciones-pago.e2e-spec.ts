@@ -32,7 +32,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-excepciones-1';
 const PREFIJO_TELEFONO = '3990031';
 const RUTA = '/api/finanzas/excepciones-pago';
@@ -67,7 +66,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
   const pedidos = new Set<number>();
   const cuadres = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -88,7 +87,7 @@ describe('Excepciones de pagos de facturas anuladas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   function ajustarPermiso(usuarioId: number, permiso: string, tipo: 'concedido' | 'quitado') {

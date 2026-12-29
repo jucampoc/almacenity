@@ -62,12 +62,7 @@ import { AvisosSuscripcionRepository } from './../src/seguridad/avisos-suscripci
 import { AvisosSuscripcionService } from './../src/seguridad/avisos-suscripcion/avisos-suscripcion.service';
 import { medirFotos } from './../prisma/medicion-fotos';
 import { borrarEmpresasDePrueba } from './borrar-empresa-de-prueba';
-import {
-  hostDeEmpresa,
-  HOST_PLATAFORMA_E2E,
-  ORIGEN_PLATAFORMA_E2E,
-  registrarSubdominioDePrueba,
-} from './dominio-e2e';
+import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
 import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
 import { borrarPruebasCorreoE2e, confirmarPruebaCorreoE2e } from './prueba-correo-e2e';
 
@@ -164,7 +159,6 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       [`${MARCA} ${creadas.length}`, subdominio],
     );
     creadas.push(rows[0].id);
-    registrarSubdominioDePrueba(rows[0].id, subdominio);
     return rows[0].id;
   }
 
@@ -356,12 +350,10 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
     return sesionCuentaE2e(app, telefono, id);
   }
 
-  async function comoEmpresa(id: number, token: string) {
-    const host = hostDeEmpresa((await empresa(id)).subdominio);
+  function comoEmpresa(token: string) {
     return function (metodo: 'get' | 'post' | 'patch' | 'delete', ruta: string) {
       return request(app.getHttpServer())
         [metodo](`/api${ruta}`)
-        .set('Host', host)
         .set('Authorization', `Bearer ${token}`);
     };
   }
@@ -1654,7 +1646,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
 
   describe('aviso en el panel de la empresa', function () {
     async function panel(id: number, telefono: string, estado = 200): Promise<object> {
-      const pedir = await comoEmpresa(id, await entrar(id, telefono));
+      const pedir = comoEmpresa(await entrar(id, telefono));
       return (await pedir('get', '/seguridad/aviso-suscripcion').expect(estado)).body as object;
     }
 
@@ -1675,7 +1667,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       const dueno = await usuario(id, 'dueno');
       await revisar();
       const token = await entrar(id, dueno.telefono);
-      const pedir = await comoEmpresa(id, token);
+      const pedir = comoEmpresa(token);
       async function aviso() {
         return (await pedir('get', '/seguridad/aviso-suscripcion').expect(200)).body as object;
       }
@@ -1823,7 +1815,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
       const empleado = await usuario(id, 'empleado');
       const inactivo = await usuario(id, 'empleado', false);
       await usuario(id, 'cliente');
-      const pedir = await comoEmpresa(id, await entrar(id, dueno.telefono));
+      const pedir = comoEmpresa(await entrar(id, dueno.telefono));
       const limite = {
         statusCode: 409,
         codigo: CODIGO_LIMITE_PLAN,
@@ -1876,7 +1868,7 @@ describe('Cobros manuales, suspensión por impago y límites del plan (e2e)', fu
     it('productos: rechaza lo nuevo; fotos: mide el tamaño real y no exige el límite', async function () {
       const id = await contratar(await dia(0));
       const encargada = await usuario(id, 'encargada');
-      const pedir = await comoEmpresa(id, await entrar(id, encargada.telefono));
+      const pedir = comoEmpresa(await entrar(id, encargada.telefono));
       const categoria = await pedir('post', '/inventario/categorias')
         .send({ nombre: 'General' })
         .expect(201);

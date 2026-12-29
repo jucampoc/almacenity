@@ -10,7 +10,12 @@ import type {
   SolicitudActivarCuenta,
   SolicitudEnlaceCuenta,
 } from '@almacenity/tipos';
-import { calcularPermisosDeRol, requiereMfa } from '@almacenity/tipos';
+import {
+  calcularPermisosDeRol,
+  normalizarNombreUsuarioCuenta,
+  requiereMfa,
+} from '@almacenity/tipos';
+import { restriccionUnica, violaRestriccionUnica } from '../../comun/prisma/restriccion-unica';
 import { leerCookie } from '../../plataforma/autenticacion/cookie-sesion';
 import {
   calcularHashToken,
@@ -31,6 +36,8 @@ import {
 } from './cuentas.repository';
 import {
   MENSAJE_ACTIVACION_NO_COMPLETADA,
+  MENSAJE_NOMBRE_USUARIO_INVALIDO,
+  MENSAJE_NOMBRE_USUARIO_OCUPADO,
   MENSAJE_TEXTOS_CAMBIARON,
   MENSAJE_TEXTOS_NO_CONFIGURADOS,
 } from './mensajes-cuentas';
@@ -115,6 +122,7 @@ export class ActivacionService {
     return {
       nombre: invitacion.nombre,
       correo: invitacion.correo,
+      identificadorEmpresa: invitacion.identificadorEmpresa,
       requiereMfa: requiereMfa(
         invitacion.clase,
         calcularPermisosDeRol(invitacion.clase, invitacion.permisos),
@@ -138,6 +146,10 @@ export class ActivacionService {
     ) {
       throw new ConflictException(MENSAJE_TEXTOS_CAMBIARON);
     }
+    const nombreUsuario = normalizarNombreUsuarioCuenta(solicitud.nombreUsuario);
+    if (!nombreUsuario) {
+      throw new BadRequestException(MENSAJE_NOMBRE_USUARIO_INVALIDO);
+    }
     const empresa = await this.empresaYLimite(solicitud, contexto);
     if (!esFormatoDeToken(solicitud.token)) {
       await this.limites.registrarFalloConsumo(empresa.limite);
@@ -147,7 +159,7 @@ export class ActivacionService {
     const hash = await hashearContrasenaCuenta(solicitud.contrasena);
     const repositorio = this.repositorio;
     const enlaces = this.enlaces;
-    const aceptada = await repositorio.enEmpresa<Aceptada | null>(empresa.id, async function (tx) {
+    const activacion = repositorio.enEmpresa<Aceptada | null>(empresa.id, async function (tx) {
       const consumido = await enlaces.consumir(
         { empresaId: empresa.id, proposito: PROPOSITOS_INVITACION_CUENTA, token: solicitud.token },
         tx,
@@ -162,6 +174,7 @@ export class ActivacionService {
         nombre,
         hash,
         false,
+        nombreUsuario,
       );
       await repositorio.registrarAceptaciones(tx, empresa.id, consumido.usuarioId, [
         { finalidad: 'terminos', version: versionTerminos },
@@ -176,6 +189,12 @@ export class ActivacionService {
         throw new Error('No se pudo activar la cuenta invitada.');
       }
       return { usuarioId: consumido.usuarioId, requiereMfa: mfa };
+    });
+    const aceptada = await activacion.catch(function (error: unknown): never {
+      if (violaRestriccionUnica(restriccionUnica(error), 'usuarios', 'nombre_usuario')) {
+        throw new ConflictException(MENSAJE_NOMBRE_USUARIO_OCUPADO);
+      }
+      throw error;
     });
     if (!aceptada) {
       await this.limites.registrarFalloConsumo(empresa.limite);

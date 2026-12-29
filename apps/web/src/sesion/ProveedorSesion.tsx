@@ -16,6 +16,7 @@ import {
   guardarEmpresaPestana,
   haySesionGuardada,
   leerEmpresaPestana,
+  recordarTiendaDeCliente,
 } from './almacenamiento';
 import {
   ContextoSesion,
@@ -73,6 +74,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
         olvidarSesion();
         throw motivo;
       }
+      recordarTiendaDeCliente(perfil.clase);
       asignarUsuario(enSoloLectura(perfil));
       evaluarPush(perfil.id, true);
     },
@@ -174,6 +176,7 @@ export function ProveedorSesion({ children }: PropiedadesProveedorSesion) {
       obtenerPerfil()
         .then(function (perfil) {
           if (vigente) {
+            recordarTiendaDeCliente(perfil.clase);
             asignarUsuario(enSoloLectura(perfil));
             evaluarPush(perfil.id, false);
           }

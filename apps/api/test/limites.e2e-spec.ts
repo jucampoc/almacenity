@@ -14,9 +14,7 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { asignacionDeRol, clientePropietario } from './propietario';
 
 const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-const TELEFONOS_SEMILLA = ['3000000000', '3000000001', '3000000002', '3000000003', '3000000004'];
 const TELEFONOS_EXTRA = ['3029990001', '3029990002'];
-const TELEFONOS_VALIDOS = [...TELEFONOS_SEMILLA, ...TELEFONOS_EXTRA];
 
 const VARIABLES = {
   CONFIAR_PROXY: '1',

@@ -14,7 +14,6 @@ import { MENSAJE_CLAVE_AJENA } from './../src/ventas/ventas.service';
 import { cambiarUsuarioComoDesarrollador, type ResultadoCambio } from './acceso-desarrollador';
 import { numeroFacturaNueva, numeroPedidoNuevo } from './numeracion-prueba';
 import {
-  HOST_EMPRESA_B,
   CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
@@ -28,7 +27,7 @@ import {
   usuarioDeEmpresaInicial,
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
@@ -65,7 +64,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
   let idDesarrolladorB: number;
   let secuencia = 200;
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -73,7 +72,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     return request(app.getHttpServer())
       .patch(`/api/seguridad/usuarios/${id}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token))
+      .set('Host', HOST_CENTRAL_E2E)
       .send(cambios);
   }
 
@@ -143,7 +142,7 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
     prisma = clientePropietario();
     await borrarUsuarioPruebaA();
     semilla = await sembrarEmpresaB(prisma);
-    tokenDuenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
+    tokenDuenoA = await entrar(TELEFONO_DUENO_A);
     idDesarrolladorB = (await crearUsuarioB('desarrollador')).id;
   });
 
@@ -221,11 +220,9 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
 
       await conBloqueoTomado('usuarios.duenos_activos', EMPRESA_INICIAL_ID, async function () {
         const respuestaB = await conLimite(
-          actualizarUsuario(
-            await entrar(semilla.usuarios.dueno.telefono, CONTRASENA_EMPRESA_B, HOST_EMPRESA_B),
-            usuarioB.id,
-            { rolId: distribuidorB },
-          ),
+          actualizarUsuario(await entrar(semilla.usuarios.dueno.telefono), usuarioB.id, {
+            rolId: distribuidorB,
+          }),
           LIMITE_MS,
         );
         expect(respuestaB?.status).toBe(200);
@@ -281,17 +278,13 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
         },
       });
       try {
-        const tokenEncargadaB = await entrar(
-          semilla.usuarios.encargada.telefono,
-          CONTRASENA_EMPRESA_B,
-          HOST_EMPRESA_B,
-        );
+        const tokenEncargadaB = await entrar(semilla.usuarios.encargada.telefono);
         const pedidosB = await prisma.pedido.count({ where: { empresaId: semilla.empresaId } });
 
         const respuesta = await request(app.getHttpServer())
           .post('/api/ventas/pedidos/por-cliente')
           .set('Authorization', `Bearer ${tokenEncargadaB}`)
-          .set('Host', hostDeToken(tokenEncargadaB))
+          .set('Host', HOST_CENTRAL_E2E)
           .send({
             clienteId: semilla.clienteId,
             lineas: [{ varianteId: semilla.varianteId, cantidad: 1, precioEsperado: 10000 }],
@@ -355,18 +348,14 @@ describe('Bloqueos asesores por empresa (e2e)', function () {
           saldo: 50000,
         },
       });
-      const tokenDistribuidorA = await entrar('3000000003', CONTRASENA_A);
-      const tokenDistribuidorB = await entrar(
-        semilla.usuarios.distribuidor.telefono,
-        CONTRASENA_EMPRESA_B,
-        HOST_EMPRESA_B,
-      );
+      const tokenDistribuidorA = await entrar('3000000003');
+      const tokenDistribuidorB = await entrar(semilla.usuarios.distribuidor.telefono);
       const cuerpo = { monto: 1000, medio: 'efectivo', claveIdempotencia: randomUUID() };
       const registrar = function (token: string, numero: number) {
         return request(app.getHttpServer())
           .post(`/api/finanzas/facturas/${numero}/pagos`)
           .set('Authorization', `Bearer ${token}`)
-          .set('Host', hostDeToken(token))
+          .set('Host', HOST_CENTRAL_E2E)
           .send(cuerpo);
       };
 

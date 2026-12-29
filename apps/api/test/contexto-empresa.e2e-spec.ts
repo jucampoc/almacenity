@@ -1,11 +1,9 @@
-import { sesionCuentaE2e } from './sesion-cuenta-e2e';
+import { encabezadosSesionE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { Controller, Get, Post } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
-import type { CargaToken } from '@almacenity/tipos';
 import { SoloSesion } from './../src/comun/decoradores/solo-sesion.decorator';
 import { AppModule } from './../src/app.module';
 import { contextoDePeticion, EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
@@ -14,20 +12,21 @@ import { Publico } from './../src/comun/decoradores/publico.decorator';
 import { UsuarioActual } from './../src/comun/decoradores/usuario-actual.decorator';
 import type { UsuarioAutenticado } from './../src/comun/tipos/solicitud-autenticada';
 import {
+  EMPRESA_B,
   HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { MENSAJE_SESION_INVALIDA } from './../src/comun/mensajes';
-import { hostDeEmpresa, hostDeToken } from './dominio-e2e';
+import { PREFIJO_COOKIE_SEGURA } from './../src/seguridad/sesiones/reglas-sesiones';
+import { ENCABEZADO_EMPRESA } from './cuentas-e2e';
+import { HOST_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA = '/api/prueba-contexto';
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
-const CONTRASENA_DUENO_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 interface Observado {
   contexto: { usuarioId?: number; empresaId?: number } | null;
@@ -70,29 +69,18 @@ class ControladorContextoPrueba {
   }
 }
 
-const ROL_TOKEN_ANTIGUO = 'encargada';
-
 describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;
-  let jwt: JwtService;
   let semilla: SemillaEmpresaB;
   let idDuenoA: number;
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
   function consultar(token: string, ruta = RUTA) {
-    return request(app.getHttpServer())
-      .get(ruta)
-      .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
-  }
-
-  async function tokenAntiguo(usuarioId: number): Promise<string> {
-    const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId } });
-    return jwt.signAsync({ sub: usuario.id, nombre: usuario.nombre, rol: ROL_TOKEN_ANTIGUO });
+    return request(app.getHttpServer()).get(ruta).set('Authorization', `Bearer ${token}`);
   }
 
   beforeAll(async function () {
@@ -104,7 +92,6 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     configurarAplicacion(app);
     await app.init();
     prisma = clientePropietario();
-    jwt = app.get(JwtService);
     idDuenoA = (
       await prisma.usuario.findUniqueOrThrow({ where: usuarioDeEmpresaInicial(TELEFONO_DUENO_A) })
     ).id;
@@ -116,31 +103,9 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     await app.close();
   });
 
-  it('el inicio de sesión sigue buscando por teléfono y emite un token con sub y empresaId', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(
-      semilla.usuarios.dueno.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
-
-    expect(jwt.decode<CargaToken>(tokenA)).toMatchObject({
-      sub: idDuenoA,
-      empresaId: EMPRESA_INICIAL_ID,
-    });
-    expect(jwt.decode<CargaToken>(tokenB)).toMatchObject({
-      sub: semilla.usuarios.dueno.id,
-      empresaId: semilla.empresaId,
-    });
-  });
-
-  it('una petición privada con token nuevo lleva el usuario y su empresa en el contexto', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(
-      semilla.usuarios.encargada.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+  it('una petición privada lleva el usuario y su empresa en el contexto', async function () {
+    const tokenA = await entrar(TELEFONO_DUENO_A);
+    const tokenB = await entrar(semilla.usuarios.encargada.telefono);
 
     expect((await consultar(tokenA).expect(200)).body).toEqual({
       contexto: { usuarioId: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
@@ -152,105 +117,48 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     });
   });
 
-  async function esperarSesionInvalida(token: string): Promise<void> {
+  it('sin sesión, o con un token en Authorization, responde el 401 genérico', async function () {
+    const token = ['e30', 'e30', 'firma'].join('.');
     for (const ruta of [RUTA, '/api/seguridad/perfil', '/api/inventario/productos']) {
-      const respuesta = await consultar(token, ruta).expect(401);
-      expect(respuesta.body).toEqual({
-        statusCode: 401,
-        message: MENSAJE_SESION_INVALIDA,
-        error: 'Unauthorized',
-      });
-    }
-  }
-
-  it('un token antiguo sin empresa se rechaza con el 401 genérico, también de la empresa inicial', async function () {
-    const antiguoA = await tokenAntiguo(idDuenoA);
-    const antiguoB = await tokenAntiguo(semilla.usuarios.encargada.id);
-
-    expect(jwt.decode<Record<string, unknown>>(antiguoA)).not.toHaveProperty('empresaId');
-    await esperarSesionInvalida(antiguoA);
-    await esperarSesionInvalida(antiguoB);
-    const sinToken = await request(app.getHttpServer()).get(RUTA).expect(401);
-    expect(sinToken.body).toEqual({
-      statusCode: 401,
-      message: MENSAJE_SESION_INVALIDA,
-      error: 'Unauthorized',
-    });
-  });
-
-  it('un token sin rol antiguo y sin empresa también se rechaza', async function () {
-    await esperarSesionInvalida(await jwt.signAsync({ sub: idDuenoA, nombre: 'Dueño' }));
-  });
-
-  it.each([
-    ['empresaId en texto', { empresaId: '1' }],
-    ['empresaId nulo', { empresaId: null }],
-    ['empresaId cero', { empresaId: 0 }],
-    ['empresaId negativo', { empresaId: -1 }],
-    ['empresaId decimal', { empresaId: 1.5 }],
-    ['empresaId fuera de rango', { empresaId: 2147483648 }],
-    ['empresaId como objeto', { empresaId: { id: 1 } }],
-    ['sub en texto', { sub: 'dueno', empresaId: 1 }],
-    ['sub ausente', { sub: undefined, empresaId: 1 }],
-    ['sub fuera de rango', { sub: 2147483648, empresaId: 1 }],
-  ])(
-    'un token con claims inválidos (%s) responde el 401 genérico',
-    async function (_caso, cambios) {
-      const carga: Record<string, unknown> = { sub: idDuenoA, nombre: 'Dueño', ...cambios };
-      if (carga.sub === undefined) {
-        delete carga.sub;
+      for (const autorizacion of ['', `Bearer ${token}`]) {
+        const respuesta = await request(app.getHttpServer())
+          .get(ruta)
+          .set('Host', HOST_CENTRAL_E2E)
+          .set('Authorization', autorizacion)
+          .expect(401);
+        expect(respuesta.body).toEqual({
+          statusCode: 401,
+          message: MENSAJE_SESION_INVALIDA,
+          error: 'Unauthorized',
+        });
       }
-
-      await esperarSesionInvalida(await jwt.signAsync(carga));
-    },
-  );
-
-  it('los tokens válidos de cada empresa siguen funcionando y el subdominio debe coincidir', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(
-      semilla.usuarios.encargada.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
-
-    await consultar(tokenA).set('Host', hostDeEmpresa('principal')).expect(200);
-    await consultar(tokenB).set('Host', HOST_EMPRESA_B).expect(200);
-    await consultar(tokenB, '/api/seguridad/perfil').expect(200);
-    await consultar(tokenB).set('Host', hostDeEmpresa('principal')).expect(401);
-    await consultar(tokenA).set('Host', HOST_EMPRESA_B).expect(401);
+    }
   });
 
-  it('un token cuya empresa no coincide con la del usuario se rechaza', async function () {
-    const usuarioB = await prisma.usuario.findUniqueOrThrow({
-      where: { id: semilla.usuarios.encargada.id },
-    });
-    const conEmpresaAjena = await jwt.signAsync({
-      sub: usuarioB.id,
-      nombre: usuarioB.nombre,
-      empresaId: EMPRESA_INICIAL_ID,
-    });
-    const conEmpresaInexistente = await jwt.signAsync({
-      sub: idDuenoA,
-      nombre: 'Dueño',
-      empresaId: 2147483647,
-    });
+  it('la sesión no sirve en la dirección de una tienda ni con el código de otra empresa', async function () {
+    const tokenA = await entrar(TELEFONO_DUENO_A);
+    const { Cookie: cookieA } = encabezadosSesionE2e(tokenA);
 
-    await consultar(conEmpresaAjena).expect(401);
-    await consultar(conEmpresaInexistente).expect(401);
-  });
-
-  it('un token vencido se rechaza aunque tenga empresa', async function () {
-    const usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: idDuenoA } });
-    const vencido = await jwt.signAsync(
-      { sub: usuario.id, nombre: usuario.nombre, empresaId: EMPRESA_INICIAL_ID },
-      { expiresIn: -60 },
-    );
-
-    await consultar(vencido).expect(401);
+    await consultar(tokenA).expect(200);
+    await consultar(tokenA).set('Host', HOST_EMPRESA_B).expect(404);
+    await consultar(tokenA).set('Host', hostDeEmpresa('principal')).expect(404);
+    await request(app.getHttpServer())
+      .get(RUTA)
+      .set('Host', HOST_CENTRAL_E2E)
+      .set('Cookie', cookieA)
+      .set(ENCABEZADO_EMPRESA, EMPRESA_B.identificador)
+      .expect(401);
+    const valorA = cookieA.slice(cookieA.indexOf('=') + 1);
+    await request(app.getHttpServer())
+      .get(RUTA)
+      .set('Host', HOST_CENTRAL_E2E)
+      .set('Cookie', `${PREFIJO_COOKIE_SEGURA}${EMPRESA_B.identificador}=${valorA}`)
+      .set(ENCABEZADO_EMPRESA, EMPRESA_B.identificador)
+      .expect(401);
   });
 
   it('la empresa del contexto no se toma de encabezados, consulta ni cuerpo enviados por el cliente', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
+    const tokenA = await entrar(TELEFONO_DUENO_A);
     const esperado = {
       contexto: { usuarioId: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
       usuario: { sub: idDuenoA, empresaId: EMPRESA_INICIAL_ID },
@@ -265,7 +173,6 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     const porCuerpo = await request(app.getHttpServer())
       .post(RUTA)
       .set('Authorization', `Bearer ${tokenA}`)
-      .set('Host', hostDeToken(tokenA))
       .send({ empresaId: semilla.empresaId, usuarioId: semilla.usuarios.dueno.id })
       .expect(201);
 
@@ -275,12 +182,8 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
   });
 
   it('las peticiones simultáneas de dos empresas no mezclan su contexto', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
-    const tokenB = await entrar(
-      semilla.usuarios.dueno.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    const tokenA = await entrar(TELEFONO_DUENO_A);
+    const tokenB = await entrar(semilla.usuarios.dueno.telefono);
 
     const respuestas = await Promise.all(
       [tokenA, tokenB, tokenA, tokenB, tokenA, tokenB].map(function (token) {
@@ -302,8 +205,8 @@ describe('Contexto de empresa en las peticiones privadas (e2e)', function () {
     ]);
   });
 
-  it('una ruta pública tiene contexto propio sin empresa, aunque se envíe un token', async function () {
-    const tokenA = await entrar(TELEFONO_DUENO_A, CONTRASENA_DUENO_A);
+  it('una ruta pública tiene contexto propio sin empresa, aunque se envíe la sesión', async function () {
+    const tokenA = await entrar(TELEFONO_DUENO_A);
 
     expect((await consultar(tokenA, `${RUTA}/publica`).expect(200)).body).toEqual({
       contexto: {},

@@ -98,6 +98,13 @@ function entradaInvalida(): UnauthorizedException {
   return new UnauthorizedException(MENSAJE_ENTRADA_GOOGLE_INVALIDA);
 }
 
+function sesionRechazada(error: unknown): null {
+  if (error instanceof UnauthorizedException) {
+    return null;
+  }
+  throw error;
+}
+
 function vinculoInvalido(): BadRequestException {
   return new BadRequestException(MENSAJE_VINCULO_GOOGLE_INVALIDO);
 }
@@ -259,10 +266,15 @@ export class GoogleService {
             retorno.cookies,
             nombreCookieSesionPlataforma(origenPlataforma),
           );
-          const sesion = await this.autenticacionPlataforma.iniciarSesionGoogle(
-            identidad.correo,
-            anterior,
-          );
+          const sesion = await this.autenticacionPlataforma
+            .iniciarSesionGoogle(identidad.correo, anterior)
+            .catch(sesionRechazada);
+          if (!sesion) {
+            return {
+              destino: `${origen}/iniciar-sesion?google=rechazado`,
+              cookie: cookieCerrada,
+            };
+          }
           return {
             destino: `${origen}/iniciar-sesion?operador=google`,
             cookie: [

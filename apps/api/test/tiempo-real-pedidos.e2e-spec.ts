@@ -1,5 +1,4 @@
-import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
+import { encabezadosSesionE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { request as solicitudHttp, type ClientRequest } from 'node:http';
@@ -16,7 +15,6 @@ import { EventosPedidos } from './../src/comun/tiempo-real/eventos-pedidos';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_EVENTOS = '/api/tiempo-real/eventos';
 const ESPERA_SIN_EVENTOS_MS = 300;
 
@@ -75,7 +73,7 @@ describe('Canal en tiempo real de pedidos (e2e)', function () {
     return new Promise(function (resolver, rechazar) {
       const encabezados: Record<string, string> = { Accept: 'text/event-stream' };
       if (quien) {
-        encabezados.Authorization = `Bearer ${tokens[quien]}`;
+        Object.assign(encabezados, encabezadosSesionE2e(tokens[quien]));
       }
       const solicitud = solicitudHttp(
         { host: '127.0.0.1', port: puerto, path: RUTA_EVENTOS, headers: encabezados },

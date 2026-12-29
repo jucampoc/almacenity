@@ -2,28 +2,20 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { hash } from 'bcryptjs';
 import request from 'supertest';
 import { hashearContrasena } from './../prisma/aprovisionamiento-operadores';
 import { AppModule } from './../src/app.module';
 import { configurarAplicacion } from './../src/comun/configurar-aplicacion';
-import { ContadorVentana } from './../src/comun/limites/contador-ventana';
-import { RegistroFallos, VENTANA_FALLOS_MS } from './../src/comun/limites/registro-fallos';
-import type { PrismaClient } from './../src/generated/prisma/client';
 import { NOMBRE_COOKIE_SEGURA } from './../src/plataforma/autenticacion/cookie-sesion';
 import { ALMACEN_LIMITES_PLATAFORMA } from './../src/plataforma/limites/almacen-limites';
 import { AlmacenLimitesMemoria } from './../src/plataforma/limites/almacen-limites-memoria';
 import { VENTANA_FALLOS_PLATAFORMA_MS } from './../src/plataforma/limites/reglas-limites';
 import { codigoTotp, pasoDeTiempo } from './../src/plataforma/mfa/totp';
-import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E, hostDeEmpresa } from './dominio-e2e';
-import { asignacionDeRol, clientePropietario, poolPropietario } from './propietario';
+import { HOST_PLATAFORMA_E2E, ORIGEN_PLATAFORMA_E2E } from './dominio-e2e';
+import { poolPropietario } from './propietario';
 
 const FRASE = 'frase de acceso con límites e2e';
-const PREFIJO_TELEFONO = '3990091';
-const CONTRASENA_EMPRESA = 'ContrasenaEmpresa1';
-const HOST_EMPRESA = hostDeEmpresa('principal');
 const FALLOS_POR_IP = 8;
-const FALLOS_EMPRESA = 3;
 
 function cookieDe(respuesta: request.Response): string {
   const cabecera = respuesta.headers['set-cookie'] as unknown as string[] | undefined;
@@ -38,11 +30,9 @@ describe('Límites de intentos de plataforma (e2e)', function () {
   const almacen = new AlmacenLimitesMemoria(function () {
     return ahora;
   });
-  let registroEmpresa: ContadorVentana;
   let app: NestExpressApplication;
   let segunda: NestExpressApplication;
   let sinAlmacen: NestExpressApplication;
-  let prisma: PrismaClient;
   let hashFrase: string;
   let ipFalsa = 0;
 
@@ -50,8 +40,6 @@ describe('Límites de intentos de plataforma (e2e)', function () {
     const modulo = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ALMACEN_LIMITES_PLATAFORMA)
       .useValue(almacenLimites)
-      .overrideProvider(RegistroFallos)
-      .useValue(registroEmpresa)
       .compile();
     const aplicacion = modulo.createNestApplication<NestExpressApplication>();
     configurarAplicacion(aplicacion);
@@ -105,27 +93,15 @@ describe('Límites de intentos de plataforma (e2e)', function () {
   beforeAll(async function () {
     process.env.PLATAFORMA_FALLOS_POR_IP = String(FALLOS_POR_IP);
     process.env.CONFIAR_PROXY = '1';
-    registroEmpresa = new ContadorVentana(FALLOS_EMPRESA, VENTANA_FALLOS_MS);
     hashFrase = await hashearContrasena(FRASE);
     app = await crearApp(almacen);
     segunda = await crearApp(almacen);
     sinAlmacen = await crearApp(null);
-    prisma = clientePropietario();
-    await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
-    await prisma.usuario.create({
-      data: {
-        nombre: 'Dueño límites e2e',
-        telefono: `${PREFIJO_TELEFONO}001`,
-        ...(await asignacionDeRol('dueno')),
-        contrasenaHash: await hash(CONTRASENA_EMPRESA, 4),
-      },
-    });
   });
 
   afterAll(async function () {
     delete process.env.PLATAFORMA_FALLOS_POR_IP;
     delete process.env.CONFIAR_PROXY;
-    await prisma.usuario.deleteMany({ where: { telefono: { startsWith: PREFIJO_TELEFONO } } });
     await Promise.all([app.close(), segunda.close(), sinAlmacen.close()]);
   });
 
@@ -176,42 +152,6 @@ describe('Límites de intentos de plataforma (e2e)', function () {
     await iniciar(correo, FRASE, app, otraIp()).expect(200);
     avanzar(VENTANA_FALLOS_PLATAFORMA_MS);
     await iniciar(correo, FRASE, app, ip).expect(200);
-  });
-
-  it('el inicio telefónico retirado no afecta el contador de intentos de plataforma', async function () {
-    const ip = otraIp();
-    for (let intento = 0; intento < FALLOS_POR_IP; intento += 1) {
-      await iniciar(`nadie.${intento}@prueba.co`, 'contraseña equivocada larga', app, ip).expect(
-        401,
-      );
-    }
-    await iniciar(await crearOperador(), FRASE, app, ip).expect(429);
-    await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_EMPRESA)
-      .set('X-Forwarded-For', ip)
-      .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(404);
-
-    const otra = otraIp();
-    for (let intento = 0; intento < FALLOS_EMPRESA; intento += 1) {
-      await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA)
-        .set('X-Forwarded-For', otra)
-        .send({ telefono: `${PREFIJO_TELEFONO}00${intento + 2}`, contrasena: 'equivocada' })
-        .expect(404);
-    }
-    await request(app.getHttpServer())
-      .post('/api/seguridad/iniciar-sesion')
-      .set('Host', HOST_EMPRESA)
-      .set('X-Forwarded-For', otra)
-      .send({ telefono: `${PREFIJO_TELEFONO}001`, contrasena: CONTRASENA_EMPRESA })
-      .expect(404);
-    await iniciar(await crearOperador(), FRASE, app, otra).expect(200);
-    expect(
-      (await almacen.consultar([`plataforma:ip:${otra}`], VENTANA_FALLOS_PLATAFORMA_MS)).registros,
-    ).toEqual([null]);
   });
 
   it('dos instancias que comparten el almacén ven el mismo contador', async function () {

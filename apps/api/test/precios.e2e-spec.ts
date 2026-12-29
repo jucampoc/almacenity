@@ -11,8 +11,6 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-
 function sumarDias(fecha: string, dias: number): string {
   const instante = new Date(`${fecha}T12:00:00.000Z`);
   instante.setUTCDate(instante.getUTCDate() + dias);
@@ -31,7 +29,7 @@ describe('Precios (e2e)', function () {
   const idsPrecios: number[] = [];
 
   async function entrar(telefono: string) {
-    return respuestaSesionCuentaE2e(app, telefono);
+    return (await respuestaSesionCuentaE2e(app, telefono)).body;
   }
 
   function ruta(productoId: number, precioId?: number) {

@@ -11,7 +11,6 @@ import { sesionCuentaE2e } from './sesion-cuenta-e2e';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const VENCIDA = { fecha: '2026-01-05T05:00:00.000Z', vencimiento: '2026-01-06T04:59:59.999Z' };
 const FUTURA_1 = { fecha: '2031-02-07T05:00:00.000Z', vencimiento: '2031-02-08T04:59:59.999Z' };
 const FUTURA_2 = { fecha: '2031-03-09T05:00:00.000Z', vencimiento: '2031-03-10T04:59:59.999Z' };

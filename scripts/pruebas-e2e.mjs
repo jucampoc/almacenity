@@ -21,6 +21,13 @@ const URL_E2E_POR_DEFECTO =
   'postgresql://almacenity:almacenity@localhost:5432/almacenity_e2e?schema=public';
 const SUFIJO_E2E = '_e2e';
 const SERVIDORES_LOCALES = ['localhost', '127.0.0.1', '::1', '[::1]'];
+const TELEFONOS_SEMILLA = {
+  administrador: '3000000000',
+  encargada: '3000000001',
+  empacador: '3000000002',
+  distribuidor: '3000000003',
+  cliente: '3000000004',
+};
 const ROL_MIGRACIONES_E2E = 'almacenity_migraciones_e2e';
 const ROL_APP_E2E = 'almacenity_app_e2e';
 const ROL_PLATAFORMA_E2E = 'almacenity_plataforma_e2e';
@@ -135,6 +142,8 @@ const entorno = {
   DATABASE_URL_PLATAFORMA: urlPlataforma,
   ALMACENAMIENTO_DIRECTORIO: directorioArchivos,
   SEMILLA_DEMO: 'false',
+  SEMILLA_DUENO_NOMBRE_USUARIO: 'administrador',
+  SEMILLA_DUENO_TELEFONO: TELEFONOS_SEMILLA.administrador,
 };
 delete entorno.DATABASE_URL_ADMIN;
 delete entorno.DATABASE_URL_E2E;
@@ -157,6 +166,16 @@ if (estado === 0) {
 }
 if (estado === 0) {
   estado = ejecutar(['run', 'prisma:seed', '-w', '@almacenity/api'], entorno);
+}
+if (estado === 0) {
+  await conCliente(urlE2e, async function (cliente) {
+    for (const [nombreUsuario, telefono] of Object.entries(TELEFONOS_SEMILLA)) {
+      await cliente.query(
+        'UPDATE usuarios SET telefono = $2 WHERE empresa_id = 1 AND nombre_usuario = $1',
+        [nombreUsuario, telefono],
+      );
+    }
+  });
 }
 if (estado === 0) {
   estado = ejecutar(['run', 'test:e2e', '-w', '@almacenity/api', '--', ...process.argv.slice(2)], {

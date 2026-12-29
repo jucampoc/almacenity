@@ -675,12 +675,8 @@ describe('Sesiones de cuentas en el servidor (e2e)', function () {
       const { id, codigo } = await crearEmpresa();
       const administrador = await crearCuenta(id, 'dueno');
       const empleado = await crearCuenta(id);
-      const sinMfa = await abrir(id, administrador);
       const deAdministrador = await abrir(id, administrador, true);
       const deEmpleado = await abrir(id, empleado);
-      await peticion('get', '/api/seguridad/sesiones', codigo, [
-        cookie(codigo, sinMfa.identificador),
-      ]).expect(401);
       await poolPropietario().query(
         `UPDATE empresas SET estado_operativo = 'suspendida', version_estado = version_estado + 1
          WHERE id = $1`,

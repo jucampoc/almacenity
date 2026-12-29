@@ -26,6 +26,7 @@ export interface PerfilUsuario extends UsuarioSesion {
 }
 
 export interface PerfilPropio extends PerfilUsuario {
+  identificadorEmpresa?: string;
   nombreUsuario?: string | null;
   telefono: string | null;
   correo: string | null;

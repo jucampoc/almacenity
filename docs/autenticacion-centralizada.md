@@ -4739,24 +4739,31 @@ Un vínculo de empresa tiene prioridad: si el Google del operador desarrollador 
 
 Se retiraron `PaginaEntrar.tsx`, `PaginaVerificacionMfa.tsx`, `RedireccionInicioSesion.tsx` y `prisma/migrar-cuentas.ts`. La pantalla está en `paginas/acceso/AccesoCuentaEmpresa.tsx`, el MFA de empresa en `paginas/acceso/PasoVerificacionMfa.tsx` y el del operador en `paginas/plataforma/AccesoPlataforma.tsx`.
 
-#### Defectos conocidos
+#### Defectos corregidos el 2026-12-29 (D308)
 
-Encontrados al leer el código. Ninguno está corregido.
+1. **Entrada sin nombre de usuario.** Con `/iniciar-sesion?empresa=<código>` la pantalla muestra la tienda y admite el correo de la cuenta. El catálogo enlaza así «Iniciar sesión» (`entradaCentral` de la configuración pública) y las páginas de registro, activación y restablecimiento conservan la empresa. El navegador recuerda la última tienda del cliente (`almacenity.tienda` en `localStorage`, solo el código público) y «Usar otra cuenta» la olvida. Sin tienda, un correo completo sigue siendo de un operador.
+2. **Nombre de usuario al activar.** `POST /api/seguridad/activacion` exige `nombreUsuario`. Uno ocupado responde 409 y uno mal escrito, 400; ninguno gasta el enlace. Aplica al primer Administrador y a toda persona invitada.
+3. **Google en varias empresas.** Con `?google=empresa` la persona escribe `@empresa` y el botón usa `POST …/google/entrada` con ese código.
+4. **Invitar a otro Administrador de la empresa.** `/usuarios/nuevo` ofrece ese rol y lo invita por correo; los demás empleados se crean con credenciales.
+5. **Identificador de la empresa.** El perfil incluye `identificadorEmpresa`; «Mi cuenta» muestra el usuario completo.
+6. Si el operador desarrollador no está activo, verificado o autorizado, el retorno de Google vuelve a `/iniciar-sesion?google=rechazado`.
+7. **Cuentas creadas con credenciales y sin correo.** La API rechazaba su sesión por no tener el correo verificado, así que no podían entrar. Una cuenta con nombre de usuario ya no necesita correo verificado; las demás sí (`conNombreUsuario`, `entrada-central.service.ts`).
+8. **Notificaciones push.** Registrar un dispositivo que ya usaba otra empresa respondía 500; responde 409 con su explicación (`push.repository.ts`).
+9. **Fotos en el panel.** El dominio central respondía 404 a todas las fotos de productos, porque solo se servían en el subdominio de su empresa. Ahora también las sirve ese dominio (`servidor-archivos.ts`); una tienda sigue sin servir las de otra y las de devoluciones siguen exigiendo una URL firmada.
 
-1. **Las cuentas sin nombre de usuario no pueden volver a entrar con contraseña desde la web.** La pantalla trata todo correo completo como operador y no envía el código de empresa. Afecta a los clientes que se registran al comprar, al primer Administrador de cada empresa, a los empleados que invita el Administrador de tienda y a las cuentas anteriores a `20270219120000_nombre_usuario_empresa`, que no lo rellena. Entran al activarse, pero después solo con Google, si lo vincularon. No hay ruta ni pantalla para asignar un nombre de usuario. **Bloquea la publicación.** Falta decidir si se asigna uno en cada alta o si la pantalla vuelve a admitir el correo.
-2. **Un Google vinculado a varias empresas no sirve para entrar.** La pantalla pide escribir `usuario@empresa` para elegir, pero el botón siempre inicia el flujo sin empresa y vuelve al mismo aviso. La API conserva la ruta con código (`POST …/google/entrada`), que la web ya no llama.
-3. **La web ya no crea ni invita a otro Administrador de la empresa.** `/usuarios/nuevo` solo ofrece roles de empleado. La API sí lo permite con `POST /api/seguridad/usuarios/invitaciones`.
-4. **Ninguna pantalla de la empresa muestra su identificador**, necesario para escribir `usuario@empresa`. Solo aparece en el panel de la plataforma.
-5. Si el correo de Google coincide con el configurado, pero el operador no está activo, verificado o autorizado, el retorno responde el error 401 de la API en lugar de volver a la pantalla de acceso.
-6. En desarrollo no se puede entrar desde otro equipo por la dirección IP de la red local: el origen central es siempre `http://localhost:5173`.
+#### Límites que siguen
+
+1. Las cuentas activadas antes de D308 sin nombre de usuario entran con su correo desde la tienda o desde un enlace con `?empresa=`. No hay ruta ni pantalla para asignarles uno.
+2. En desarrollo no se puede entrar desde otro equipo por la dirección IP de la red local: el origen central es siempre `http://localhost:5173`.
 
 #### Pruebas
 
-Las de la web se adaptaron en `4ced024`, sin constancia de que pasen. En la API, por lectura, siguen desactualizadas:
+El 2026-12-29 pasaron, en bases desechables, las 151 suites de extremo a extremo de la API (3397 pruebas), sus 2561 pruebas unitarias y las 2215 de la web. No se ejecutó el CI ni se abrió la aplicación en un navegador.
 
-- `test/aislamiento/inventario-rutas.ts`: conserva `POST /api/seguridad/iniciar-sesion` y no incluye `google/registro`, `usuarios/credenciales` ni `plataforma/almacenamiento`.
-- `aislamiento-restricciones`, `aislamiento-semilla`, `aislamiento-usuarios-negocio`, `aislamiento/semilla-empresa-b.ts` y `aislamiento/sql-revertido.ts`: usan las tablas de migración de cuentas, ya retiradas.
-- `contexto-empresa.e2e-spec.ts`, `autenticacion.guard.spec.ts` y las `seguridad.service.*.spec.ts` que construyen el servicio con `JwtService`: ese proveedor ya no existe. `@nestjs/jwt` queda en `package.json` sin uso fuera de las pruebas.
+- `recuperacion-central.e2e-spec.ts` es nueva: recuperación de un empleado, de un Administrador de tienda y del Administrador único (D284 a D287), dos personas distintas del soporte, rechazo, dominios corporativos con un DNS simulado (D290) y permisos.
+- `suspension-empresa` comprueba la entrada central con la empresa suspendida (D18, D293 y D295).
+- `aislamiento-rutas` falla si una ruta privada nueva no está clasificada en `test/aislamiento/inventario-rutas.ts`.
+- `npm run test:e2e` se detiene en Windows al llamar a `npm` desde Node; en el CI, con Linux, no pasa.
 
 #### Comprobación manual
 
@@ -4764,5 +4771,5 @@ Las de la web se adaptaron en `4ced024`, sin constancia de que pasen. En la API,
 2. Entrar como operador con correo y contraseña, y volver a la ruta de `/plataforma` pedida.
 3. Con Google: una cuenta vinculada, una sin vínculo, una cancelación y el operador desarrollador. Comprobar que coincidir en el correo no abre ninguna cuenta de empresa.
 4. Crear un empleado con credenciales, entrar con él y cambiar su contraseña.
-5. Reproducir los defectos 1 y 2 y volver a probarlos después de corregirlos.
+5. Registrarse como cliente desde una tienda, salir y volver a entrar con el correo. Aceptar una invitación, elegir el usuario, salir y entrar con `usuario@empresa`.
 6. Abrir `/entrar` y `/verificacion-en-dos-pasos`: deben mostrar la página no encontrada. `POST /api/seguridad/iniciar-sesion` debe responder 404.

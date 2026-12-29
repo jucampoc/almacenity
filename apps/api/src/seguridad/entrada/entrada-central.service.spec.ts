@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { CODIGO_EMPRESA_SUSPENDIDA } from '@almacenity/tipos';
 import { hash } from 'bcryptjs';
 import { hashearContrasenaCuenta } from '../contrasenas/contrasena-cuenta';
 import {
@@ -149,7 +150,11 @@ describe('EntradaCentralService', function () {
       empresaId: 4,
       usuarioId: 9,
       agente: contexto.agente,
-      verificacion: { hashVerificado: hashArgon, hashNuevo: null },
+      verificacion: {
+        hashVerificado: hashArgon,
+        hashNuevo: null,
+        conNombreUsuario: false,
+      },
     });
   });
 
@@ -217,7 +222,11 @@ describe('EntradaCentralService', function () {
         empresaId: 4,
         usuarioId: 9,
         metodo: 'central',
-        verificacion: { hashVerificado: hashArgon, hashNuevo: null },
+        verificacion: {
+          hashVerificado: hashArgon,
+          hashNuevo: null,
+          conNombreUsuario: false,
+        },
       });
       expect(sesiones.crear).not.toHaveBeenCalled();
       expect(sesiones.cerrarPorIdentificador).not.toHaveBeenCalled();
@@ -274,17 +283,6 @@ describe('EntradaCentralService', function () {
       },
     ],
     [
-      'empresa suspendida',
-      function () {
-        repositorio.buscarEmpresa.mockResolvedValue({
-          id: 4,
-          activa: true,
-          estadoOperativo: 'suspendida',
-          codigoEmpresa: 'bodega',
-        });
-      },
-    ],
-    [
       'cuenta inexistente o de otra empresa',
       function () {
         cuenta = null as unknown as CuentaDeEntrada;
@@ -327,6 +325,38 @@ describe('EntradaCentralService', function () {
       expect(sesiones.crear).not.toHaveBeenCalled();
     },
   );
+
+  describe('con la empresa suspendida (D18)', function () {
+    beforeEach(function () {
+      repositorio.buscarEmpresa.mockResolvedValue({
+        id: 4,
+        activa: true,
+        estadoOperativo: 'suspendida',
+        codigoEmpresa: 'bodega',
+      });
+    });
+
+    it('un empleado con la contraseña correcta recibe 403 sin contar como fallo ni borrar los anteriores', async function () {
+      const error = await servicio.iniciar(solicitud, contexto).catch(function (motivo: unknown) {
+        return motivo;
+      });
+
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({
+        codigo: CODIGO_EMPRESA_SUSPENDIDA,
+      });
+      expect(limites.registrarFallo).not.toHaveBeenCalled();
+      expect(limites.registrarExito).not.toHaveBeenCalled();
+      expect(sesiones.crear).not.toHaveBeenCalled();
+    });
+
+    it('con la contraseña equivocada recibe el 401 genérico', async function () {
+      await expect(
+        servicio.iniciar({ ...solicitud, contrasena: 'otra-clave' }, contexto),
+      ).rejects.toThrow(new UnauthorizedException(MENSAJE_ENTRADA_INVALIDA));
+      expect(limites.registrarFallo).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it('responde el 401 genérico si la cuenta dejó de ser vigente al crear la sesión', async function () {
     sesiones.crear.mockResolvedValue(null);

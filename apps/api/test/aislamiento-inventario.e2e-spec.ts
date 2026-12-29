@@ -15,10 +15,9 @@ import {
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-inventario.e2e-spec.ts';
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const PREFIJO_A = 'AISA-';
 const TABLAS_INVENTARIO = [
   'categorias',
@@ -55,7 +54,7 @@ describe('Aislamiento del inventario entre empresas (e2e)', function () {
     return request(app.getHttpServer())
       [metodo](`/api/inventario${ruta}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function huellaB(): Promise<Record<string, string>> {

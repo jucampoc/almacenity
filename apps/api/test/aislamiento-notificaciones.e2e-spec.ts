@@ -1,5 +1,4 @@
-import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
+import { encabezadosSesionE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { request as solicitudHttp, type ClientRequest } from 'node:http';
@@ -15,18 +14,15 @@ import { MENSAJE_SUSCRIPCION_AJENA } from './../src/comun/push/mensajes-push';
 import { ProveedorPush, type DestinoPush } from './../src/comun/push/proveedor-push';
 import { INVENTARIO_RUTAS } from './aislamiento/inventario-rutas';
 import {
-  HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const ARCHIVO_CASOS = 'aislamiento-notificaciones.e2e-spec.ts';
-const CONTRASENA_A = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
 const PREFIJO_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/aislamiento-';
 const P256DH = 'B'.repeat(87);
@@ -84,7 +80,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     return request(app.getHttpServer())
       [metodo](ruta)
       .set('Authorization', `Bearer ${tokens[quien]}`)
-      .set('Host', hostDeToken(tokens[quien]));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   function suscribir(quien: Quien, nombre: string) {
@@ -132,8 +128,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
           path: '/api/tiempo-real/eventos?empresaId=1',
           headers: {
             Accept: 'text/event-stream',
-            Authorization: `Bearer ${tokens[quien]}`,
-            Host: hostDeToken(tokens[quien]),
+            ...encabezadosSesionE2e(tokens[quien]),
             ...encabezados,
           },
         },
@@ -189,7 +184,7 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     }).length;
   }
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -262,24 +257,12 @@ describe('Aislamiento de push, tiempo real y límites entre empresas (e2e)', fun
     });
     varianteA = producto.variantes[0].id;
 
-    tokens.duenoA = await entrar(TELEFONO_DUENO_A, CONTRASENA_A);
-    tokens.encargadaA = await entrar('3000000001', CONTRASENA_A);
-    tokens.clienteA = await entrar('3000000004', CONTRASENA_A);
-    tokens.duenoB = await entrar(
-      semilla.usuarios.dueno.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
-    tokens.encargadaB = await entrar(
-      semilla.usuarios.encargada.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
-    tokens.clienteB = await entrar(
-      semilla.usuarios.cliente.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    tokens.duenoA = await entrar(TELEFONO_DUENO_A);
+    tokens.encargadaA = await entrar('3000000001');
+    tokens.clienteA = await entrar('3000000004');
+    tokens.duenoB = await entrar(semilla.usuarios.dueno.telefono);
+    tokens.encargadaB = await entrar(semilla.usuarios.encargada.telefono);
+    tokens.clienteB = await entrar(semilla.usuarios.cliente.telefono);
   });
 
   beforeEach(function () {

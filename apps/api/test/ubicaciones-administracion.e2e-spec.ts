@@ -17,7 +17,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-ubicaciones-1';
 const PREFIJO_TELEFONO = '3990032';
 const PREFIJO = 'E2E Adm';
@@ -36,7 +35,7 @@ describe('Administración de ubicaciones y cuartos (e2e)', function () {
   let productoId: number;
   let ubicacionOriginal: number | null;
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -75,7 +74,7 @@ describe('Administración de ubicaciones y cuartos (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {

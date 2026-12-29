@@ -627,7 +627,7 @@ describe('sembrarInventarioDemo', function () {
     expect(tx.categoria.create).not.toHaveBeenCalled();
     expect(tx.ubicacion.create).not.toHaveBeenCalled();
     expect(tx.categoria.findFirst).toHaveBeenCalledWith({
-      where: { nombre: { equals: 'Demo Limpieza', mode: 'insensitive' } },
+      where: { empresaId: 1, nombre: { equals: 'Demo Limpieza', mode: 'insensitive' } },
     });
   });
 

@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -28,7 +27,6 @@ import {
 import { PrismaService } from './../src/prisma/prisma.service';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-empaque-1';
 const PREFIJO_TELEFONO = '3990004';
 const RUTA = '/api/ventas/empaque/pedidos';
@@ -63,7 +61,7 @@ describe('Pedidos por empacar (e2e)', function () {
   let respaldos: VarianteRespaldo[];
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -133,7 +131,7 @@ describe('Pedidos por empacar (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   async function limpiarUsuarios() {

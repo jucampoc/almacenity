@@ -27,7 +27,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-cartera-1';
 const PREFIJO_TELEFONO = '3990030';
 const RUTA = '/api/reportes/cartera';
@@ -62,7 +61,7 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
   let idCliente: number;
   const pedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -92,11 +91,11 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, telefono, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, telefono, token: await entrar(telefono) };
   }
 
   function reingresar(usuario: { telefono: string }) {
-    return entrar(usuario.telefono, CONTRASENA_PRUEBA);
+    return entrar(usuario.telefono);
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -243,15 +242,14 @@ describe('Reporte de cartera por vencimiento (e2e)', function () {
       await request(app.getHttpServer()).get(RUTA).expect(401);
     });
 
-    it('quitar reportes.ver retira el acceso y concederlo lo da, con el mismo token si la cuenta no exige MFA', async function () {
+    it('quitar reportes.ver retira el acceso y concederlo lo da en la siguiente petición, sin cerrar la sesión', async function () {
       const dueno = await crearUsuarioPrueba('003', 'dueno');
       const encargada = await crearUsuarioPrueba('004', 'encargada');
 
       await ajustarPermiso(dueno.id, 'reportes.ver', 'quitado');
       await ajustarPermiso(encargada.id, 'reportes.ver', 'concedido');
 
-      await consultar(dueno.token).expect(401);
-      await consultar(await reingresar(dueno)).expect(403);
+      await consultar(dueno.token).expect(403);
       await consultar(encargada.token).expect(200);
     });
   });

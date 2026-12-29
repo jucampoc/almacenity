@@ -60,6 +60,46 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/inventario/productos/:id/movimientos': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/productos/:id/precios': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'GET /api/inventario/ubicaciones': { caso: 'aislamiento-inventario.e2e-spec.ts' },
+  'GET /api/plataforma/almacenamiento': {
+    exclusion:
+      'Ruta de plataforma: suma los bytes de las fotos por empresa, solo para operadores; no devuelve archivos ni datos comerciales.',
+  },
+  'GET /api/plataforma/dominios/empresas': {
+    exclusion:
+      'Ruta de plataforma (D290): solo operadores con el permiso exclusivo de dominios; no lee datos comerciales.',
+  },
+  'GET /api/plataforma/dominios/empresas/:empresaId': {
+    exclusion:
+      'Ruta de plataforma (D290): solo operadores con el permiso exclusivo de dominios; no lee datos comerciales.',
+  },
+  'POST /api/plataforma/dominios/empresas/:empresaId': {
+    exclusion:
+      'Ruta de plataforma (D290): solo operadores con el permiso exclusivo de dominios; no lee datos comerciales.',
+  },
+  'POST /api/plataforma/dominios/:id/verificacion': {
+    exclusion:
+      'Ruta de plataforma (D290): solo operadores con el permiso exclusivo de dominios; no lee datos comerciales.',
+  },
+  'POST /api/plataforma/dominios/:id/retiro': {
+    exclusion:
+      'Ruta de plataforma (D290): solo operadores con el permiso exclusivo de dominios; no lee datos comerciales.',
+  },
+  'GET /api/plataforma/recuperaciones': {
+    exclusion:
+      'Ruta de plataforma (D284): solo operadores con su permiso; muestra datos mínimos del caso, nunca datos comerciales.',
+  },
+  'GET /api/plataforma/recuperaciones/:id': {
+    exclusion:
+      'Ruta de plataforma (D284): solo operadores con su permiso; muestra datos mínimos del caso, nunca datos comerciales.',
+  },
+  'POST /api/plataforma/recuperaciones/:id/revision': {
+    exclusion:
+      'Ruta de plataforma (D284): solo operadores con su permiso; muestra datos mínimos del caso, nunca datos comerciales.',
+  },
+  'POST /api/plataforma/recuperaciones/:id/aprobacion': {
+    exclusion:
+      'Ruta de plataforma (D284): solo operadores con su permiso; muestra datos mínimos del caso, nunca datos comerciales.',
+  },
   'GET /api/plataforma/sesion': {
     exclusion:
       'Ruta de plataforma (15b-6): solo en el origen reservado, con su guard exclusivo; devuelve datos del operador, nunca de una empresa.',
@@ -374,7 +414,6 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'POST /api/inventario/productos/:id/fotos': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/inventario/productos/:id/precios': { caso: 'aislamiento-inventario.e2e-spec.ts' },
   'POST /api/inventario/ubicaciones': { caso: 'aislamiento-inventario.e2e-spec.ts' },
-  'POST /api/seguridad/iniciar-sesion': { caso: 'credenciales-empresa.e2e-spec.ts' },
   'POST /api/ventas/clientes': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/fotos': { caso: 'aislamiento-ventas.e2e-spec.ts' },
   'POST /api/ventas/devoluciones/:id/resolver': { caso: 'aislamiento-ventas.e2e-spec.ts' },
@@ -404,6 +443,11 @@ export const INVENTARIO_RUTAS: Record<string, EstadoRuta> = {
   'GET /api/seguridad/google': { caso: 'google-cuentas.e2e-spec.ts' },
   'GET /api/seguridad/google/disponibilidad': { caso: 'google-cuentas.e2e-spec.ts' },
   'GET /api/seguridad/google/retorno': { caso: 'google-cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/google/registro': { caso: 'google-cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/usuarios/credenciales': { caso: 'cuentas.e2e-spec.ts' },
+  'POST /api/seguridad/recuperacion-cuenta': { caso: 'recuperacion-central.e2e-spec.ts' },
+  'POST /api/seguridad/recuperacion-cuenta/confirmar': { caso: 'recuperacion-central.e2e-spec.ts' },
+  'POST /api/seguridad/recuperacion-cuenta/completar': { caso: 'recuperacion-central.e2e-spec.ts' },
   'POST /api/seguridad/google/entrada': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/entrada/completar': { caso: 'google-cuentas.e2e-spec.ts' },
   'POST /api/seguridad/google/desvinculo': { caso: 'google-cuentas.e2e-spec.ts' },

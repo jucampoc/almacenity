@@ -13,8 +13,8 @@ import {
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
 import {
-  type CadenaConMigracion as Cadena,
-  crearCadenaConMigracion as crearCadena,
+  type CadenaConRecuperacion as Cadena,
+  crearCadenaConRecuperacion as crearCadena,
   enTransaccionSqlRevertida,
   insertar,
   intentar,
@@ -42,6 +42,7 @@ interface CasoUsuario {
   tabla: string;
   columna: string;
   opcional: boolean;
+  sinReglas?: boolean;
   alBorrar?: 'CASCADE';
   fila: (cadena: Cadena, usuario: number, valor: Valor, caso: number) => Record<string, unknown>;
 }
@@ -594,19 +595,6 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
     },
   },
   {
-    tabla: 'migraciones_cuentas_detalle',
-    columna: 'usuario_id',
-    opcional: false,
-    fila: function (cadena, _usuario, valor) {
-      return {
-        empresa_id: cadena.empresaId,
-        migracion_id: cadena.migracion.id,
-        usuario_id: valor,
-        situacion: 'sin_correo',
-      };
-    },
-  },
-  {
     tabla: 'vinculos_google_cuenta',
     columna: 'usuario_id',
     opcional: false,
@@ -720,7 +708,37 @@ const CASOS_POSTERIORES: CasoUsuario[] = [
   },
 ];
 
-const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES];
+const CASOS_CON_REGLAS: CasoUsuario[] = [
+  {
+    tabla: 'recuperaciones_cuenta',
+    columna: 'usuario_id',
+    opcional: false,
+    sinReglas: true,
+    fila: function (cadena, _usuario, valor) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        correo_id: cadena.correoRecuperacion.id,
+        version_credencial: 1,
+      };
+    },
+  },
+  {
+    tabla: 'cambios_subdominio_empresa',
+    columna: 'usuario_id',
+    opcional: false,
+    fila: function (cadena, _usuario, valor, numero) {
+      return {
+        empresa_id: cadena.empresaId,
+        usuario_id: valor,
+        anterior: `anterior-${numero}`,
+        nuevo: `nuevo-${numero}`,
+      };
+    },
+  },
+];
+
+const TODOS_LOS_CASOS = [...CASOS, ...CASOS_POSTERIORES, ...CASOS_CON_REGLAS];
 
 function nombreLlave(caso: CasoUsuario): string {
   return `${caso.tabla}_${caso.columna}_fkey`;
@@ -767,7 +785,7 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
     await app.close();
   });
 
-  it('las 43 llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
+  it('las llaves de negocio son compuestas hacia usuarios(empresa_id, id), con índice, y las de autor de permisos siguen simples', async function () {
     await enTransaccionSqlRevertida(async function (cliente) {
       const { rows: llaves } = await cliente.query<{ nombre: string; definicion: string }>(
         `SELECT c."conname"::text AS "nombre", pg_get_constraintdef(c."oid") AS "definicion"
@@ -831,6 +849,9 @@ describe('Referencias de negocio a usuarios de la misma empresa (e2e)', function
       await enTransaccionSqlRevertida(async function (cliente) {
         const usuarioB = semilla.usuarios.encargada.id;
         const cadenaB = await crearCadena(cliente, semilla.empresaId, usuarioB, `U${indice}`);
+        if (caso.sinReglas) {
+          await cliente.query(`ALTER TABLE "${caso.tabla}" DISABLE TRIGGER USER`);
+        }
 
         const cruzada = await probarInsercion(
           cliente,

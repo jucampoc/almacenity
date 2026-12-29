@@ -26,7 +26,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-anulacion-1';
 const PREFIJO_TELEFONO = '3990006';
 const MENSAJE_SIN_PERMISO = 'No tienes permiso para realizar esta acción';
@@ -59,7 +58,7 @@ describe('Anulación de facturas (e2e)', function () {
   let toalla: Variante;
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -139,7 +138,7 @@ describe('Anulación de facturas (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   async function ajustar(usuarioId: number, permiso: string, tipo: 'concedido' | 'quitado') {

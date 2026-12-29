@@ -81,6 +81,13 @@ export class SeguridadRepository {
     });
   }
 
+  async identificadorDeEmpresa(empresaId: number): Promise<string | undefined> {
+    const empresa = await this.prisma.enEmpresa(function (tx) {
+      return tx.empresa.findUnique({ where: { id: empresaId }, select: { identificador: true } });
+    });
+    return empresa?.identificador;
+  }
+
   async buscarUsuarioVigente(
     id: number,
     empresaId: number,

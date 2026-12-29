@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { TextoLegal } from '@almacenity/tipos';
+import { Prisma } from '../../generated/prisma/client';
 import {
   calcularHashToken,
   generarTokenVerificacion,
@@ -20,7 +21,11 @@ import type { TextosLegalesService } from './textos-legales';
 import { ActivacionService } from './activacion.service';
 import type { CentralCuentasService, ContextoCentral } from './central-cuentas.service';
 import type { CuentasRepository, RequisitosCuenta } from './cuentas.repository';
-import { MENSAJE_TEXTOS_CAMBIARON, MENSAJE_TEXTOS_NO_CONFIGURADOS } from './mensajes-cuentas';
+import {
+  MENSAJE_NOMBRE_USUARIO_OCUPADO,
+  MENSAJE_TEXTOS_CAMBIARON,
+  MENSAJE_TEXTOS_NO_CONFIGURADOS,
+} from './mensajes-cuentas';
 
 const TX = { soy: 'tx' } as unknown as Transaccion;
 const VENCE = new Date('2027-01-01T00:00:00Z');
@@ -76,6 +81,7 @@ describe('ActivacionService', function () {
       codigoEmpresa: 'bodega',
       token,
       nombre: ' Ana Pérez ',
+      nombreUsuario: 'Ana.Perez',
       contrasena: 'clave-segura-1',
       aceptaciones: { terminos: 'terminos-prueba', avisoTratamiento: 'aviso-prueba' },
       ...cambios,
@@ -171,6 +177,7 @@ describe('ActivacionService', function () {
         usuarioId: 9,
         nombre: 'Ana',
         correo: 'ana@bodega.test',
+        identificadorEmpresa: 'supertoys',
         clase: 'empleado',
         permisos: ['empleados.gestionar'],
       });
@@ -179,6 +186,7 @@ describe('ActivacionService', function () {
       ).resolves.toEqual({
         nombre: 'Ana',
         correo: 'ana@bodega.test',
+        identificadorEmpresa: 'supertoys',
         requiereMfa: true,
         textos: TEXTOS,
       });
@@ -195,6 +203,29 @@ describe('ActivacionService', function () {
         ),
       ).rejects.toThrow(new ConflictException(MENSAJE_TEXTOS_CAMBIARON));
       expect(enlaces.consumir).not.toHaveBeenCalled();
+    });
+
+    it('un nombre de usuario ocupado responde 409 y no cuenta como enlace fallido', async function () {
+      repositorio.fijarDatosActivacion.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('duplicado', {
+          code: 'P2010',
+          clientVersion: 'prueba',
+          meta: {
+            driverAdapterError: {
+              cause: {
+                kind: 'UniqueConstraintViolation',
+                table: 'usuarios',
+                constraint: { index: 'usuarios_nombre_usuario_key' },
+              },
+            },
+          },
+        }),
+      );
+      await expect(servicio.aceptar(solicitud(), CONTEXTO)).rejects.toThrow(
+        new ConflictException(MENSAJE_NOMBRE_USUARIO_OCUPADO),
+      );
+      expect(limites.registrarFalloConsumo).not.toHaveBeenCalled();
+      expect(sesiones.crear).not.toHaveBeenCalled();
     });
 
     it('un enlace usado, vencido o ajeno responde 400 y cuenta el fallo', async function () {
@@ -218,14 +249,9 @@ describe('ActivacionService', function () {
         },
         TX,
       );
-      const [, , usuarioId, nombre, hash] = repositorio.fijarDatosActivacion.mock.calls[0] as [
-        unknown,
-        number,
-        number,
-        string,
-        string,
-      ];
-      expect([usuarioId, nombre]).toEqual([9, 'Ana Pérez']);
+      const [, , usuarioId, nombre, hash, , nombreUsuario] = repositorio.fijarDatosActivacion.mock
+        .calls[0] as [unknown, number, number, string, string, boolean, string];
+      expect([usuarioId, nombre, nombreUsuario]).toEqual([9, 'Ana Pérez', 'ana.perez']);
       expect(hash.startsWith('$argon2id$')).toBe(true);
       await expect(verificarContrasenaCuenta('clave-segura-1', hash)).resolves.toMatchObject({
         valida: true,

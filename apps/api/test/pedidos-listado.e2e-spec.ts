@@ -1,5 +1,4 @@
 import { sesionCuentaE2e } from './sesion-cuenta-e2e';
-import './compra-local';
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -21,7 +20,6 @@ import {
 } from './propietario';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-pedidos-1';
 const PREFIJO_TELEFONO = '3990007';
 const RUTA = '/api/ventas/pedidos';
@@ -49,7 +47,7 @@ describe('Listado de pedidos del personal (e2e)', function () {
   const lineas: Linea[] = [];
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
+  async function entrar(telefono: string) {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -110,7 +108,7 @@ describe('Listado de pedidos del personal (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    return { id: usuario.id, token: await entrar(telefono, CONTRASENA_PRUEBA) };
+    return { id: usuario.id, token: await entrar(telefono) };
   }
 
   function ajustarPermiso(usuarioId: number, permiso: Permiso, tipo: 'concedido' | 'quitado') {
@@ -200,6 +198,7 @@ describe('Listado de pedidos del personal (e2e)', function () {
         total: 3 * lineas[0].precio + 2 * lineas[1].precio,
         unidades: 5,
         lineas: 2,
+        mayorista: false,
       });
     });
 
@@ -226,6 +225,7 @@ describe('Listado de pedidos del personal (e2e)', function () {
           'estado',
           'fecha',
           'lineas',
+          'mayorista',
           'numero',
           'total',
           'unidades',

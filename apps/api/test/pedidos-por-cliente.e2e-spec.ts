@@ -23,7 +23,6 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 import { huellaDe } from './huella-e2e';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const RUTA_CLIENTES = '/api/ventas/clientes';
 const RUTA_POR_CLIENTE = '/api/ventas/pedidos/por-cliente';
 const PREFIJO_TELEFONOS = '305988';

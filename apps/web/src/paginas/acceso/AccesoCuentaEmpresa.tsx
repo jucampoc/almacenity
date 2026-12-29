@@ -17,7 +17,11 @@ import {
   type EstadoInicioSesion,
 } from '../../rutas/navegacion';
 import { textosPendientesDe } from '../../sesion/aceptaciones';
-import { leerEmpresaPestana } from '../../sesion/almacenamiento';
+import {
+  leerEmpresaPestana,
+  leerTiendaCliente,
+  olvidarTiendaCliente,
+} from '../../sesion/almacenamiento';
 import { esMaximoSesiones } from '../../sesion/maximoSesiones';
 import { useSesion } from '../../sesion/useSesion';
 import { EnlaceVolverInicio, LogoPortada } from './EnlacesPortada';
@@ -32,16 +36,28 @@ function esCorreoDeOperador(valor: string): boolean {
   return /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(valor.trim());
 }
 
+function nombraEmpresa(valor: string): boolean {
+  return valor.includes('@') && !esCorreoDeOperador(valor);
+}
+
+function empresaEscrita(valor: string): string {
+  const limpio = valor.trim().toLowerCase();
+  return nombraEmpresa(limpio) ? limpio.slice(limpio.lastIndexOf('@') + 1) : '';
+}
+
 export function AccesoCuentaEmpresa() {
   const { usuario, cargando, iniciarSesionCentral, ingresoMfa } = useSesion();
   const navegar = useNavigate();
   const ubicacion = useLocation();
-  const [parametros] = useSearchParams();
+  const [parametros, asignarParametros] = useSearchParams();
   const estado = ubicacion.state as EstadoInicioSesion | null;
   const origen = estado?.origen ?? RUTA_INICIO;
   const origenDePlataforma = origen === '/plataforma' || origen.startsWith('/plataforma/');
   const empresaPedida = (parametros.get('empresa') ?? '').trim().toLowerCase();
+  const [tiendaRecordada, asignarTiendaRecordada] = useState(leerTiendaCliente);
+  const tienda = empresaPedida || tiendaRecordada;
   const googleVariasEmpresas = parametros.get('google') === 'empresa';
+  const googleRechazado = parametros.get('google') === 'rechazado';
   const [identificador, asignarIdentificador] = useState('');
   const [contrasena, asignarContrasena] = useState('');
   const [enviando, asignarEnviando] = useState(false);
@@ -68,12 +84,17 @@ export function AccesoCuentaEmpresa() {
     asignarEnviando(true);
     try {
       const identificadorNormalizado = identificador.trim();
-      if (esCorreoDeOperador(identificadorNormalizado)) {
+      if (tienda === '' && esCorreoDeOperador(identificadorNormalizado)) {
         await iniciarSesionOperador(identificadorNormalizado, contrasena);
         asignarAccesoOperador(true);
         return;
       }
-      const resultado = await iniciarSesionCentral('', identificador, contrasena, aceptaciones);
+      const resultado = await iniciarSesionCentral(
+        nombraEmpresa(identificadorNormalizado) ? '' : tienda,
+        identificador,
+        contrasena,
+        aceptaciones,
+      );
       if (resultado === 'mfa') {
         asignarEnviando(false);
         return;
@@ -91,6 +112,13 @@ export function AccesoCuentaEmpresa() {
       asignarContrasena('');
       asignarEnviando(false);
     }
+  }
+
+  function usarOtraCuenta() {
+    olvidarTiendaCliente();
+    asignarTiendaRecordada('');
+    asignarError(null);
+    asignarParametros({}, { replace: true, state: estado });
   }
 
   function volver() {
@@ -136,9 +164,24 @@ export function AccesoCuentaEmpresa() {
         )}
         {googleVariasEmpresas && (
           <p role="status" className="mb-4 text-cuerpo-pequeno text-texto-suave">
-            Esta cuenta de Google está vinculada a varias empresas. Escribe usuario@empresa para
-            elegir con cuál iniciar sesión.
+            Esta cuenta de Google está vinculada a varias empresas. Escribe @ y el nombre de la
+            empresa, por ejemplo @supertoys, y vuelve a pulsar «Continuar con Google».
           </p>
+        )}
+        {googleRechazado && (
+          <p role="alert" className="mb-4 text-cuerpo-pequeno text-error-texto">
+            No se pudo iniciar sesión con esa cuenta de Google.
+          </p>
+        )}
+        {tienda !== '' && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <p className="text-cuerpo text-texto">
+              Tienda: <span className="font-semibold break-all">{tienda}</span>
+            </p>
+            <Boton variante="texto" onClick={usarOtraCuenta}>
+              Usar otra cuenta
+            </Boton>
+          </div>
         )}
         <form
           className="flex flex-col gap-4"
@@ -149,11 +192,15 @@ export function AccesoCuentaEmpresa() {
         >
           <CampoTexto
             id="identificador"
-            etiqueta="Usuario de empresa o correo de operador"
+            etiqueta={tienda === '' ? 'Usuario de empresa o correo de operador' : 'Correo'}
             name="identificador"
             autoComplete="username"
-            placeholder="usuario@empresa"
-            ayuda="Usa usuario@empresa para una cuenta de empresa, o el correo del operador de plataforma."
+            placeholder={tienda === '' ? 'usuario@empresa' : undefined}
+            ayuda={
+              tienda === ''
+                ? 'Usa usuario@empresa para una cuenta de empresa, o el correo del operador de plataforma.'
+                : 'El correo de tu cuenta en esta tienda. Si trabajas en ella, también puedes usar usuario@empresa.'
+            }
             required
             maxLength={254}
             value={identificador}
@@ -182,13 +229,23 @@ export function AccesoCuentaEmpresa() {
             {enviando ? 'Ingresando…' : 'Ingresar'}
           </Boton>
         </form>
-        {!esCorreoDeOperador(identificador) && (
+        {(tienda !== '' || !esCorreoDeOperador(identificador)) && (
           <div className="mt-4">
-            <EntrarConGoogle origen={origen} deshabilitado={enviando} />
+            <EntrarConGoogle
+              origen={origen}
+              deshabilitado={enviando}
+              codigoEmpresa={
+                googleVariasEmpresas ? empresaEscrita(identificador) || tienda : undefined
+              }
+            />
           </div>
         )}
         <EnlaceTexto
-          to={RUTA_OLVIDE_CONTRASENA}
+          to={
+            tienda === ''
+              ? RUTA_OLVIDE_CONTRASENA
+              : `${RUTA_OLVIDE_CONTRASENA}?empresa=${encodeURIComponent(tienda)}`
+          }
           subrayado
           className="mt-4 flex min-h-control justify-center text-cuerpo font-semibold"
         >

@@ -17,7 +17,6 @@ import { numeroPedidoNuevo } from './numeracion-prueba';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const NOMBRE_CLIENTE_MOTIVO = 'Cliente Motivo Visible e2e';
 const MENSAJE_CLAVE_REUTILIZADA =
   'La clave de idempotencia ya se usó en otro pago con datos distintos';

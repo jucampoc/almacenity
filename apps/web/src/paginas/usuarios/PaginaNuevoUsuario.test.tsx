@@ -1,12 +1,17 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { listarRoles } from '../../api/roles';
-import { crearUsuarioConCredenciales, listarSolicitudesInvitacion } from '../../api/cuentas';
+import {
+  crearUsuarioConCredenciales,
+  invitarUsuario,
+  listarSolicitudesInvitacion,
+} from '../../api/cuentas';
+import { obtenerPerfilPropio } from '../../api/seguridad';
 import { ROLES_PRUEBA } from '../../pruebas/roles';
-import { crearSesion } from '../../pruebas/sesion';
+import { crearPerfil, crearSesion } from '../../pruebas/sesion';
 import { ContextoSesion, type ValorSesion } from '../../sesion/contexto';
 import type { EstadoConAviso } from '../../utilidades/navegacion';
 import { PaginaNuevoUsuario } from './PaginaNuevoUsuario';
@@ -17,8 +22,14 @@ vi.mock('../../api/cuentas', async function (importarOriginal) {
   return {
     ...original,
     crearUsuarioConCredenciales: vi.fn(),
+    invitarUsuario: vi.fn(),
     listarSolicitudesInvitacion: vi.fn(),
   };
+});
+
+vi.mock('../../api/seguridad', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/seguridad')>();
+  return { ...original, obtenerPerfilPropio: vi.fn() };
 });
 
 vi.mock('../../api/roles', async function (importarOriginal) {
@@ -72,12 +83,52 @@ describe('PaginaNuevoUsuario', function () {
     crearSimulado.mockReset();
     listarRolesSimulado.mockReset();
     listarRolesSimulado.mockResolvedValue(ROLES_PRUEBA);
+    vi.mocked(obtenerPerfilPropio).mockResolvedValue({
+      ...crearPerfil(DUENO),
+      telefono: null,
+      correo: null,
+      correoVerificado: false,
+      identificadorEmpresa: 'supertoys',
+    });
     vi.mocked(listarSolicitudesInvitacion).mockResolvedValue({
       solicitudes: [],
       total: 0,
       pagina: 1,
       tamano: 20,
     });
+  });
+
+  it('muestra con qué usuario entrará el empleado', async function () {
+    renderizar();
+
+    await completarFormulario('Empacador');
+
+    expect(await screen.findByText(/Entrará como nueva\.encargada@supertoys/)).toBeInTheDocument();
+  });
+
+  it('con un rol de administrador invita por correo, sin fijar usuario ni contraseña', async function () {
+    vi.mocked(invitarUsuario).mockResolvedValue({ mensaje: 'Solicitud registrada.' });
+    renderizar();
+    const usuario = userEvent.setup();
+    const grupo = await screen.findByRole('group', { name: 'Administrador de la empresa' });
+    const opcion = within(grupo).getAllByRole<HTMLOptionElement>('option')[0]!;
+    await usuario.selectOptions(screen.getByLabelText('Rol'), opcion);
+
+    expect(screen.queryByLabelText('Nombre de usuario')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Contraseña inicial')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Correo')).toBeRequired();
+    await usuario.type(screen.getByLabelText('Nombre'), 'Otra dueña');
+    await usuario.type(screen.getByLabelText('Correo'), 'otra@correo.co');
+    await usuario.click(screen.getByRole('button', { name: 'Enviar invitación' }));
+
+    expect(await buscarEstado()).toHaveTextContent('Solicitud registrada.');
+    expect(invitarUsuario).toHaveBeenCalledExactlyOnceWith({
+      nombre: 'Otra dueña',
+      correo: 'otra@correo.co',
+      telefono: undefined,
+      rolId: Number(opcion.value),
+    });
+    expect(crearSimulado).not.toHaveBeenCalled();
   });
 
   it('ofrece roles de empleado y excluye Cliente y Desarrollador', async function () {

@@ -44,3 +44,7 @@ export const MENSAJE_SOLICITUD_ANULADA =
   'Recibimos la solicitud. Si había una invitación pendiente, su enlace deja de servir.';
 export const MENSAJE_CORRECCION_SOLICITADA =
   'Recibimos la corrección. Si el correo se puede usar, enviaremos la invitación. El enlace vence en 72 horas.';
+
+export const MENSAJE_NOMBRE_USUARIO_INVALIDO =
+  'Usa un nombre de usuario de 3 a 40 letras, números, puntos, guiones o guiones bajos';
+export const MENSAJE_NOMBRE_USUARIO_OCUPADO = 'Ese nombre de usuario ya está en uso en la empresa';

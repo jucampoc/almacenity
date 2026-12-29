@@ -15,7 +15,9 @@ import type {
 import { alSesionExpirada, ErrorApi } from '../../api/cliente';
 import * as soporte from '../../api/soporte';
 import * as webauthn from '../../componentes/mfa/webauthn';
+import { crearSesion } from '../../pruebas/sesion';
 import { rutas } from '../../rutas/enrutador';
+import { ContextoSesion } from '../../sesion/contexto';
 import {
   PERMISO_APROBAR,
   PERMISO_RECHAZOS,
@@ -167,7 +169,9 @@ function renderizar(ruta: string) {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <RouterProvider router={enrutador} />
+      <ContextoSesion value={crearSesion()}>
+        <RouterProvider router={enrutador} />
+      </ContextoSesion>
     </QueryClientProvider>,
   );
   return enrutador;

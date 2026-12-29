@@ -11,8 +11,6 @@ import { EMPRESA_INICIAL_ID } from './../src/comun/contexto/contexto-peticion';
 import type { PrismaClient } from './../src/generated/prisma/client';
 import { clientePropietario } from './propietario';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
-
 describe('Costos según el rol (e2e)', function () {
   let app: NestExpressApplication;
   let prisma: PrismaClient;

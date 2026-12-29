@@ -1,15 +1,22 @@
 import { BotonTemaEsquina } from '../BotonTema';
 import { Heading } from '@astryxdesign/core/Heading';
 import type { ReactNode } from 'react';
+import { rutaIniciarSesion } from '../../sesion/almacenamiento';
 import { EnlaceTexto } from '../formulario/EnlaceTexto';
 
 interface PropiedadesMarcoPublico {
   titulo: string;
   descripcion?: string;
+  codigoEmpresa?: string;
   children: ReactNode;
 }
 
-export function MarcoPublico({ titulo, descripcion, children }: PropiedadesMarcoPublico) {
+export function MarcoPublico({
+  titulo,
+  descripcion,
+  codigoEmpresa = '',
+  children,
+}: PropiedadesMarcoPublico) {
   return (
     <main className="relative flex min-h-dvh items-center justify-center bg-fondo px-4 py-16">
       <BotonTemaEsquina />
@@ -29,7 +36,7 @@ export function MarcoPublico({ titulo, descripcion, children }: PropiedadesMarco
         )}
         {children}
         <EnlaceTexto
-          to="/iniciar-sesion"
+          to={rutaIniciarSesion(codigoEmpresa)}
           subrayado
           className="flex min-h-control justify-center text-cuerpo font-semibold"
         >

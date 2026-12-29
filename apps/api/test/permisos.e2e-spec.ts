@@ -30,7 +30,6 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { PrismaService } from './../src/prisma/prisma.service';
 import type { RolDeSemilla } from './../prisma/roles-predeterminados';
 
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 const CONTRASENA_PRUEBA = 'clave-permisos-1';
 const PREFIJO_TELEFONO = '3990002';
 const TELEFONO_DESARROLLADOR = `${PREFIJO_TELEFONO}001`;
@@ -72,8 +71,8 @@ describe('Permisos (e2e)', function () {
   let respaldo: EstadoVariante;
   const idsPedidos = new Set<number>();
 
-  async function entrar(telefono: string, contrasena = CONTRASENA_SEMILLA) {
-    return respuestaSesionCuentaE2e(app, telefono);
+  async function entrar(telefono: string) {
+    return (await respuestaSesionCuentaE2e(app, telefono)).body;
   }
 
   function llamar(metodo: Metodo, ruta: string, token: string, cuerpo?: object) {
@@ -139,7 +138,6 @@ describe('Permisos (e2e)', function () {
     app = moduloPrueba.createNestApplication<NestExpressApplication>();
     configurarAplicacion(app);
     await app.init();
-    process.env.CENTRAL_ORIGEN = '';
     prisma = clientePropietario();
     await limpiarUsuariosPrueba();
 
@@ -157,9 +155,9 @@ describe('Permisos (e2e)', function () {
     tokenEmpacador = (await entrar('3000000002')).tokenAcceso;
     tokenDistribuidor = (await entrar('3000000003')).tokenAcceso;
     tokenCliente = (await entrar('3000000004')).tokenAcceso;
-    tokenDesarrollador = (await entrar(TELEFONO_DESARROLLADOR, CONTRASENA_PRUEBA)).tokenAcceso;
-    tokenDueno = (await entrar(TELEFONO_DUENO, CONTRASENA_PRUEBA)).tokenAcceso;
-    tokenEmpacadorPrueba = (await entrar(TELEFONO_EMPACADOR, CONTRASENA_PRUEBA)).tokenAcceso;
+    tokenDesarrollador = (await entrar(TELEFONO_DESARROLLADOR)).tokenAcceso;
+    tokenDueno = (await entrar(TELEFONO_DUENO)).tokenAcceso;
+    tokenEmpacadorPrueba = (await entrar(TELEFONO_EMPACADOR)).tokenAcceso;
 
     idToalla = (
       await prisma.producto.findUniqueOrThrow({
@@ -448,8 +446,7 @@ describe('Permisos (e2e)', function () {
     });
 
     it('una encargada sin costos.ver deja de verlos', async function () {
-      const tokenEncargadaPrueba = (await entrar(TELEFONO_ENCARGADA, CONTRASENA_PRUEBA))
-        .tokenAcceso;
+      const tokenEncargadaPrueba = (await entrar(TELEFONO_ENCARGADA)).tokenAcceso;
       await ajustar(idEncargadaPrueba, 'costos.ver', 'quitado');
       try {
         expect(clavesConCosto(await detalleToalla(tokenEncargadaPrueba))).toEqual([]);
@@ -851,7 +848,7 @@ describe('Permisos (e2e)', function () {
     it('dos cambios simultáneos no pueden dejar cero dueños activos ni cambios parciales', async function () {
       const idA = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}070`, 'dueno', 'Dueño A e2e');
       const idB = await crearUsuarioPrueba(`${PREFIJO_TELEFONO}071`, 'dueno', 'Dueño B e2e');
-      const tokenA = (await entrar(`${PREFIJO_TELEFONO}070`, CONTRASENA_PRUEBA)).tokenAcceso;
+      const tokenA = (await entrar(`${PREFIJO_TELEFONO}070`)).tokenAcceso;
       const otros = await prisma.usuario.findMany({
         where: { clase: 'dueno', activo: true, id: { notIn: [idA, idB] } },
         select: { id: true },

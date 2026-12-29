@@ -18,19 +18,17 @@ import type { PrismaClient } from './../src/generated/prisma/client';
 import { copiarArchivosEmpresa, type ResultadoCopia } from './../prisma/copia-archivos-empresa';
 import {
   HOST_EMPRESA_B,
-  CONTRASENA_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { DOMINIO_E2E, hostDeEmpresa, hostDeToken } from './dominio-e2e';
+import { DOMINIO_E2E, HOST_CENTRAL_E2E, hostDeEmpresa } from './dominio-e2e';
 import { numeroPedidoNuevo } from './numeracion-prueba';
 import { clientePropietario, usuarioDeEmpresaInicial } from './propietario';
 
 const RUTA_ARCHIVOS = '/api/archivos/';
 const HOST_A = hostDeEmpresa('principal');
 const HOSTS_DESCONOCIDOS = [`desconocida.${DOMINIO_E2E}`, DOMINIO_E2E, `otra.${HOST_A}`];
-const CONTRASENA_SEMILLA = process.env.SEMILLA_DUENO_CONTRASENA as string;
 
 function huella(contenido: Buffer | string): string {
   return createHash('sha256').update(contenido).digest('hex');
@@ -65,7 +63,7 @@ describe('Archivos por empresa (e2e)', function () {
     return request(app.getHttpServer());
   }
 
-  async function entrar(telefono: string, contrasena: string, host?: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -82,7 +80,7 @@ describe('Archivos por empresa (e2e)', function () {
     const respuesta = await servidor()
       .post(`/api/inventario/productos/${productoId}/fotos`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token))
+      .set('Host', HOST_CENTRAL_E2E)
       .attach('foto', jpeg, 'foto.jpg')
       .expect(201);
     return respuesta.body as FotoProducto;
@@ -92,7 +90,7 @@ describe('Archivos por empresa (e2e)', function () {
     const respuesta = await servidor()
       .post(`/api/ventas/devoluciones/${id}/fotos`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token))
+      .set('Host', HOST_CENTRAL_E2E)
       .attach('foto', jpeg, 'foto.jpg')
       .expect(201);
     return respuesta.body as DetalleDevolucion;
@@ -102,7 +100,7 @@ describe('Archivos por empresa (e2e)', function () {
     return servidor()
       .get(`/api/ventas/devoluciones/${id}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   async function crearDevolucionA(): Promise<number> {
@@ -166,12 +164,8 @@ describe('Archivos por empresa (e2e)', function () {
     prisma = clientePropietario();
     await limpiarEmpresaB(prisma);
     semilla = await sembrarEmpresaB(prisma);
-    tokenA = await entrar('3000000001', CONTRASENA_SEMILLA);
-    tokenB = await entrar(
-      semilla.usuarios.encargada.telefono,
-      CONTRASENA_EMPRESA_B,
-      HOST_EMPRESA_B,
-    );
+    tokenA = await entrar('3000000001');
+    tokenB = await entrar(semilla.usuarios.encargada.telefono);
     const variante = await prisma.variante.findFirstOrThrow({
       where: { producto: { codigo: 'P-001' } },
       orderBy: { id: 'asc' },
@@ -230,7 +224,11 @@ describe('Archivos por empresa (e2e)', function () {
 
     it('no sirve las fotos de B aunque el archivo exista, ni con token de B', async function () {
       await servidor().get(fotoB.url).expect(404);
-      await servidor().get(fotoB.url).set('Authorization', `Bearer ${tokenB}`).expect(404);
+      await servidor()
+        .get(fotoB.url)
+        .set('Host', HOST_A)
+        .set('Authorization', `Bearer ${tokenB}`)
+        .expect(404);
       await servidor().get(fotoB.urlMiniatura).expect(404);
     });
 
@@ -245,6 +243,12 @@ describe('Archivos por empresa (e2e)', function () {
       }
       for (const url of [fotoB.url, fotoB.urlMiniatura]) {
         await servidor().get(url).set('Host', HOST_EMPRESA_B).expect(200);
+      }
+    });
+
+    it('el dominio central, donde está el panel, sirve las fotos de todas las empresas', async function () {
+      for (const url of [fotoA.url, fotoA.urlMiniatura, fotoB.url, fotoB.urlMiniatura]) {
+        await servidor().get(url).set('Host', HOST_CENTRAL_E2E).expect(200);
       }
     });
 
@@ -409,12 +413,12 @@ describe('Archivos por empresa (e2e)', function () {
       await servidor()
         .get(filaA)
         .set('Authorization', `Bearer ${tokenA}`)
-        .set('Host', hostDeToken(tokenA))
+        .set('Host', HOST_CENTRAL_E2E)
         .expect(404);
       await servidor()
         .get(filaB.replace('/api/archivos/', '/api/archivos/privados/'))
         .set('Authorization', `Bearer ${tokenA}`)
-        .set('Host', hostDeToken(tokenA))
+        .set('Host', HOST_CENTRAL_E2E)
         .expect(403);
     });
 

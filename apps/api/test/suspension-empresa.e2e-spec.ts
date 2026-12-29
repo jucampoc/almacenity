@@ -1,4 +1,4 @@
-import { sesionCuentaE2e } from './sesion-cuenta-e2e';
+import { encabezadosSesionE2e, sesionCuentaE2e } from './sesion-cuenta-e2e';
 import 'dotenv/config';
 import { request as solicitudHttp } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,16 +17,14 @@ import { PREFIJO_API, configurarAplicacion } from './../src/comun/configurar-apl
 import type { PrismaClient } from './../src/generated/prisma/client';
 import {
   CONTRASENA_EMPRESA_B,
-  HOST_EMPRESA_B,
   limpiarEmpresaB,
   sembrarEmpresaB,
   type RolEmpresaB,
   type SemillaEmpresaB,
 } from './aislamiento/semilla-empresa-b';
-import { hostDeEmpresa } from './dominio-e2e';
+import { cookieDeSesionCentral, entrarCentral } from './cuentas-e2e';
 import { clientePropietario, poolPropietario } from './propietario';
 
-const HOST_A = hostDeEmpresa('principal');
 const TELEFONO_DUENO_A = process.env.SEMILLA_DUENO_TELEFONO as string;
 const RUTA_TIEMPO_REAL = 'GET /api/tiempo-real/eventos';
 const BLOQUEADOS: RolEmpresaB[] = ['encargada', 'empacador', 'distribuidor', 'cliente'];
@@ -100,11 +98,12 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
   let privadas: RutaPrivada[];
   const tokensB = {} as Record<RolEmpresaB, string>;
   let tokenA: string;
+  let codigoB: string;
 
-  function peticion(metodo: string, ruta: string, token: string, host: string) {
+  function peticion(metodo: string, ruta: string, token: string) {
     const llamada = request(app.getHttpServer());
     const tipo = metodo.toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
-    return llamada[tipo](ruta).set('Host', host).set('Authorization', `Bearer ${token}`).send({});
+    return llamada[tipo](ruta).set('Authorization', `Bearer ${token}`).send({});
   }
 
   async function cambiarEstadoB(estado: 'activa' | 'suspendida') {
@@ -115,14 +114,14 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     );
   }
 
-  function estadoTiempoReal(token: string, host: string): Promise<number> {
+  function estadoTiempoReal(token: string): Promise<number> {
     return new Promise(function (resolver, rechazar) {
       const solicitud = solicitudHttp(
         {
           host: '127.0.0.1',
           port: puerto,
           path: '/api/tiempo-real/eventos',
-          headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}`, Host: host },
+          headers: { Accept: 'text/event-stream', ...encabezadosSesionE2e(token) },
         },
         function (respuesta) {
           resolver(respuesta.statusCode ?? 0);
@@ -153,6 +152,11 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
       tokensB[rol] = await sesionCuentaE2e(app, semilla.usuarios[rol].telefono, semilla.empresaId);
     }
     tokenA = await sesionCuentaE2e(app, TELEFONO_DUENO_A);
+    const { rows } = await poolPropietario().query<{ codigo: string }>(
+      'SELECT codigo_empresa AS codigo FROM empresas WHERE id = $1',
+      [semilla.empresaId],
+    );
+    codigoB = rows[0].codigo;
     privadas = rutasPrivadas(app);
   });
 
@@ -187,7 +191,7 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
       if (`${ruta.metodo} ${ruta.ruta}` === RUTA_TIEMPO_REAL) {
         continue;
       }
-      const respuesta = await peticion(ruta.metodo, ruta.ruta, tokensB.dueno, HOST_EMPRESA_B);
+      const respuesta = await peticion(ruta.metodo, ruta.ruta, tokensB.dueno);
       const codigo = (respuesta.body as { codigo?: string }).codigo;
       if (ruta.metodo === 'GET' && codigo === CODIGO_EMPRESA_SUSPENDIDA) {
         lecturasBloqueadas.push(`${ruta.metodo} ${ruta.ruta}`);
@@ -201,8 +205,8 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     }
     expect(lecturasBloqueadas).toEqual([]);
     expect(escriturasPermitidas).toEqual([]);
-    await peticion('GET', '/api/seguridad/perfil', tokensB.dueno, HOST_EMPRESA_B).expect(200);
-    expect(await estadoTiempoReal(tokensB.dueno, HOST_EMPRESA_B)).toBe(200);
+    await peticion('GET', '/api/seguridad/perfil', tokensB.dueno).expect(200);
+    expect(await estadoTiempoReal(tokensB.dueno)).toBe(200);
   });
 
   it('con B suspendida, empleados y clientes reciben 403 EMPRESA_SUSPENDIDA en toda ruta privada', async function () {
@@ -210,7 +214,7 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     const permitidas: string[] = [];
     for (const rol of BLOQUEADOS) {
       for (const ruta of privadas) {
-        const respuesta = await peticion(ruta.metodo, ruta.ruta, tokensB[rol], HOST_EMPRESA_B);
+        const respuesta = await peticion(ruta.metodo, ruta.ruta, tokensB[rol]);
         if (
           respuesta.status !== 403 ||
           (respuesta.body as { codigo?: string }).codigo !== CODIGO_EMPRESA_SUSPENDIDA
@@ -222,52 +226,48 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
     expect(permitidas).toEqual([]);
   });
 
-  it('inicio de sesión con B suspendida: credenciales incorrectas reciben el mismo error genérico', async function () {
+  it('la entrada con B suspendida da el mismo error genérico con credenciales incorrectas', async function () {
     const casos = [
-      [semilla.usuarios.encargada.telefono, 'contrasena-incorrecta'],
-      [semilla.usuarios.dueno.telefono, 'contrasena-incorrecta'],
-      ['3990098999', CONTRASENA_EMPRESA_B],
+      [semilla.usuarios.encargada.nombreUsuario, 'contrasena-incorrecta'],
+      [semilla.usuarios.dueno.nombreUsuario, 'contrasena-incorrecta'],
+      ['nadie.aislamiento', CONTRASENA_EMPRESA_B],
     ];
-    const activa: unknown[] = [];
-    for (const [telefono, contrasena] of casos) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA_B)
-        .send({ telefono, contrasena })
-        .expect(404);
-      activa.push(respuesta.body);
+    const cuerpos = new Set<string>();
+    for (const estado of ['activa', 'suspendida'] as const) {
+      await cambiarEstadoB(estado);
+      for (const [identificador, contrasena] of casos) {
+        const respuesta = await entrarCentral(app, codigoB, identificador, contrasena).expect(401);
+        cuerpos.add(JSON.stringify(respuesta.body));
+      }
     }
-    await cambiarEstadoB('suspendida');
-    const suspendida: unknown[] = [];
-    for (const [telefono, contrasena] of casos) {
-      const respuesta = await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA_B)
-        .send({ telefono, contrasena })
-        .expect(404);
-      suspendida.push(respuesta.body);
-    }
-    expect(suspendida).toEqual(activa);
-    expect(new Set(suspendida.map(String)).size).toBe(1);
+    expect(cuerpos.size).toBe(1);
   });
 
-  it('con credenciales correctas, empleados y clientes reciben 403 EMPRESA_SUSPENDIDA sin token; el dueño entra', async function () {
+  it('con credenciales correctas, empleados y clientes reciben 403 EMPRESA_SUSPENDIDA sin sesión; el dueño entra', async function () {
     await cambiarEstadoB('suspendida');
     for (const rol of BLOQUEADOS) {
-      await request(app.getHttpServer())
-        .post('/api/seguridad/iniciar-sesion')
-        .set('Host', HOST_EMPRESA_B)
-        .send({ telefono: semilla.usuarios[rol].telefono, contrasena: CONTRASENA_EMPRESA_B })
-        .expect(404);
+      const respuesta = await entrarCentral(
+        app,
+        codigoB,
+        semilla.usuarios[rol].nombreUsuario,
+        CONTRASENA_EMPRESA_B,
+      ).expect(403);
+      expect((respuesta.body as { codigo: string }).codigo).toBe(CODIGO_EMPRESA_SUSPENDIDA);
+      expect(cookieDeSesionCentral(respuesta)).toBeNull();
     }
-    const token = tokensB.dueno;
-    const perfil = await peticion('GET', '/api/seguridad/perfil', token, HOST_EMPRESA_B).expect(
-      200,
-    );
+    await entrarCentral(
+      app,
+      codigoB,
+      semilla.usuarios.dueno.nombreUsuario,
+      CONTRASENA_EMPRESA_B,
+    ).expect(200);
+    const { telefono } = semilla.usuarios.dueno;
+    const token = await sesionCuentaE2e(app, telefono, semilla.empresaId);
+    tokensB.dueno = token;
+    const perfil = await peticion('GET', '/api/seguridad/perfil', token).expect(200);
     expect(perfil.body).toEqual(expect.objectContaining({ empresaSuspendida: true }));
     const escritura = await request(app.getHttpServer())
       .patch('/api/seguridad/perfil')
-      .set('Host', HOST_EMPRESA_B)
       .set('Authorization', `Bearer ${token}`)
       .send({ nombre: 'Cambio durante la suspensión' })
       .expect(403);
@@ -281,13 +281,13 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
 
   it('el tiempo real de un empleado se rechaza con B suspendida', async function () {
     await cambiarEstadoB('suspendida');
-    expect(await estadoTiempoReal(tokensB.encargada, HOST_EMPRESA_B)).toBe(403);
+    expect(await estadoTiempoReal(tokensB.encargada)).toBe(403);
   });
 
   it('A no se ve afectada por la suspensión de B', async function () {
     await cambiarEstadoB('suspendida');
-    await peticion('GET', '/api/seguridad/perfil', tokenA, HOST_A).expect(200);
-    const escritura = await peticion('POST', '/api/inventario/cuartos', tokenA, HOST_A);
+    await peticion('GET', '/api/seguridad/perfil', tokenA).expect(200);
+    const escritura = await peticion('POST', '/api/inventario/cuartos', tokenA);
     expect(escritura.status).toBe(400);
     expect((escritura.body as { codigo?: string }).codigo).toBeUndefined();
     expect(await sesionCuentaE2e(app, TELEFONO_DUENO_A)).toEqual(expect.any(String));
@@ -295,22 +295,12 @@ describe('Empresa suspendida en las rutas privadas y el inicio de sesión (e2e)'
 
   it('la reactivación restablece el acceso en la siguiente solicitud', async function () {
     await cambiarEstadoB('suspendida');
-    await peticion('GET', '/api/seguridad/perfil', tokensB.encargada, HOST_EMPRESA_B).expect(403);
+    await peticion('GET', '/api/seguridad/perfil', tokensB.encargada).expect(403);
     await cambiarEstadoB('activa');
-    const perfil = await peticion(
-      'GET',
-      '/api/seguridad/perfil',
-      tokensB.encargada,
-      HOST_EMPRESA_B,
-    ).expect(200);
+    const perfil = await peticion('GET', '/api/seguridad/perfil', tokensB.encargada).expect(200);
     expect(perfil.body).toEqual(expect.objectContaining({ empresaSuspendida: false }));
     expect(tokensB.cliente).toEqual(expect.any(String));
-    const escritura = await peticion(
-      'POST',
-      '/api/inventario/cuartos',
-      tokensB.dueno,
-      HOST_EMPRESA_B,
-    );
+    const escritura = await peticion('POST', '/api/inventario/cuartos', tokensB.dueno);
     expect(escritura.status).toBe(400);
     expect((escritura.body as { codigo?: string }).codigo).toBeUndefined();
   });

@@ -19,7 +19,7 @@ import {
   enlaceRecibido,
   peticionCentral,
 } from './cuentas-e2e';
-import { hostDeToken } from './dominio-e2e';
+import { HOST_CENTRAL_E2E } from './dominio-e2e';
 
 const PREFIJO_TELEFONO = '3990056';
 const PREFIJO_ROL = 'Admin roles e2e';
@@ -45,14 +45,14 @@ describe('Administración de roles por empresa (e2e)', function () {
     return request(app.getHttpServer())
       [metodo](`/api${ruta}`)
       .set('Authorization', `Bearer ${token}`)
-      .set('Host', hostDeToken(token));
+      .set('Host', HOST_CENTRAL_E2E);
   }
 
   function mensaje(respuesta: request.Response): unknown {
     return (respuesta.body as { message: unknown }).message;
   }
 
-  async function entrar(telefono: string, contrasena: string): Promise<string> {
+  async function entrar(telefono: string): Promise<string> {
     return sesionCuentaE2e(app, telefono);
   }
 
@@ -147,12 +147,9 @@ describe('Administración de roles por empresa (e2e)', function () {
         contrasenaHash: await hash(CONTRASENA_PRUEBA, 4),
       },
     });
-    tokenDueno = await entrar(
-      process.env.SEMILLA_DUENO_TELEFONO as string,
-      process.env.SEMILLA_DUENO_CONTRASENA as string,
-    );
-    tokenEncargada = await entrar('3000000001', process.env.SEMILLA_DUENO_CONTRASENA as string);
-    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}900`, CONTRASENA_PRUEBA);
+    tokenDueno = await entrar(process.env.SEMILLA_DUENO_TELEFONO as string);
+    tokenEncargada = await entrar('3000000001');
+    tokenDesarrollador = await entrar(`${PREFIJO_TELEFONO}900`);
     expect(desarrollador.rolId).toBeNull();
     idDesarrollador = desarrollador.id;
     await refrescar();
@@ -616,7 +613,7 @@ describe('Administración de roles por empresa (e2e)', function () {
     it('quitar o agregar un permiso al rol aplica en la siguiente petición con el mismo token', async function () {
       const rol = await crearRol('inmediato', ['productos.ver']);
       const usuario = await crearUsuarioConRol(rol.id);
-      const token = await entrar(usuario.telefono, CONTRASENA_PRUEBA);
+      const token = await entrar(usuario.telefono);
       await como(token, 'get', '/inventario/productos').expect(200);
 
       const sinProductos = await como(tokenDueno, 'patch', `/seguridad/roles/${rol.id}`)
@@ -633,17 +630,19 @@ describe('Administración de roles por empresa (e2e)', function () {
       await como(token, 'get', '/inventario/productos').expect(200);
     });
 
-    it('cambiar el rol de un usuario aplica en la siguiente petición', async function () {
+    it('cambiar el rol de un usuario cierra su sesión y aplica al volver a entrar', async function () {
       const conProductos = await crearRol('con productos', ['productos.ver']);
       const sinProductos = await crearRol('sin productos', ['alertas.ver']);
       const usuario = await crearUsuarioConRol(conProductos.id);
-      const token = await entrar(usuario.telefono, CONTRASENA_PRUEBA);
-      await como(token, 'get', '/inventario/productos').expect(200);
+      const anterior = await entrar(usuario.telefono);
+      await como(anterior, 'get', '/inventario/productos').expect(200);
 
       await como(tokenDueno, 'patch', `/seguridad/usuarios/${usuario.id}`)
         .send({ rolId: sinProductos.id })
         .expect(200);
 
+      await como(anterior, 'get', '/inventario/productos').expect(401);
+      const token = await entrar(usuario.telefono);
       await como(token, 'get', '/inventario/productos').expect(403);
       await como(token, 'get', '/inventario/alertas-stock').expect(200);
       const perfil = await como(token, 'get', '/seguridad/perfil').expect(200);
@@ -656,7 +655,7 @@ describe('Administración de roles por empresa (e2e)', function () {
     it('un permiso de plataforma escrito a mano en un rol no da acceso', async function () {
       const rol = await crearRol('manipulado', ['productos.ver']);
       const usuario = await crearUsuarioConRol(rol.id);
-      const token = await entrar(usuario.telefono, CONTRASENA_PRUEBA);
+      const token = await entrar(usuario.telefono);
       const asignado = await prisma.rolPermiso.create({
         data: { empresaId: EMPRESA_INICIAL_ID, rolId: rol.id, permiso: 'reportes.ver' },
       });

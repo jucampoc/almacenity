@@ -116,9 +116,11 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       { nombre: 'operadores_plataforma_cola_separada_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_contrasena_hash_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_correo_check', tipo: 'c' },
+      { nombre: 'operadores_plataforma_dominios_exclusivo_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_nombre_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_permisos_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_pkey', tipo: 'p' },
+      { nombre: 'operadores_plataforma_recuperacion_separada_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_soporte_separado_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_suscripcion_separada_check', tipo: 'c' },
       { nombre: 'operadores_plataforma_version_credencial_check', tipo: 'c' },
@@ -283,6 +285,9 @@ describe('Migración de operadores de plataforma (e2e)', function () {
       await cliente.query('DROP TABLE factores_totp_operador');
       await cliente.query('DROP TABLE sesiones_operador');
       await cliente.query('DROP TABLE verificaciones_correo_operador');
+      await cliente.query('DROP TABLE aprobaciones_recuperacion_operador');
+      await cliente.query('DROP TABLE revisiones_recuperacion_operador');
+      await cliente.query('DROP TABLE dominios_empresa CASCADE');
       await cliente.query('DROP TABLE operadores_plataforma');
       await cliente.query('DROP FUNCTION operadores_plataforma_id_inmutable()');
       await cliente.query(readFileSync(MIGRACION, 'utf8'));
