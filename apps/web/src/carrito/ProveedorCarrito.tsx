@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { VarianteCarrito } from '@almacenity/tipos';
 import { listarVariantesCarrito } from '../api/catalogo';
 import { CLAVE_CARRITO, guardarCarrito, leerCarrito, serializarCarrito } from './almacenamiento';
 import { ContextoCarrito, type ResultadoAgregarCarrito, type ValorCarrito } from './contexto';
@@ -15,10 +16,18 @@ import {
 
 interface PropiedadesProveedorCarrito {
   children: ReactNode;
+  clave?: string;
+  listarVariantes?: (ids: number[]) => Promise<VarianteCarrito[]>;
 }
 
-export function ProveedorCarrito({ children }: PropiedadesProveedorCarrito) {
-  const [lineas, asignarLineas] = useState<LineaCarrito[]>(leerCarrito);
+export function ProveedorCarrito({
+  children,
+  clave = CLAVE_CARRITO,
+  listarVariantes = listarVariantesCarrito,
+}: PropiedadesProveedorCarrito) {
+  const [lineas, asignarLineas] = useState<LineaCarrito[]>(function () {
+    return leerCarrito(clave);
+  });
   const actuales = useRef(lineas);
   const guardadas = useRef(serializarCarrito(lineas));
 
@@ -32,19 +41,19 @@ export function ProveedorCarrito({ children }: PropiedadesProveedorCarrito) {
       const serializadas = serializarCarrito(lineas);
       if (serializadas !== guardadas.current) {
         guardadas.current = serializadas;
-        guardarCarrito(lineas);
+        guardarCarrito(lineas, clave);
       }
     },
-    [lineas],
+    [lineas, clave],
   );
 
   useEffect(
     function () {
       function alCambiarAlmacenamiento(evento: StorageEvent) {
-        if (evento.key !== CLAVE_CARRITO && evento.key !== null) {
+        if (evento.key !== clave && evento.key !== null) {
           return;
         }
-        const recibidas = leerCarrito();
+        const recibidas = leerCarrito(clave);
         guardadas.current = serializarCarrito(recibidas);
         actualizar(recibidas);
       }
@@ -53,7 +62,7 @@ export function ProveedorCarrito({ children }: PropiedadesProveedorCarrito) {
         window.removeEventListener('storage', alCambiarAlmacenamiento);
       };
     },
-    [actualizar],
+    [actualizar, clave],
   );
 
   const agregar = useCallback(
@@ -96,12 +105,12 @@ export function ProveedorCarrito({ children }: PropiedadesProveedorCarrito) {
       if (ids.length === 0) {
         return [];
       }
-      const variantes = await listarVariantesCarrito(ids);
+      const variantes = await listarVariantes(ids);
       const resultado = aplicarRevalidacion(actuales.current, variantes);
       actualizar(resultado.lineas);
       return resultado.cambios;
     },
-    [actualizar],
+    [actualizar, listarVariantes],
   );
 
   const valor = useMemo<ValorCarrito>(

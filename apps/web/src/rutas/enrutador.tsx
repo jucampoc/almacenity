@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import {
   RUTA_ACTIVAR_CUENTA,
   RUTA_BIENVENIDA,
+  RUTA_MAYORISTA,
   RUTA_COMPRA_CENTRAL,
   RUTA_CONFIRMAR_REGISTRO,
   RUTA_COMPLETAR_RECUPERACION,
@@ -13,6 +14,7 @@ import {
 import { DisenoSegunRol } from '../componentes/DisenoSegunRol';
 import { IndicadorCarga } from '../componentes/IndicadorCarga';
 import { DisenoCatalogo } from '../componentes/catalogo/DisenoCatalogo';
+import { DisenoMayorista } from '../componentes/catalogo/DisenoMayorista';
 import { PaginaCarrito } from '../paginas/catalogo/PaginaCarrito';
 import { PaginaCatalogo } from '../paginas/catalogo/PaginaCatalogo';
 import { PaginaConfirmarPedido } from '../paginas/catalogo/PaginaConfirmarPedido';
@@ -178,6 +180,15 @@ export const rutas: RouteObject[] = [
       { path: '/catalogo/pedido/:numero', Component: PaginaPedidoRecibido },
       { path: RUTA_RESULTADO_TIENDA, Component: PaginaResultadoCompra },
       { path: '/catalogo/:id', Component: PaginaProductoCatalogo },
+    ],
+  },
+  {
+    path: `${RUTA_MAYORISTA}/:codigo`,
+    Component: DisenoMayorista,
+    children: [
+      { index: true, Component: PaginaCatalogo },
+      { path: 'carrito', Component: PaginaCarrito },
+      { path: ':id', Component: PaginaProductoCatalogo },
     ],
   },
   {

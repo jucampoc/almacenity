@@ -14,6 +14,10 @@ import { EnlacesTiendaController } from './enlaces-tienda/enlaces-tienda.control
 import { EnlacesTiendaRepository } from './enlaces-tienda/enlaces-tienda.repository';
 import { EnlacesTiendaService } from './enlaces-tienda/enlaces-tienda.service';
 import { FotosProductoService } from './fotos-producto.service';
+import { CatalogoMayoristaController } from './mayorista/catalogo-mayorista.controller';
+import { MayoristaController } from './mayorista/mayorista.controller';
+import { MayoristaRepository } from './mayorista/mayorista.repository';
+import { MayoristaService } from './mayorista/mayorista.service';
 import { MovimientosRepository } from './movimientos/movimientos.repository';
 import { MovimientosService } from './movimientos/movimientos.service';
 import { ReservasRepository } from './reservas/reservas.repository';
@@ -27,6 +31,8 @@ import { InventarioService } from './inventario.service';
   controllers: [
     InventarioController,
     CatalogoController,
+    CatalogoMayoristaController,
+    MayoristaController,
     EnlacesTiendaController,
     BienvenidaController,
   ],
@@ -43,12 +49,20 @@ import { InventarioService } from './inventario.service';
     AlertasStockRepository,
     CatalogoService,
     CatalogoRepository,
+    MayoristaService,
+    MayoristaRepository,
     EnlacesTiendaService,
     EnlacesTiendaRepository,
     BienvenidaService,
     BienvenidaRepository,
     OrigenCentralService,
   ],
-  exports: [InventarioService, MovimientosService, ReservasService, CatalogoService],
+  exports: [
+    InventarioService,
+    MovimientosService,
+    ReservasService,
+    CatalogoService,
+    MayoristaService,
+  ],
 })
 export class InventarioModule {}

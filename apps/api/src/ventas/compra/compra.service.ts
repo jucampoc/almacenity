@@ -23,6 +23,7 @@ import { estadoCompraCentral } from '../../comun/configuracion/compra-central';
 import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica.repository';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import { CatalogoService } from '../../inventario/catalogo/catalogo.service';
+import { MayoristaService } from '../../inventario/mayorista/mayorista.service';
 import {
   calcularHashToken,
   esFormatoDeToken,
@@ -81,6 +82,7 @@ export class CompraService {
     private readonly catalogo: CatalogoService,
     private readonly promociones: PromocionesService,
     private readonly configuracion: ConfigService,
+    private readonly mayorista: MayoristaService,
   ) {
     this.dominio = (configuracion.get<string>('DOMINIO_PUBLICO') ?? '')
       .trim()
@@ -106,6 +108,9 @@ export class CompraService {
     ) {
       throw new ServiceUnavailableException(MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE);
     }
+    if (solicitud.codigoMayorista) {
+      await this.mayorista.exigir(empresa.id, solicitud.codigoMayorista);
+    }
     const token = generarTokenVerificacion();
     const lineas = solicitud.lineas.map(function (linea) {
       return { varianteId: linea.varianteId, cantidad: linea.cantidad };
@@ -114,6 +119,7 @@ export class CompraService {
       empresa.id,
       calcularHashToken(token),
       lineas,
+      solicitud.codigoMayorista ?? null,
       VIGENCIA_TRASPASO_MS,
     );
     return {
@@ -128,19 +134,24 @@ export class CompraService {
   ): Promise<TraspasoCompraConsumido> {
     this.central.exigir(contexto);
     const empresa = await this.central.empresa(solicitud.codigoEmpresa);
-    const lineas =
+    const traspaso =
       empresa && esFormatoDeToken(solicitud.token)
         ? await this.repositorio.consumirTraspaso(empresa.id, calcularHashToken(solicitud.token))
         : null;
-    if (!empresa || !lineas) {
+    if (!empresa || !traspaso) {
       throw new BadRequestException(MENSAJE_TRASPASO_NO_VALIDO);
     }
-    return { codigoEmpresa: empresa.codigoEmpresa, lineas };
+    return {
+      codigoEmpresa: empresa.codigoEmpresa,
+      lineas: traspaso.lineas,
+      codigoMayorista: traspaso.codigoMayorista,
+    };
   }
 
   async variantes(
     codigoEmpresa: string,
     ids: number[],
+    codigoMayorista: string | undefined,
     contexto: ContextoCentral,
   ): Promise<VarianteCarrito[]> {
     this.central.exigir(contexto);
@@ -148,7 +159,10 @@ export class CompraService {
     if (!empresa) {
       throw new NotFoundException(MENSAJE_COMPRA_CENTRAL_NO_DISPONIBLE);
     }
-    return this.catalogo.listarVariantes(empresa.id, ids);
+    const regla = codigoMayorista
+      ? await this.mayorista.exigir(empresa.id, codigoMayorista)
+      : undefined;
+    return this.catalogo.listarVariantes(empresa.id, ids, regla);
   }
 
   private estadoPerfil(perfil: PerfilDeCuenta | null): EstadoPerfilCompra {
@@ -278,6 +292,7 @@ export class CompraService {
       estado: pedido.estado,
       total: Number(pedido.total),
       lineas: pedido.lineas,
+      mayorista: pedido.mayorista,
     };
   }
 }

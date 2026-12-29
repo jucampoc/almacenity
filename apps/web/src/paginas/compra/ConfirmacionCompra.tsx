@@ -27,6 +27,7 @@ function firmaCompra(lineas: LineaCompra[]): string {
 }
 
 interface PropiedadesConfirmacion {
+  codigoMayorista?: string;
   lineas: LineaCompra[];
   perfil: PerfilCompra;
   alEditarPerfil: () => void;
@@ -35,6 +36,7 @@ interface PropiedadesConfirmacion {
 }
 
 export function ConfirmacionCompra({
+  codigoMayorista,
   lineas,
   perfil,
   alEditarPerfil,
@@ -71,6 +73,7 @@ export function ConfirmacionCompra({
           };
         }),
         ...(textoNota ? { nota: textoNota } : {}),
+        ...(codigoMayorista ? { codigoMayorista } : {}),
         claveIdempotencia: obtenerClaveIdempotencia(
           firmaCompra(pedibles),
           CLAVE_IDEMPOTENCIA_COMPRA,

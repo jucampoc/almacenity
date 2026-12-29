@@ -39,6 +39,7 @@ export function crearPaginaPedidos(
 
 export function crearDetalle(cambios: Partial<DetallePedidoCliente> = {}): DetallePedidoCliente {
   return {
+    mayorista: false,
     id: 4,
     numero: 7,
     estado: 'pendiente',

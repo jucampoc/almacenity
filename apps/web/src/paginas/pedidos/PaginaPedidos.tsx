@@ -95,7 +95,7 @@ function TarjetaPedido({ pedido, busqueda }: { pedido: ResumenPedidoEmpleado; bu
     <li>
       <Link
         to={rutaPedido(pedido.numero, busqueda)}
-        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}${pendiente ? ', por revisar y facturar' : ''}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
+        aria-label={`Pedido #${pedido.numero}, ${ESTADOS_PEDIDO_INTERNOS[pedido.estado].etiqueta}${pendiente ? ', por revisar y facturar' : ''}${pedido.mayorista ? ', mayorista' : ''}, ${pedido.cliente.nombre}, ${formatearPesos(pedido.total)}`}
         data-pendiente={pendiente ? 'true' : undefined}
         className={`${CLASES_TARJETA} ${
           pendiente
@@ -115,6 +115,7 @@ function TarjetaPedido({ pedido, busqueda }: { pedido: ResumenPedidoEmpleado; bu
             ) : (
               <EtiquetaEstadoPedido estado={pedido.estado} interna />
             )}
+            {pedido.mayorista && <Etiqueta variante="informacion">Mayorista</Etiqueta>}
           </div>
           {pendiente && (
             <span className="text-cuerpo-pequeno font-semibold text-advertencia-texto">

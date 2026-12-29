@@ -325,6 +325,7 @@ model Empresa {
   rechazosTelefono        RechazoTelefonoCliente[]
   codigoRegistrado        CodigoEmpresa?
   paginaBienvenida        PaginaBienvenida?
+  catalogoMayorista       CatalogoMayorista?
 
   @@map("empresas")
 }
@@ -424,6 +425,20 @@ model PaginaBienvenida {
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade, onUpdate: Restrict)
 
   @@map("paginas_bienvenida")
+}
+
+model CatalogoMayorista {
+  empresaId           Int      @id @map("empresa_id")
+  activo              Boolean  @default(false)
+  codigo              String
+  descuentoPorcentaje Decimal? @map("descuento_porcentaje") @db.Decimal(5, 2)
+  compraMinima        Decimal? @map("compra_minima") @db.Decimal(12, 2)
+  creadoEn            DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn       DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@map("catalogos_mayoristas")
 }
 
 model VerificacionCorreoOperador {
@@ -792,14 +807,15 @@ model AceptacionCuenta {
 }
 
 model TraspasoCompra {
-  id            Int       @id @default(autoincrement())
-  empresaId     Int       @map("empresa_id")
-  tokenHash     String    @unique @map("token_hash")
-  lineas        Json
-  creadoEn      DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  venceEn       DateTime  @map("vence_en") @db.Timestamptz(3)
-  usadoEn       DateTime? @map("usado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  id              Int       @id @default(autoincrement())
+  empresaId       Int       @map("empresa_id")
+  tokenHash       String    @unique @map("token_hash")
+  lineas          Json
+  codigoMayorista String?   @map("codigo_mayorista")
+  creadoEn        DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  venceEn         DateTime  @map("vence_en") @db.Timestamptz(3)
+  usadoEn         DateTime? @map("usado_en") @db.Timestamptz(3)
+  actualizadoEn   DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
@@ -1851,6 +1867,7 @@ model Producto {
   manejaVariantes     Boolean  @default(false) @map("maneja_variantes")
   activo              Boolean  @default(true)
   descuentoPorcentaje Decimal? @map("descuento_porcentaje") @db.Decimal(5, 2)
+  precioMayorista     Decimal? @map("precio_mayorista") @db.Decimal(12, 2)
   creadoEn            DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn       DateTime @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
@@ -1982,6 +1999,7 @@ model Pedido {
   fechaEmpaque      DateTime?    @map("fecha_empaque") @db.Timestamptz(3)
   fechaEntrega      DateTime?    @map("fecha_entrega") @db.Timestamptz(3)
   nota              String?
+  mayorista         Boolean      @default(false)
   claveIdempotencia String?      @unique @map("clave_idempotencia")
   motivoCancelacion String?      @map("motivo_cancelacion")
   canceladoPorId    Int?         @map("cancelado_por")

@@ -57,6 +57,7 @@ function pedidoGestion(): PedidoGestion {
     nota: null,
     claveIdempotencia: 'c',
     origen: 'persona',
+    mayorista: false,
     motivoCancelacion: null,
     canceladoPorId: null,
     fechaCancelacion: null,

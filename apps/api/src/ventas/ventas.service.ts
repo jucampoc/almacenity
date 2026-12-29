@@ -32,10 +32,23 @@ import type {
   SolicitudEditarPedido,
   Permiso,
 } from '@almacenity/tipos';
+import { calcularPrecioMayorista } from '@almacenity/tipos';
 import { tienePermiso } from '../comun/permisos/permisos';
 import { restriccionUnica, violaRestriccionUnica } from '../comun/prisma/restriccion-unica';
 import { Origen, Prisma } from '../generated/prisma/client';
-import { calcularPrecioFinalVigente } from '../inventario/inventario.service';
+import {
+  aPorcentaje,
+  calcularPrecioFinalVigente,
+  calcularPrecioVigente,
+} from '../inventario/inventario.service';
+import {
+  aNumero,
+  aReglaMayorista,
+  MENSAJE_MAYORISTA_NO_DISPONIBLE,
+  mensajeCompraMinima,
+  reglaPorCodigo,
+  type ReglaMayorista,
+} from '../inventario/mayorista/reglas-mayorista';
 import { rangoFechas } from '../inventario/movimientos/historial';
 import type {
   Transaccion,
@@ -53,6 +66,7 @@ import { aFacturaPedidoCliente, aPlanCuotasConEstado } from './facturas/facturas
 import {
   VentasRepository,
   type ClienteDeUsuario,
+  type DescuentoProducto,
   type DetalleNuevo,
   type PedidoConDetalles,
   type PedidoConFactura,
@@ -221,6 +235,7 @@ export function aPedidoCliente(pedido: PedidoConDetalles): PedidoCliente {
     estado: pedido.estado,
     fecha: pedido.creadoEn.toISOString(),
     nota: pedido.nota,
+    mayorista: pedido.mayorista,
     total: pedido.total.toNumber(),
     lineas: pedido.detalles.map(function (detalle) {
       const producto = detalle.variante.producto;
@@ -312,6 +327,7 @@ export function aResumenPedidoEmpleado(
 ): ResumenPedidoEmpleado {
   return {
     ...aResumenPedidoCliente(pedido, unidades),
+    mayorista: pedido.mayorista,
     cliente: { id: pedido.cliente.id, nombre: pedido.cliente.nombre },
   };
 }
@@ -379,6 +395,23 @@ function validarSinRepetidas(solicitud: { lineas: LineaSolicitudPedido[] }): voi
 function preciosDe(precios: PrecioProducto[], productoId: number): PrecioProducto[] {
   return precios.filter(function (precio) {
     return precio.productoId === productoId;
+  });
+}
+
+function precioDeVenta(
+  precios: PrecioProducto[],
+  producto: DescuentoProducto | undefined,
+  regla: ReglaMayorista | null,
+  ahora: Date,
+): number | null {
+  const descuento = producto?.descuentoPorcentaje ?? null;
+  const normal = calcularPrecioVigente(precios, ahora);
+  if (!regla || normal === null) {
+    return calcularPrecioFinalVigente(precios, descuento, ahora);
+  }
+  return calcularPrecioMayorista(normal, aPorcentaje(descuento), {
+    descuentoGeneral: regla.descuentoGeneral,
+    precioMayorista: aNumero(producto?.precioMayorista ?? null),
   });
 }
 
@@ -465,12 +498,18 @@ export class VentasService {
       return resolverExistente(existente, autor.creadoPorId);
     }
 
+    const regla = solicitud.codigoMayorista
+      ? await this.exigirReglaMayorista(tx, solicitud.codigoMayorista)
+      : null;
     const variantes = await this.reservas.reservar(tx, solicitud.lineas);
-    const cotizacion = await this.cotizar(tx, solicitud.lineas, variantes);
+    const cotizacion = await this.cotizar(tx, solicitud.lineas, variantes, regla);
     if (cotizacion.cambiados.length > 0) {
       throw new PrecioCambiadoException(cotizacion.cambiados);
     }
     const totalCentavos = cotizacion.totalCentavos;
+    if (regla?.compraMinima && totalCentavos < aCentavos(regla.compraMinima)) {
+      throw new BadRequestException(mensajeCompraMinima(regla.compraMinima));
+    }
     const detalles = cotizacion.detalles;
 
     const numero = await this.repositorio.siguienteNumeroPedido(tx, cliente.empresaId);
@@ -482,16 +521,26 @@ export class VentasService {
       total: new Prisma.Decimal(totalCentavos).div(100),
       nota: solicitud.nota?.trim() || null,
       claveIdempotencia: solicitud.claveIdempotencia,
+      mayorista: regla !== null,
       origen: Origen.persona,
       detalles,
     });
     return { pedido, creado: true };
   }
 
+  private async exigirReglaMayorista(tx: Transaccion, codigo: string): Promise<ReglaMayorista> {
+    const regla = reglaPorCodigo(await this.repositorio.buscarCatalogoMayorista(tx), codigo);
+    if (!regla) {
+      throw new ConflictException(MENSAJE_MAYORISTA_NO_DISPONIBLE);
+    }
+    return regla;
+  }
+
   private async cotizar(
     tx: Transaccion,
     lineas: LineaSolicitudPedido[],
     variantes: VarianteBloqueada[],
+    regla: ReglaMayorista | null,
   ): Promise<{
     detalles: DetalleNuevo[];
     cambiados: LineaPrecioCambiado[];
@@ -512,7 +561,7 @@ export class VentasService {
     const descuentos = new Map(
       (productos.size > 0 ? await this.repositorio.buscarDescuentos(tx, [...productos]) : []).map(
         function (fila) {
-          return [fila.id, fila.descuentoPorcentaje] as const;
+          return [fila.id, fila] as const;
         },
       ),
     );
@@ -523,9 +572,10 @@ export class VentasService {
       const variante = variantes.find(function (fila) {
         return fila.id === linea.varianteId;
       }) as VarianteBloqueada;
-      const precio = calcularPrecioFinalVigente(
+      const precio = precioDeVenta(
         preciosDe(precios, variante.productoId),
-        descuentos.get(variante.productoId) ?? null,
+        descuentos.get(variante.productoId),
+        regla,
         ahora,
       );
       if (precio === null || aCentavos(precio) !== aCentavos(linea.precioEsperado)) {
@@ -619,17 +669,30 @@ export class VentasService {
     }
 
     const variantes = await this.reservas.ajustar(tx, diferencia.ajustes);
-    const cotizacion = await this.cotizar(tx, diferencia.nuevas, variantes);
+    const regla = actual.mayorista
+      ? aReglaMayorista(await this.repositorio.buscarCatalogoMayorista(tx))
+      : null;
+    const cotizacion = await this.cotizar(tx, diferencia.nuevas, variantes, regla);
     cambiados.push(...cotizacion.cambiados);
     if (cambiados.length > 0) {
       throw new PrecioCambiadoException(cambiados);
+    }
+
+    const totalNuevo = totalCentavos + cotizacion.totalCentavos;
+    if (
+      actor.tipo === 'cliente' &&
+      regla?.compraMinima &&
+      totalNuevo < aCentavos(regla.compraMinima) &&
+      totalNuevo < aCentavos(actual.total)
+    ) {
+      throw new BadRequestException(mensajeCompraMinima(regla.compraMinima));
     }
 
     return this.repositorio.aplicarEdicion(tx, bloqueado.id, {
       actualizar: conservadas,
       crear: cotizacion.detalles,
       borrar: diferencia.quitadas,
-      total: new Prisma.Decimal(totalCentavos + cotizacion.totalCentavos).div(100),
+      total: new Prisma.Decimal(totalNuevo).div(100),
       nota: normalizarNota(solicitud.nota),
     });
   }

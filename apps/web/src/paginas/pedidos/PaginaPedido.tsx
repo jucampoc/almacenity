@@ -15,6 +15,7 @@ import {
   invalidarListasVentas,
   obtenerPedido,
 } from '../../api/ventas';
+import { Etiqueta } from '../../componentes/Etiqueta';
 import { AvisoExito } from '../../componentes/AvisoExito';
 import { nombreLineaCarrito } from '../../carrito/lineas';
 import { EtiquetaEstadoPedido } from '../../componentes/EtiquetaEstadoPedido';
@@ -141,6 +142,7 @@ function FichaPedido({ pedido }: { pedido: DetallePedidoEmpleado }) {
             {formatearFecha(pedido.fecha)}
           </span>
           <EtiquetaEstadoPedido estado={pedido.estado} interna />
+          {pedido.mayorista && <Etiqueta variante="informacion">Mayorista</Etiqueta>}
         </div>
         <span className="text-cuerpo-pequeno text-texto-suave">
           Creado por {pedido.creadoPor.nombre}

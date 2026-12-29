@@ -38,6 +38,7 @@ function crearPedidos(
   return Array.from({ length: cantidad }, function (_valor, indice) {
     return {
       numero: indice + 1,
+      mayorista: false,
       fecha: '2026-11-01T15:00:00.000Z',
       estado,
       total: 1000,

@@ -1,6 +1,7 @@
 import type { LineaCarrito } from './lineas';
 
 export const CLAVE_CARRITO = 'almacenity.carrito';
+export const CLAVE_CARRITO_MAYORISTA = 'almacenity.carrito.mayorista';
 export const VERSION_CARRITO = 1;
 
 interface CarritoGuardado {
@@ -46,20 +47,20 @@ export function serializarCarrito(lineas: LineaCarrito[]): string {
   return JSON.stringify(guardado);
 }
 
-export function leerCarrito(): LineaCarrito[] {
+export function leerCarrito(clave: string = CLAVE_CARRITO): LineaCarrito[] {
   try {
-    return interpretarCarrito(localStorage.getItem(CLAVE_CARRITO));
+    return interpretarCarrito(localStorage.getItem(clave));
   } catch {
     return [];
   }
 }
 
-export function guardarCarrito(lineas: LineaCarrito[]): void {
+export function guardarCarrito(lineas: LineaCarrito[], clave: string = CLAVE_CARRITO): void {
   try {
     if (lineas.length === 0) {
-      localStorage.removeItem(CLAVE_CARRITO);
+      localStorage.removeItem(clave);
     } else {
-      localStorage.setItem(CLAVE_CARRITO, serializarCarrito(lineas));
+      localStorage.setItem(clave, serializarCarrito(lineas));
     }
   } catch {
     return;

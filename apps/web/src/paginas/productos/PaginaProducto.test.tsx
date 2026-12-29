@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { ProductoDetalleConCostos } from '@almacenity/tipos';
@@ -10,6 +10,7 @@ import {
   listarPrecios,
   obtenerProducto,
 } from '../../api/inventario';
+import { obtenerPrecioMayorista } from '../../api/mayorista';
 import { PaginaProducto } from './PaginaProducto';
 import { crearCategoriaDePrueba } from '../../pruebas/inventario';
 import { crearSesion } from '../../pruebas/sesion';
@@ -24,6 +25,11 @@ vi.mock('../../api/inventario', async function (importarOriginal) {
     listarCategorias: vi.fn(),
     listarPrecios: vi.fn(),
   };
+});
+
+vi.mock('../../api/mayorista', async function (importarOriginal) {
+  const original = await importarOriginal<typeof import('../../api/mayorista')>();
+  return { ...original, obtenerPrecioMayorista: vi.fn() };
 });
 
 const obtenerProductoSimulado = vi.mocked(obtenerProducto);
@@ -109,6 +115,24 @@ describe('PaginaProducto', function () {
         }),
       );
     });
+  });
+
+  it('solo el Administrador de la empresa ve el precio mayorista', async function () {
+    vi.mocked(obtenerPrecioMayorista).mockResolvedValue({
+      precioMayorista: null,
+      descuentoGeneral: null,
+    });
+    renderizar();
+    await screen.findByRole('heading', { name: 'Trapero de algodón' });
+    expect(screen.queryByRole('heading', { name: 'Precio mayorista' })).toBeNull();
+    expect(obtenerPrecioMayorista).not.toHaveBeenCalled();
+    cleanup();
+
+    renderizar(
+      2,
+      crearSesion({ usuario: { id: 1, nombre: 'Administrador', rolPredeterminado: 'dueno' } }),
+    );
+    expect(await screen.findByRole('heading', { name: 'Precio mayorista' })).toBeInTheDocument();
   });
 
   it('muestra los datos, el precio y las variantes sin el nombre "Única"', async function () {

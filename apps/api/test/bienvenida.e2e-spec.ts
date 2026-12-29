@@ -244,6 +244,7 @@ describe('Página de bienvenida y dirección de la empresa (e2e)', function () {
       expect(enlaces).toEqual({
         subdominio: cuenta.codigo,
         tienda: `https://${hostDeEmpresa(cuenta.codigo)}`,
+        codigoMayorista: null,
         categorias: [],
       });
     }

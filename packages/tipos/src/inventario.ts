@@ -8,6 +8,7 @@ export interface Categoria {
 export interface EnlacesTienda {
   subdominio: string;
   tienda: string | null;
+  codigoMayorista: string | null;
   categorias: Categoria[];
 }
 

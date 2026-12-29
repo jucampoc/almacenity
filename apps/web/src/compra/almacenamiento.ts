@@ -6,6 +6,7 @@ export const CLAVE_IDEMPOTENCIA_COMPRA = 'almacenity.compra.clave';
 export interface CompraEnCurso {
   codigoEmpresa: string;
   lineas: LineaTraspasoCompra[];
+  codigoMayorista?: string;
 }
 
 function esLinea(valor: unknown): valor is LineaTraspasoCompra {
@@ -35,7 +36,13 @@ export function leerCompraEnCurso(codigoEmpresa: string): CompraEnCurso | null {
     ) {
       return null;
     }
-    return { codigoEmpresa, lineas: guardada.lineas };
+    return {
+      codigoEmpresa,
+      lineas: guardada.lineas,
+      ...(typeof guardada.codigoMayorista === 'string'
+        ? { codigoMayorista: guardada.codigoMayorista }
+        : {}),
+    };
   } catch {
     return null;
   }

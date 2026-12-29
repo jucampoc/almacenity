@@ -4,6 +4,7 @@ import { TAMANO_ICONO } from '../iconos';
 
 interface PropiedadesCampoDescuento {
   id: string;
+  etiqueta?: string;
   valor: string;
   error?: string;
   deshabilitado?: boolean;
@@ -12,6 +13,7 @@ interface PropiedadesCampoDescuento {
 
 export function CampoDescuento({
   id,
+  etiqueta = 'Descuento (opcional)',
   valor,
   error,
   deshabilitado = false,
@@ -22,7 +24,7 @@ export function CampoDescuento({
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className={CLASES_ETIQUETA}>
-        Descuento (opcional)
+        {etiqueta}
       </label>
       <div className="relative">
         <input

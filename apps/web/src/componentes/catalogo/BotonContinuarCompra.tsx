@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Boton } from '../formulario/Boton';
 import { emitirTraspasoCompra } from '../../api/compra';
 import { useCarrito } from '../../carrito/useCarrito';
+import { useCatalogo } from '../../catalogo/contexto';
 import { ErroresApi } from '../formulario/ErroresApi';
 
 export function BotonContinuarCompra() {
-  const { lineas } = useCarrito();
+  const { lineas, total } = useCarrito();
+  const { codigoMayorista, compraMinima } = useCatalogo();
+  const bajoMinimo = compraMinima !== null && total < compraMinima;
   const [enviando, asignarEnviando] = useState(false);
   const [error, asignarError] = useState<unknown>(null);
   const disponibles = lineas.filter(function (linea) {
@@ -17,11 +20,12 @@ export function BotonContinuarCompra() {
     asignarEnviando(true);
     asignarError(null);
     try {
-      const traspaso = await emitirTraspasoCompra(
-        disponibles.map(function (linea) {
+      const traspaso = await emitirTraspasoCompra({
+        lineas: disponibles.map(function (linea) {
           return { varianteId: linea.varianteId, cantidad: linea.cantidad };
         }),
-      );
+        ...(codigoMayorista ? { codigoMayorista } : {}),
+      });
       window.location.assign(traspaso.url);
     } catch (motivo) {
       asignarError(motivo);
@@ -37,7 +41,7 @@ export function BotonContinuarCompra() {
       </p>
       <ErroresApi error={error} />
       <Boton
-        disabled={enviando || disponibles.length === 0}
+        disabled={enviando || disponibles.length === 0 || bajoMinimo}
         onClick={function () {
           void continuar();
         }}

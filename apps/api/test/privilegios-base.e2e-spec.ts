@@ -32,6 +32,7 @@ const TABLAS_APP = [
   'correos_recuperacion_historial',
   'solicitudes_invitacion',
   'paginas_bienvenida',
+  'catalogos_mayoristas',
   'categorias',
   'cuartos',
   'ubicaciones',

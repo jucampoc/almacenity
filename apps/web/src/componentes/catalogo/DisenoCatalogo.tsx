@@ -1,13 +1,12 @@
-import { ShoppingCart } from 'lucide-react';
 import { Outlet, useMatch } from 'react-router';
 import { EnlaceBoton } from '../formulario/EnlaceBoton';
-import { useCarrito } from '../../carrito/useCarrito';
 import { RUTA_INICIO, type EstadoInicioSesion } from '../../rutas/navegacion';
 import { AvisoNotificacionesPush } from '../../notificaciones/AvisoNotificacionesPush';
 import { useSesion } from '../../sesion/useSesion';
 import { BotonTema } from '../BotonTema';
 import { MarcaAplicacion } from '../navegacion/MarcaAplicacion';
 import { AvisoComprasSuspendidas } from './AvisoComprasSuspendidas';
+import { BotonCarrito } from './BotonCarrito';
 import { NavegacionCliente } from './NavegacionCliente';
 
 const ORIGEN_CATALOGO: EstadoInicioSesion = { origen: '/catalogo' };
@@ -32,34 +31,6 @@ function AccesoSesion() {
   return (
     <EnlaceBoton to="/iniciar-sesion" state={ORIGEN_CATALOGO} variante="principal">
       Iniciar sesión
-    </EnlaceBoton>
-  );
-}
-
-const MAXIMO_VISIBLE = 99;
-
-function BotonCarrito() {
-  const { unidades } = useCarrito();
-  const etiqueta =
-    unidades === 0
-      ? 'Carrito vacío'
-      : `Carrito, ${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}`;
-  return (
-    <EnlaceBoton
-      to="/catalogo/carrito"
-      aria-label={etiqueta}
-      variante="secundario"
-      icono={ShoppingCart}
-    >
-      <span className="hidden sm:inline">Carrito</span>
-      {unidades > 0 && (
-        <span
-          aria-hidden="true"
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primario px-1.5 text-etiqueta font-semibold text-on-primario tabular-nums"
-        >
-          {unidades > MAXIMO_VISIBLE ? `${MAXIMO_VISIBLE}+` : unidades}
-        </span>
-      )}
     </EnlaceBoton>
   );
 }

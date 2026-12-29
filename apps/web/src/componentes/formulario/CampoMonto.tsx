@@ -9,6 +9,7 @@ interface PropiedadesCampoMonto {
   error?: string;
   etiquetaSoloEnCelular?: boolean;
   deshabilitado?: boolean;
+  opcional?: boolean;
   alCambiar: (valor: string) => void;
 }
 
@@ -19,6 +20,7 @@ export function CampoMonto({
   error,
   etiquetaSoloEnCelular = false,
   deshabilitado = false,
+  opcional = false,
   alCambiar,
 }: PropiedadesCampoMonto) {
   const idError = `${id}-error`;
@@ -39,7 +41,7 @@ export function CampoMonto({
         <input
           id={id}
           inputMode="decimal"
-          required
+          required={!opcional}
           autoComplete="off"
           placeholder="0"
           aria-invalid={error ? true : undefined}

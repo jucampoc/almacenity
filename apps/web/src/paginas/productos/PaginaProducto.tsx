@@ -43,7 +43,9 @@ import { useDesactivacionConfirmada } from '../../utilidades/useDesactivacionCon
 import { FotosProducto } from './FotosProducto';
 import { HistorialMovimientos } from './HistorialMovimientos';
 import { DescuentoProducto } from './DescuentoProducto';
+import { PrecioMayorista } from './PrecioMayorista';
 import { PrecioProducto } from './PrecioProducto';
+import { useSesion } from '../../sesion/useSesion';
 import { useTienePermiso } from '../../sesion/useTienePermiso';
 
 function varianteBajoMinimo(variante: VarianteResumen): boolean {
@@ -341,6 +343,7 @@ function Variantes({ producto, conCostos }: PropiedadesVariantes) {
 
 export function PaginaProducto() {
   const id = Number(useParams().id);
+  const { usuario } = useSesion();
   const puedeGestionar = useTienePermiso('productos.gestionar');
   const puedeVerCostos = useTienePermiso('costos.ver');
   const puedeVerHistorial = useTienePermiso('movimientos.historial');
@@ -402,6 +405,9 @@ export function PaginaProducto() {
           producto={producto}
           editable={puedeGestionar}
         />
+        {usuario?.clase === 'dueno' && (
+          <PrecioMayorista key={`mayorista-${producto.id}`} producto={producto} />
+        )}
         {puedeGestionar ? (
           <FormularioDatosProducto key={producto.id} producto={producto} />
         ) : (

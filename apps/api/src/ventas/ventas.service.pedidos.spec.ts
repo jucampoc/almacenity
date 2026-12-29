@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { ErrorPrecioCambiado, SolicitudCrearPedidoCliente } from '@almacenity/tipos';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma, type CatalogoMayorista } from '../generated/prisma/client';
 import type {
   Transaccion,
   VarianteBloqueada,
@@ -74,6 +74,7 @@ function pedidoGuardado(
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    mayorista: false,
     motivoCancelacion: null,
     canceladoPorId: null,
     fechaCancelacion: null,
@@ -135,6 +136,7 @@ describe('VentasService.crearPedidoCliente', function () {
     buscarPedidoPorClave: jest.fn<Promise<PedidoCreado | null>, [string, Transaccion?]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
     buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
+    buscarCatalogoMayorista: jest.fn<Promise<CatalogoMayorista | null>, [Transaccion]>(),
     siguienteNumeroPedido: jest.fn<Promise<number>, [Transaccion, number]>(),
     crearPedido: jest.fn<Promise<PedidoCreado>, [Transaccion, DatosPedidoNuevo]>(),
   };
@@ -218,6 +220,7 @@ describe('VentasService.crearPedidoCliente', function () {
       estado: 'pendiente',
       fecha: FECHA.toISOString(),
       nota: 'Llamar antes',
+      mayorista: false,
       total: 29700.7,
       lineas: [
         {
@@ -286,9 +289,89 @@ describe('VentasService.crearPedidoCliente', function () {
     expect(repositorio.crearPedido).not.toHaveBeenCalled();
   });
 
+  describe('catálogo mayorista', function () {
+    const CODIGO = 'a'.repeat(32);
+
+    function catalogo(cambios: Partial<CatalogoMayorista> = {}): CatalogoMayorista {
+      return {
+        empresaId: 1,
+        activo: true,
+        codigo: CODIGO,
+        descuentoPorcentaje: new Prisma.Decimal('20'),
+        compraMinima: null,
+        creadoEn: FECHA,
+        actualizadoEn: FECHA,
+        ...cambios,
+      };
+    }
+
+    const LINEAS = [
+      { varianteId: 1, cantidad: 2, precioEsperado: 7920.08 },
+      { varianteId: 2, cantidad: 10, precioEsperado: 0.15 },
+    ];
+
+    beforeEach(function () {
+      repositorio.buscarCatalogoMayorista.mockResolvedValue(catalogo());
+      repositorio.buscarDescuentos.mockResolvedValue([
+        { id: 10, descuentoPorcentaje: null, precioMayorista: null },
+        { id: 20, descuentoPorcentaje: null, precioMayorista: new Prisma.Decimal('0.15') },
+      ]);
+    });
+
+    it('usa el precio propio del producto o el descuento general y marca el pedido', async function () {
+      await servicio.crearPedidoCliente(solicitud({ lineas: LINEAS, codigoMayorista: CODIGO }), 5);
+
+      const datos = repositorio.crearPedido.mock.calls[0][1];
+      expect(datos.mayorista).toBe(true);
+      expect(datos.total.toString()).toBe('15841.66');
+    });
+
+    it('sin el código del enlace cobra el precio normal', async function () {
+      const error = await capturar(servicio.crearPedidoCliente(solicitud({ lineas: LINEAS }), 5));
+
+      expect(error).toBeInstanceOf(PrecioCambiadoException);
+      expect(repositorio.buscarCatalogoMayorista).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['inactivo', { activo: false }],
+      ['con otro código', { codigo: 'b'.repeat(32) }],
+    ])('rechaza un catálogo %s antes de reservar', async function (_caso, cambios) {
+      repositorio.buscarCatalogoMayorista.mockResolvedValue(catalogo(cambios));
+
+      const error = await capturar(
+        servicio.crearPedidoCliente(solicitud({ lineas: LINEAS, codigoMayorista: CODIGO }), 5),
+      );
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(reservas.reservar).not.toHaveBeenCalled();
+    });
+
+    it('exige la compra mínima, incluido el valor exacto', async function () {
+      repositorio.buscarCatalogoMayorista.mockResolvedValue(
+        catalogo({ compraMinima: new Prisma.Decimal('15841.67') }),
+      );
+      const error = await capturar(
+        servicio.crearPedidoCliente(solicitud({ lineas: LINEAS, codigoMayorista: CODIGO }), 5),
+      );
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(repositorio.crearPedido).not.toHaveBeenCalled();
+
+      repositorio.buscarCatalogoMayorista.mockResolvedValue(
+        catalogo({ compraMinima: new Prisma.Decimal('15841.66') }),
+      );
+      await servicio.crearPedidoCliente(solicitud({ lineas: LINEAS, codigoMayorista: CODIGO }), 5);
+      expect(repositorio.crearPedido).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('descuentos', function () {
     function descuento(id: number, valor: string | null): DescuentoProducto {
-      return { id, descuentoPorcentaje: valor === null ? null : new Prisma.Decimal(valor) };
+      return {
+        id,
+        descuentoPorcentaje: valor === null ? null : new Prisma.Decimal(valor),
+        precioMayorista: null,
+      };
     }
 
     it('valida y copia el precio final con descuento en cada línea', async function () {

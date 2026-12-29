@@ -29,3 +29,24 @@ export function calcularPrecioFinal(
 export function descuentoEfectivo(porcentaje: number | null | undefined): number | null {
   return tieneDescuento(porcentaje) ? aCentesimas(porcentaje) / CENTESIMAS_POR_UNIDAD : null;
 }
+
+export interface CondicionesMayoristas {
+  descuentoGeneral: number | null;
+  precioMayorista: number | null;
+}
+
+export function calcularPrecioMayorista(
+  precioNormal: number,
+  descuentoProducto: number | null | undefined,
+  condiciones: CondicionesMayoristas,
+): number {
+  const mayorista =
+    condiciones.precioMayorista ?? calcularPrecioFinal(precioNormal, condiciones.descuentoGeneral);
+  return Math.min(mayorista, calcularPrecioFinal(precioNormal, descuentoProducto));
+}
+
+export function porcentajeRebajado(precioNormal: number, precio: number): number | null {
+  return precioNormal > 0
+    ? descuentoEfectivo(((precioNormal - precio) / precioNormal) * 100)
+    : null;
+}

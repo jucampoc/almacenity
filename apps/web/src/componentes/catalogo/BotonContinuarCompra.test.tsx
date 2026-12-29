@@ -35,7 +35,7 @@ describe('continuar la compra desde la tienda', function () {
 
     await userEvent.click(screen.getByRole('button', { name: 'Continuar compra' }));
 
-    expect(emitir).toHaveBeenCalledWith([{ varianteId: 7, cantidad: 3 }]);
+    expect(emitir).toHaveBeenCalledWith({ lineas: [{ varianteId: 7, cantidad: 3 }] });
     expect(asignar).toHaveBeenCalledWith(url);
   });
 

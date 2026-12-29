@@ -18,10 +18,14 @@ export interface LineaSolicitudPedido {
   precioEsperado: number;
 }
 
-export interface SolicitudCrearPedidoCliente {
+export interface SolicitudPedidoNuevo {
   lineas: LineaSolicitudPedido[];
   nota?: string;
   claveIdempotencia: string;
+}
+
+export interface SolicitudCrearPedidoCliente extends SolicitudPedidoNuevo {
+  codigoMayorista?: string;
 }
 
 export interface LineaPedidoCliente {
@@ -40,6 +44,7 @@ export interface PedidoCliente {
   estado: EstadoPedido;
   fecha: string;
   nota: string | null;
+  mayorista: boolean;
   total: number;
   lineas: LineaPedidoCliente[];
 }
@@ -249,6 +254,7 @@ export interface FiltroPedidosEmpleado {
 }
 
 export interface ResumenPedidoEmpleado extends ResumenPedidoCliente {
+  mayorista: boolean;
   cliente: Pick<ClienteResumen, 'id' | 'nombre'>;
 }
 
@@ -307,7 +313,7 @@ export interface SolicitudActualizarCliente {
   correoContacto?: string | null;
 }
 
-export interface SolicitudCrearPedidoPorCliente extends SolicitudCrearPedidoCliente {
+export interface SolicitudCrearPedidoPorCliente extends SolicitudPedidoNuevo {
   clienteId: number;
 }
 

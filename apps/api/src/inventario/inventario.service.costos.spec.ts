@@ -39,6 +39,7 @@ const TOALLA: ProductoConRelaciones = {
   manejaVariantes: true,
   activo: true,
   descuentoPorcentaje: null,
+  precioMayorista: null,
   creadoEn: AHORA,
   actualizadoEn: AHORA,
   categoria: { id: 3, empresaId: 1, nombre: 'Hogar', creadoEn: AHORA, actualizadoEn: AHORA },

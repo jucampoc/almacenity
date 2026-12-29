@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import type { CambioSubdominioPropio, EnlacesTienda } from '@almacenity/tipos';
 import { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
 import { urlDeTienda } from '../../ventas/compra/reglas-compra';
+import { MayoristaService } from '../mayorista/mayorista.service';
 import { MENSAJE_ENLACES_SOLO_ADMINISTRADOR } from './administrador-empresa';
 import { EnlacesTiendaRepository } from './enlaces-tienda.repository';
 
@@ -22,6 +23,7 @@ export class EnlacesTiendaService {
   constructor(
     private readonly repositorio: EnlacesTiendaRepository,
     private readonly origenes: OrigenCentralService,
+    private readonly mayorista: MayoristaService,
     configuracion: ConfigService,
   ) {
     this.dominio = (configuracion.get<string>('DOMINIO_PUBLICO') ?? '')
@@ -33,10 +35,12 @@ export class EnlacesTiendaService {
   async consultar(empresaId: number): Promise<EnlacesTienda> {
     const subdominio = await this.repositorio.subdominio(empresaId);
     const categorias = await this.repositorio.categoriasPublicadas(new Date());
+    const codigoMayorista = await this.mayorista.codigoActivo(empresaId);
     const origen = this.origenes.origen;
     return {
       subdominio,
       tienda: origen ? urlDeTienda(origen.origen, this.dominio, subdominio) : null,
+      codigoMayorista,
       categorias,
     };
   }

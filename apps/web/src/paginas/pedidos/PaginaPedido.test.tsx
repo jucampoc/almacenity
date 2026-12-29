@@ -76,6 +76,7 @@ function crearPedidoEmpleado(cambios: Partial<DetallePedidoEmpleado> = {}): Deta
   const detalle = crearDetalle();
   return {
     id: detalle.id,
+    mayorista: false,
     numero: 12,
     estado: 'pendiente',
     fecha: detalle.fecha,

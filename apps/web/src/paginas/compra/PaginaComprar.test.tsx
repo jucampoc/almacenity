@@ -127,7 +127,7 @@ describe('compra en el dominio central', function () {
 
   describe('traspaso', function () {
     it('lo consume una vez y conserva solo las líneas en la pestaña, nunca el token', async function () {
-      consumir.mockResolvedValue(COMPRA);
+      consumir.mockResolvedValue({ ...COMPRA, codigoMayorista: null });
       renderizar(`${RUTA}#${TOKEN}`);
 
       expect(await screen.findByText('Tu pedido')).toBeInTheDocument();
@@ -434,6 +434,21 @@ describe('compra en el dominio central', function () {
       ]);
       expect(screen.getByRole('link', { name: 'Volver a la tienda' })).toHaveAttribute('href', url);
       expect(leerCompraEnCurso('bodega')).toBeNull();
+    });
+
+    it('una compra mayorista consulta los precios y crea el pedido con su código', async function () {
+      const usuario = userEvent.setup();
+      const codigoMayorista = 'a'.repeat(32);
+      guardarCompraEnCurso({ ...COMPRA, codigoMayorista });
+      crearPedido.mockResolvedValueOnce(PEDIDO);
+      emitirResultado.mockResolvedValue({ url: null, venceEn: null });
+      renderizar(RUTA, sesionCliente());
+
+      await usuario.click(await screen.findByRole('button', { name: /Confirmar pedido/ }));
+
+      expect(await screen.findByText('Pedido #45 recibido')).toBeVisible();
+      expect(variantes).toHaveBeenCalledWith('bodega', [7], codigoMayorista);
+      expect(crearPedido.mock.calls[0][0]).toMatchObject({ codigoMayorista });
     });
 
     it('si el precio cambió, actualiza el resumen y confirma con el nuevo y otra clave', async function () {

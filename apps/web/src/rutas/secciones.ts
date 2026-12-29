@@ -37,6 +37,7 @@ import { VISTAS_COBROS, VISTAS_RETIRADAS_COBROS } from '../paginas/cobros/vistas
 import { PaginaEmpaque } from '../paginas/empaque/PaginaEmpaque';
 import { PaginaEditarBienvenida } from '../paginas/enlaces/PaginaEditarBienvenida';
 import { PaginaEnlaces } from '../paginas/enlaces/PaginaEnlaces';
+import { PaginaMayorista } from '../paginas/enlaces/PaginaMayorista';
 import { PaginaFactura } from '../paginas/facturas/PaginaFactura';
 import { PaginaFacturas } from '../paginas/facturas/PaginaFacturas';
 import { PaginaMovimientos } from '../paginas/movimientos/PaginaMovimientos';
@@ -352,6 +353,7 @@ export const SECCIONES: Seccion[] = [
     paginas: [
       { elemento: createElement(PaginaEnlaces) },
       { ruta: 'bienvenida', elemento: createElement(PaginaEditarBienvenida) },
+      { ruta: 'mayorista', elemento: createElement(PaginaMayorista) },
     ],
   },
   {

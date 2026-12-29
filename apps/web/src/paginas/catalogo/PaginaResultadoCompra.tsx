@@ -4,7 +4,9 @@ import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { consumirResultadoCompra } from '../../api/compra';
+import { CLAVE_CARRITO_MAYORISTA, guardarCarrito } from '../../carrito/almacenamiento';
 import { useCarrito } from '../../carrito/useCarrito';
+import { leerEnlaceMayorista, rutaMayorista } from '../../catalogo/enlaceMayorista';
 import { borrarFragmento, leerFragmento } from '../../compra/almacenamiento';
 import { IndicadorCarga } from '../../componentes/IndicadorCarga';
 import { ErroresApi } from '../../componentes/formulario/ErroresApi';
@@ -41,7 +43,11 @@ export function PaginaResultadoCompra() {
       consultado.current = true;
       consumirResultadoCompra(codigo)
         .then(function (resultado) {
-          vaciar();
+          if (resultado.mayorista) {
+            guardarCarrito([], CLAVE_CARRITO_MAYORISTA);
+          } else {
+            vaciar();
+          }
           asignarEstado({ tipo: 'listo', resultado });
         })
         .catch(function (motivo: unknown) {
@@ -75,6 +81,7 @@ export function PaginaResultadoCompra() {
     );
   }
   const resultado = estado.resultado;
+  const codigoMayorista = resultado.mayorista ? leerEnlaceMayorista() : null;
   return (
     <div className="flex flex-col items-center gap-3 rounded-lg border border-borde bg-superficie p-6 text-center">
       <CircleCheck size={TAMANO_ICONO.vacio} className="text-exito" aria-hidden="true" />
@@ -85,7 +92,10 @@ export function PaginaResultadoCompra() {
       <p className="text-cuerpo-pequeno text-texto-suave">
         La bodega revisará tu pedido y te confirmará la factura.
       </p>
-      <EnlaceBoton to="/catalogo" variante="principal">
+      <EnlaceBoton
+        to={codigoMayorista ? rutaMayorista(codigoMayorista) : '/catalogo'}
+        variante="principal"
+      >
         Seguir comprando
       </EnlaceBoton>
     </div>

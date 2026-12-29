@@ -1,9 +1,10 @@
 import { Heading } from '@astryxdesign/core/Heading';
 import { useQuery } from '@tanstack/react-query';
-import { PanelTop, Store, Tags } from 'lucide-react';
+import { Package, PanelTop, Store, Tags } from 'lucide-react';
 import { useState } from 'react';
 import { RUTA_BIENVENIDA, type Categoria, type EnlacesTienda } from '@almacenity/tipos';
 import { clavesEnlaces, obtenerEnlacesTienda } from '../../api/enlaces';
+import { rutaMayorista } from '../../catalogo/enlaceMayorista';
 import { Aviso } from '../../componentes/Aviso';
 import { FilaCuenta, TarjetaFilas } from '../../componentes/cuentas/FilaCuenta';
 import { SeccionCuenta } from '../../componentes/cuentas/SeccionCuenta';
@@ -76,7 +77,12 @@ function EnlacesPorCategoria({ tienda, subdominio, categorias }: PropiedadesCate
   );
 }
 
-function ContenidoEnlaces({ subdominio, tienda, categorias }: EnlacesTienda) {
+function ContenidoEnlaces({ subdominio, tienda, codigoMayorista, categorias }: EnlacesTienda) {
+  const configurarMayorista = (
+    <EnlaceBoton to="/enlaces/mayorista" variante="principal">
+      Configurar
+    </EnlaceBoton>
+  );
   const personalizar = (
     <EnlaceBoton to="/enlaces/bienvenida" variante="principal">
       Personalizar
@@ -112,6 +118,31 @@ function ContenidoEnlaces({ subdominio, tienda, categorias }: EnlacesTienda) {
           Los enlaces aparecerán aquí cuando Almacenity configure su dominio público.
         </Aviso>
       )}
+      <SeccionCuenta
+        titulo="Catálogo mayorista"
+        descripcion="Los mismos productos con precios para mayoristas. Solo lo abre quien tenga el enlace."
+      >
+        <TarjetaFilas>
+          {tienda && codigoMayorista ? (
+            <FilaEnlace
+              key={codigoMayorista}
+              titulo="Catálogo mayorista"
+              descripcion="Compártelo solo con tus clientes mayoristas."
+              icono={Package}
+              url={new URL(rutaMayorista(codigoMayorista), tienda).href}
+              archivoQr={`qr-${subdominio}-mayorista`}
+              accion={configurarMayorista}
+            />
+          ) : (
+            <FilaCuenta
+              titulo="Catálogo mayorista"
+              icono={Package}
+              detalle={codigoMayorista ? undefined : 'Está apagado. Actívalo para tener su enlace.'}
+              acciones={configurarMayorista}
+            />
+          )}
+        </TarjetaFilas>
+      </SeccionCuenta>
       <SeccionCuenta
         titulo="Página de bienvenida"
         descripcion="Reúne tu logo, tu catálogo y tus redes en una sola página para compartir."

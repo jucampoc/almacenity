@@ -2,7 +2,14 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ErrorApi } from '../../api/cliente';
 import { consumirResultadoCompra } from '../../api/compra';
+import {
+  CLAVE_CARRITO_MAYORISTA,
+  leerCarrito,
+  serializarCarrito,
+} from '../../carrito/almacenamiento';
 import { ContextoCarrito, type ValorCarrito } from '../../carrito/contexto';
+import { recordarEnlaceMayorista } from '../../catalogo/enlaceMayorista';
+import { crearLineaCarrito } from '../../pruebas/catalogo';
 import { PaginaResultadoCompra } from './PaginaResultadoCompra';
 
 vi.mock('../../api/compra');
@@ -28,13 +35,41 @@ describe('resultado de la compra en la tienda', function () {
   });
 
   it('usa el código una vez, lo quita de la dirección y vacía el carrito', async function () {
-    consumir.mockResolvedValue({ numero: 45, estado: 'pendiente', total: 30000, lineas: 1 });
+    consumir.mockResolvedValue({
+      numero: 45,
+      estado: 'pendiente',
+      total: 30000,
+      lineas: 1,
+      mayorista: false,
+    });
     const vaciar = renderizar('#codigo-de-prueba');
 
     expect(await screen.findByText('Pedido #45 recibido')).toBeVisible();
     expect(consumir).toHaveBeenCalledExactlyOnceWith('codigo-de-prueba');
     expect(window.location.hash).toBe('');
     expect(vaciar).toHaveBeenCalledOnce();
+  });
+
+  it('después de una compra mayorista vacía ese carrito y vuelve a su catálogo', async function () {
+    const codigo = 'a'.repeat(32);
+    recordarEnlaceMayorista(codigo);
+    localStorage.setItem(CLAVE_CARRITO_MAYORISTA, serializarCarrito([crearLineaCarrito()]));
+    consumir.mockResolvedValue({
+      numero: 45,
+      estado: 'pendiente',
+      total: 30000,
+      lineas: 1,
+      mayorista: true,
+    });
+    const vaciar = renderizar('#codigo-de-prueba');
+
+    expect(await screen.findByRole('link', { name: 'Seguir comprando' })).toHaveAttribute(
+      'href',
+      `/mayorista/${codigo}`,
+    );
+    expect(vaciar).not.toHaveBeenCalled();
+    expect(leerCarrito(CLAVE_CARRITO_MAYORISTA)).toEqual([]);
+    sessionStorage.clear();
   });
 
   it('con un código vencido o usado muestra el error y conserva el carrito', async function () {

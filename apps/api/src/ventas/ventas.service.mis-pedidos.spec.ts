@@ -49,6 +49,7 @@ function pedidoConFactura(cambios: Partial<PedidoConFactura> = {}): PedidoConFac
     origen: 'persona',
     creadoEn: FECHA,
     actualizadoEn: FECHA,
+    mayorista: false,
     motivoCancelacion: null,
     canceladoPorId: null,
     fechaCancelacion: null,
@@ -248,6 +249,7 @@ describe('VentasService: mis pedidos', function () {
         estado: 'pendiente',
         fecha: FECHA.toISOString(),
         nota: 'Llamar antes',
+        mayorista: false,
         total: 51700,
         lineas: [
           {

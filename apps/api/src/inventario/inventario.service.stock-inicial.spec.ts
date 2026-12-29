@@ -43,6 +43,7 @@ function producto(variantes: ReturnType<typeof variante>[]): ProductoConRelacion
     manejaVariantes: variantes.length > 1,
     activo: true,
     descuentoPorcentaje: null,
+    precioMayorista: null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
     categoria: CATEGORIA,

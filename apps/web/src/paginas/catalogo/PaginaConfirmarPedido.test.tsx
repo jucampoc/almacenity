@@ -55,6 +55,7 @@ const CORTINA = crearLineaCarrito({
 });
 
 const PEDIDO: PedidoCliente = {
+  mayorista: false,
   id: 4,
   numero: 15,
   estado: 'pendiente',

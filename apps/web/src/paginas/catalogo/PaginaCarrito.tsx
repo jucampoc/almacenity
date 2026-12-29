@@ -9,6 +9,8 @@ import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { useCarrito } from '../../carrito/useCarrito';
 import { useComprasDisponibles } from '../../carrito/useComprasDisponibles';
 import { useCompraCentral } from '../../carrito/useCompraCentral';
+import { useCatalogo } from '../../catalogo/contexto';
+import { AvisoCompraMinima } from '../../componentes/catalogo/AvisoCompraMinima';
 import { AvisoCompraNoDisponible } from '../../componentes/catalogo/AvisoCompraNoDisponible';
 import { BotonContinuarCompra } from '../../componentes/catalogo/BotonContinuarCompra';
 import {
@@ -109,6 +111,7 @@ function AvisoCuentaPersonal() {
 
 function AccionesFinales() {
   const { usuario } = useSesion();
+  const { codigoMayorista } = useCatalogo();
   const comprasDisponibles = useComprasDisponibles();
   const compraCentral = useCompraCentral();
   if (!comprasDisponibles) {
@@ -120,7 +123,10 @@ function AccionesFinales() {
   if (compraCentral === 'cargando') {
     return null;
   }
-  if (compraCentral === 'no_disponible') {
+  if (
+    compraCentral === 'no_disponible' ||
+    (codigoMayorista && compraCentral === 'no_configurada')
+  ) {
     return <AvisoCompraNoDisponible />;
   }
   if (compraCentral === 'disponible') {
@@ -243,6 +249,7 @@ function LineaDelCarrito({ linea }: PropiedadesLinea) {
 export function PaginaCarrito() {
   useTituloDocumento('Carrito');
   const { lineas, unidades, total, revalidar, vaciar } = useCarrito();
+  const { base, compraMinima } = useCatalogo();
   const [cambios, asignarCambios] = useState<CambioCarrito[]>([]);
   const [error, asignarError] = useState<unknown>(null);
   const [revalidando, asignarRevalidando] = useState(lineas.length > 0);
@@ -277,7 +284,7 @@ export function PaginaCarrito() {
       <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-borde-interactivo p-8 text-center">
         <Heading level={1}>Carrito</Heading>
         <p className="text-texto-suave">Tu carrito está vacío</p>
-        <EnlaceBoton to="/catalogo" variante="principal">
+        <EnlaceBoton to={base} variante="principal">
           Ver el catálogo
         </EnlaceBoton>
       </div>
@@ -288,7 +295,7 @@ export function PaginaCarrito() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <Heading level={1}>Carrito</Heading>
-        <EnlaceBoton to="/catalogo" variante="texto" icono={ArrowLeft}>
+        <EnlaceBoton to={base} variante="texto" icono={ArrowLeft}>
           Seguir comprando
         </EnlaceBoton>
       </div>
@@ -363,6 +370,7 @@ export function PaginaCarrito() {
             Vaciar carrito
           </Boton>
         )}
+        {compraMinima !== null && <AvisoCompraMinima minimo={compraMinima} total={total} />}
         <AccionesFinales />
       </section>
     </div>

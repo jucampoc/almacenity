@@ -4,7 +4,6 @@ import type {
   EstadoPerfilCompra,
   EstadoPromociones,
   EstadoSeparacionPerfil,
-  LineaTraspasoCompra,
   RespuestaSolicitudEnviada,
   ResultadoActivacion,
   ResultadoCompraTienda,
@@ -12,6 +11,7 @@ import type {
   SolicitudPerfilCompra,
   SolicitudRegistroCuentaCliente,
   SolicitudRetirarSeparacion,
+  SolicitudTraspasoCompra,
   SolicitudVerificarRegistroCliente,
   TraspasoCompraConsumido,
   TraspasoCompraEmitido,
@@ -20,11 +20,11 @@ import type {
 import { solicitar } from './cliente';
 
 export function emitirTraspasoCompra(
-  lineas: LineaTraspasoCompra[],
+  solicitud: SolicitudTraspasoCompra,
 ): Promise<TraspasoCompraEmitido> {
   return solicitar<TraspasoCompraEmitido>('/catalogo/compra/traspasos', {
     metodo: 'POST',
-    cuerpo: { lineas },
+    cuerpo: solicitud,
     sinSesion: true,
   });
 }
@@ -48,10 +48,14 @@ export function consumirTraspasoCompra(
   });
 }
 
-export function variantesCompra(codigoEmpresa: string, ids: number[]): Promise<VarianteCarrito[]> {
+export function variantesCompra(
+  codigoEmpresa: string,
+  ids: number[],
+  codigoMayorista?: string,
+): Promise<VarianteCarrito[]> {
   return solicitar<VarianteCarrito[]>('/ventas/compra/variantes', {
     metodo: 'POST',
-    cuerpo: { codigoEmpresa, ids },
+    cuerpo: { codigoEmpresa, ids, ...(codigoMayorista ? { codigoMayorista } : {}) },
     sinSesion: true,
   });
 }

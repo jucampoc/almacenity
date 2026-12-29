@@ -24,7 +24,7 @@ export function listarCategoriasCatalogo(): Promise<Categoria[]> {
   return solicitar<Categoria[]>(`${RUTA_CATALOGO}/categorias`);
 }
 
-export function listarCatalogo(filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
+export function consultaCatalogo(filtro: FiltroCatalogo): string {
   const parametros = new URLSearchParams();
   if (filtro.busqueda) {
     parametros.set('busqueda', filtro.busqueda);
@@ -42,7 +42,11 @@ export function listarCatalogo(filtro: FiltroCatalogo): Promise<PaginaCatalogo> 
     parametros.set('porPagina', String(filtro.porPagina));
   }
   const texto = parametros.toString();
-  return solicitar<PaginaCatalogo>(`${RUTA_CATALOGO}/productos${texto ? `?${texto}` : ''}`);
+  return texto ? `?${texto}` : '';
+}
+
+export function listarCatalogo(filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
+  return solicitar<PaginaCatalogo>(`${RUTA_CATALOGO}/productos${consultaCatalogo(filtro)}`);
 }
 
 export function obtenerProductoCatalogo(id: number): Promise<ProductoCatalogoDetalle> {

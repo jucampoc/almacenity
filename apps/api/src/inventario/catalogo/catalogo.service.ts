@@ -8,9 +8,15 @@ import type {
   VarianteCarrito,
   VarianteCatalogo,
 } from '@almacenity/tipos';
-import { calcularPrecioFinal, descuentoEfectivo } from '@almacenity/tipos';
+import {
+  calcularPrecioFinal,
+  calcularPrecioMayorista,
+  descuentoEfectivo,
+  porcentajeRebajado,
+} from '@almacenity/tipos';
 import { FotosPublicas } from '../../comun/almacenamiento/fotos-publicas';
 import { aPorcentaje, calcularPrecioVigente } from '../inventario.service';
+import { aNumero, type ReglaMayorista } from '../mayorista/reglas-mayorista';
 import {
   CatalogoRepository,
   type CandidatoCatalogo,
@@ -50,6 +56,7 @@ interface Ordenable {
 interface ProductoConPrecios {
   precios: { precio: { toString(): string } | number; vigenteDesde: Date }[];
   descuentoPorcentaje: { toString(): string } | number | null;
+  precioMayorista?: { toString(): string } | null;
 }
 
 export interface PreciosCatalogo {
@@ -58,9 +65,20 @@ export interface PreciosCatalogo {
   descuentoPorcentaje: number | null;
 }
 
-export function preciosCatalogo(producto: ProductoConPrecios, ahora: Date): PreciosCatalogo {
+export function preciosCatalogo(
+  producto: ProductoConPrecios,
+  ahora: Date,
+  regla?: ReglaMayorista,
+): PreciosCatalogo {
   const precioNormal = calcularPrecioVigente(producto.precios, ahora) as number;
   const descuento = descuentoEfectivo(aPorcentaje(producto.descuentoPorcentaje));
+  if (regla) {
+    const precio = calcularPrecioMayorista(precioNormal, descuento, {
+      descuentoGeneral: regla.descuentoGeneral,
+      precioMayorista: aNumero(producto.precioMayorista ?? null),
+    });
+    return { precio, precioNormal, descuentoPorcentaje: porcentajeRebajado(precioNormal, precio) };
+  }
   return {
     precio: calcularPrecioFinal(precioNormal, descuento),
     precioNormal,
@@ -77,7 +95,11 @@ export function compararCatalogo(a: Ordenable, b: Ordenable): number {
   return ORDEN_NATURAL.compare(a.nombre, b.nombre);
 }
 
-function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): ProductoCatalogo {
+function aProductoCatalogo(
+  producto: ProductoPaginaCatalogo,
+  ahora: Date,
+  regla?: ReglaMayorista,
+): ProductoCatalogo {
   const disponible = disponibleTotal(producto.variantes);
   const [principal] = producto.fotos;
   return {
@@ -85,7 +107,7 @@ function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): Produ
     codigo: producto.codigo,
     nombre: producto.nombre,
     categoria: { id: producto.categoria.id, nombre: producto.categoria.nombre },
-    ...preciosCatalogo(producto, ahora),
+    ...preciosCatalogo(producto, ahora, regla),
     fotoPrincipal: principal ? { url: principal.url, urlMiniatura: principal.urlMiniatura } : null,
     disponible,
     agotado: disponible <= 0,
@@ -93,7 +115,11 @@ function aProductoCatalogo(producto: ProductoPaginaCatalogo, ahora: Date): Produ
   };
 }
 
-function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarrito {
+function aVarianteCarrito(
+  variante: VarianteVisible,
+  ahora: Date,
+  regla?: ReglaMayorista,
+): VarianteCarrito {
   const producto = variante.producto;
   const [foto] = producto.fotos;
   return {
@@ -103,7 +129,7 @@ function aVarianteCarrito(variante: VarianteVisible, ahora: Date): VarianteCarri
     nombre: producto.nombre,
     variante: producto.manejaVariantes ? variante.nombre : null,
     codigoVariante: variante.codigo,
-    ...preciosCatalogo(producto, ahora),
+    ...preciosCatalogo(producto, ahora, regla),
     disponible: disponibleDe(variante),
     fotoMiniatura: foto ? foto.urlMiniatura : null,
   };
@@ -142,7 +168,11 @@ export class CatalogoService {
       });
   }
 
-  async listarProductos(empresaId: number, filtro: FiltroCatalogo): Promise<PaginaCatalogo> {
+  async listarProductos(
+    empresaId: number,
+    filtro: FiltroCatalogo,
+    regla?: ReglaMayorista,
+  ): Promise<PaginaCatalogo> {
     const ahora = new Date();
     const pagina = filtro.pagina ?? 1;
     const porPagina = filtro.porPagina ?? POR_PAGINA_CATALOGO;
@@ -172,7 +202,7 @@ export class CatalogoService {
     const porId = new Map(
       productos.map(function (producto) {
         const fotos = fotosDeLaEmpresa(producto.fotos, empresaId, producto.id);
-        return [producto.id, aProductoCatalogo({ ...producto, fotos }, ahora)] as const;
+        return [producto.id, aProductoCatalogo({ ...producto, fotos }, ahora, regla)] as const;
       }),
     );
     return {
@@ -190,7 +220,11 @@ export class CatalogoService {
     };
   }
 
-  async obtenerProducto(empresaId: number, id: number): Promise<ProductoCatalogoDetalle> {
+  async obtenerProducto(
+    empresaId: number,
+    id: number,
+    regla?: ReglaMayorista,
+  ): Promise<ProductoCatalogoDetalle> {
     const ahora = new Date();
     const producto = await this.repositorio.buscarDetalle(empresaId, id, ahora);
     if (!producto) {
@@ -200,7 +234,11 @@ export class CatalogoService {
     const principal = fotos.find(function (foto) {
       return foto.principal;
     });
-    const resumen = aProductoCatalogo({ ...producto, fotos: principal ? [principal] : [] }, ahora);
+    const resumen = aProductoCatalogo(
+      { ...producto, fotos: principal ? [principal] : [] },
+      ahora,
+      regla,
+    );
     return {
       ...resumen,
       descripcion: producto.descripcion,
@@ -218,7 +256,11 @@ export class CatalogoService {
     };
   }
 
-  async listarVariantes(empresaId: number, ids: number[]): Promise<VarianteCarrito[]> {
+  async listarVariantes(
+    empresaId: number,
+    ids: number[],
+    regla?: ReglaMayorista,
+  ): Promise<VarianteCarrito[]> {
     const ahora = new Date();
     const unicos = [...new Set(ids)];
     const variantes = await this.repositorio.buscarVariantesVisibles(empresaId, unicos, ahora);
@@ -229,7 +271,7 @@ export class CatalogoService {
         const fotos = fotosDeLaEmpresa(producto.fotos, empresaId, producto.id);
         return [
           variante.id,
-          aVarianteCarrito({ ...variante, producto: { ...producto, fotos } }, ahora),
+          aVarianteCarrito({ ...variante, producto: { ...producto, fotos } }, ahora, regla),
         ] as const;
       }),
     );

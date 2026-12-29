@@ -193,12 +193,19 @@ function AvisoCuentaNoCliente() {
 
 interface PropiedadesEtapaCliente {
   codigoEmpresa: string;
+  codigoMayorista?: string;
   lineas: LineaCompra[];
   alRevalidar: () => Promise<unknown>;
   alTerminar: (terminado: PedidoTerminado) => void;
 }
 
-function EtapaCliente({ codigoEmpresa, lineas, alRevalidar, alTerminar }: PropiedadesEtapaCliente) {
+function EtapaCliente({
+  codigoEmpresa,
+  codigoMayorista,
+  lineas,
+  alRevalidar,
+  alTerminar,
+}: PropiedadesEtapaCliente) {
   const clienteConsultas = useQueryClient();
   const clave = ['compra', 'perfil', codigoEmpresa];
   const consulta = useQuery({ queryKey: clave, queryFn: obtenerPerfilCompra });
@@ -258,6 +265,7 @@ function EtapaCliente({ codigoEmpresa, lineas, alRevalidar, alTerminar }: Propie
 
   return (
     <ConfirmacionCompra
+      codigoMayorista={codigoMayorista}
       lineas={lineas}
       perfil={perfil}
       alEditarPerfil={function () {
@@ -282,9 +290,9 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
     return linea.varianteId;
   });
   const variantes = useQuery({
-    queryKey: ['compra', 'variantes', compra.codigoEmpresa, ids],
+    queryKey: ['compra', 'variantes', compra.codigoEmpresa, ids, compra.codigoMayorista ?? null],
     queryFn: function () {
-      return variantesCompra(compra.codigoEmpresa, ids);
+      return variantesCompra(compra.codigoEmpresa, ids, compra.codigoMayorista);
     },
   });
 
@@ -313,6 +321,7 @@ function FlujoCompra({ compra, alTerminar }: PropiedadesFlujo) {
     etapa = (
       <EtapaCliente
         codigoEmpresa={compra.codigoEmpresa}
+        codigoMayorista={compra.codigoMayorista}
         lineas={lineas}
         alRevalidar={variantes.refetch}
         alTerminar={alTerminar}
@@ -364,7 +373,11 @@ export function PaginaComprar() {
       iniciado.current = true;
       consumirTraspasoCompra(enlace.codigoEmpresa, enlace.token)
         .then(function (consumido) {
-          const compra = { codigoEmpresa: consumido.codigoEmpresa, lineas: consumido.lineas };
+          const compra: CompraEnCurso = {
+            codigoEmpresa: consumido.codigoEmpresa,
+            lineas: consumido.lineas,
+            ...(consumido.codigoMayorista ? { codigoMayorista: consumido.codigoMayorista } : {}),
+          };
           guardarCompraEnCurso(compra);
           asignarEstado({ tipo: 'listo', compra });
         })

@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -10,13 +11,25 @@ import {
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import type { LineaSolicitudPedido, SolicitudCrearPedidoCliente } from '@almacenity/tipos';
+import type {
+  LineaSolicitudPedido,
+  SolicitudCrearPedidoCliente,
+  SolicitudPedidoNuevo,
+} from '@almacenity/tipos';
 import { MENSAJES_PEDIDO } from './mensajes-ventas';
+
+export function ReglasCodigoMayorista(): PropertyDecorator {
+  return applyDecorators(
+    Matches(/^[0-9a-f]{32}$/, { message: MENSAJES_PEDIDO.codigoMayorista }),
+    IsOptional(),
+  );
+}
 
 export class LineaPedidoDto implements LineaSolicitudPedido {
   @IsPositive({ message: MENSAJES_PEDIDO.varianteEntero })
@@ -53,8 +66,13 @@ export class LineasPedidoDto {
   nota?: string;
 }
 
-export class CrearPedidoClienteDto extends LineasPedidoDto implements SolicitudCrearPedidoCliente {
+export class PedidoNuevoDto extends LineasPedidoDto implements SolicitudPedidoNuevo {
   @IsUUID('4', { message: MENSAJES_PEDIDO.claveFormato })
   @IsDefined({ message: MENSAJES_PEDIDO.claveObligatoria })
   claveIdempotencia: string;
+}
+
+export class CrearPedidoClienteDto extends PedidoNuevoDto implements SolicitudCrearPedidoCliente {
+  @ReglasCodigoMayorista()
+  codigoMayorista?: string;
 }

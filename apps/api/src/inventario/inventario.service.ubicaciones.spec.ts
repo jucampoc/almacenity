@@ -36,6 +36,7 @@ function crearProducto(ubicacionId: number | null) {
     manejaVariantes: false,
     activo: true,
     descuentoPorcentaje: null,
+    precioMayorista: null,
     creadoEn: AHORA,
     actualizadoEn: AHORA,
   };

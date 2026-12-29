@@ -1,7 +1,8 @@
 import { OPCIONES_TRANSACCION_LARGA } from '../comun/configuracion/esperas-postgresql';
 import { Injectable } from '@nestjs/common';
 import type { ClienteFiltroPedidos } from '@almacenity/tipos';
-import { EstadoPedido, Origen, Prisma } from '../generated/prisma/client';
+import { EstadoPedido, Origen, Prisma, type CatalogoMayorista } from '../generated/prisma/client';
+import { leerCatalogoMayorista } from '../inventario/mayorista/mayorista.repository';
 import type { RangoFechas } from '../inventario/movimientos/historial';
 import type { Transaccion } from '../inventario/movimientos/movimientos.repository';
 import { PrismaService } from '../prisma/prisma.service';
@@ -133,6 +134,7 @@ export interface ConsultaMisPedidos {
 
 const SELECCION_RESUMEN_EMPLEADO = {
   ...SELECCION_RESUMEN,
+  mayorista: true,
   cliente: { select: { id: true, nombre: true } },
 } satisfies Prisma.PedidoSelect;
 
@@ -163,6 +165,7 @@ export interface ClienteDeUsuario {
 export interface DescuentoProducto {
   id: number;
   descuentoPorcentaje: Prisma.Decimal | null;
+  precioMayorista: Prisma.Decimal | null;
 }
 
 export interface PrecioProducto {
@@ -186,6 +189,7 @@ export interface DatosPedidoNuevo {
   total: Prisma.Decimal;
   nota: string | null;
   claveIdempotencia: string;
+  mayorista: boolean;
   origen: Origen;
   detalles: DetalleNuevo[];
 }
@@ -251,8 +255,12 @@ export class VentasRepository {
   buscarDescuentos(tx: Transaccion, productoIds: number[]): Promise<DescuentoProducto[]> {
     return tx.producto.findMany({
       where: { empresaId: empresaExigida(), id: { in: productoIds } },
-      select: { id: true, descuentoPorcentaje: true },
+      select: { id: true, descuentoPorcentaje: true, precioMayorista: true },
     });
+  }
+
+  buscarCatalogoMayorista(tx: Transaccion): Promise<CatalogoMayorista | null> {
+    return leerCatalogoMayorista(tx, empresaExigida());
   }
 
   siguienteNumeroPedido(tx: Transaccion, empresaId: number): Promise<number> {
@@ -269,6 +277,7 @@ export class VentasRepository {
         total: datos.total,
         nota: datos.nota,
         claveIdempotencia: datos.claveIdempotencia,
+        mayorista: datos.mayorista,
         origen: datos.origen,
         detalles: { create: datos.detalles },
       },

@@ -331,7 +331,7 @@ Con `NODE_ENV=production`, la API sirve también la web compilada (`apps/api/src
 
 ### Migraciones pendientes
 
-Son 52, desde `20270107120000_roles_administrador_tienda` hasta `20270224120000_bienvenida_y_subdominio_propio`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; y el propietario ejecutó allí `db:deploy` y `db:roles` el 2026-12-22, sin que se haya comprobado el resultado.
+Son 53, desde `20270107120000_roles_administrador_tienda` hasta `20270225120000_catalogo_mayorista`. **Ninguna consta como aplicada en un entorno real.** La base de desarrollo respondió el 2026-12-16 que no tenía migraciones pendientes; y el propietario ejecutó allí `db:deploy` y `db:roles` el 2026-12-22, sin que se haya comprobado el resultado.
 
 - Van todas juntas, en orden y seguidas de `npm run db:roles`, **antes** de iniciar esta versión de la API. Sin ellas falla todo inicio de sesión.
 - Hacen falta aunque no se use la función. Por ejemplo, las de Google y las de planes.
@@ -360,8 +360,9 @@ Son 52, desde `20270107120000_roles_administrador_tienda` hasta `20270224120000_
 | [ ] | `20270221120000_permiso_desarrollador_plataforma`, `20270222120000_permiso_desarrollador_en_funciones_plataforma` | D302: permiso de desarrollador de la plataforma, sin asignarlo a nadie | — | No |
 | [ ] | `20270223120000_archivos_por_eliminar_y_consumo` | Archivos por borrar y consumo de fotos. Sin ella falla la subida de fotos, también en disco | — | Sí |
 | [ ] | `20270224120000_bienvenida_y_subdominio_propio` | Página de bienvenida y cambio del subdominio por la empresa (D304 y D306). Sin ella fallan esas dos pantallas y la limpieza de archivos | — | No |
+| [ ] | `20270225120000_catalogo_mayorista` | Catálogo mayorista (D305). Sin ella fallan los productos, el catálogo y los pedidos | — | No |
 
-**Reversión.** Catorce de las 52 tienen un archivo en `apps/api/prisma/reversiones/`. Casi todos se detienen si ya hay datos, y hay que ejecutarlos en orden inverso, con el procedimiento que explica cada archivo. Las otras 38 no tienen. Por eso, **con datos reales, volver atrás es restaurar la copia** (D214). La carpeta tiene además dos reversiones de migraciones anteriores (`20261209120000_roles_contraccion` y `20270104120000_varias_empresas`).
+**Reversión.** Catorce de las 53 tienen un archivo en `apps/api/prisma/reversiones/`. Casi todos se detienen si ya hay datos, y hay que ejecutarlos en orden inverso, con el procedimiento que explica cada archivo. Las otras 39 no tienen. Por eso, **con datos reales, volver atrás es restaurar la copia** (D214). La carpeta tiene además dos reversiones de migraciones anteriores (`20261209120000_roles_contraccion` y `20270104120000_varias_empresas`).
 
 ### Google (D109, D252 y D253)
 
@@ -474,7 +475,7 @@ Resultado de la auditoría del 2026-12-19, actualizado el 2026-12-22 con la entr
 |---|---|---|---|---|
 | 6 | D162: revisar el historial de migraciones de cada entorno | Operativa. **Bloquea** | — | Hay un resultado escrito por entorno. Si alguno aplicó la versión editada, el despliegue se detiene |
 | 7 | Copia restaurada con éxito, si hay datos reales (D214) | Operativa. **Bloquea** | — | Restauración probada en otro servidor |
-| 8 | Aplicar las 52 migraciones y `db:roles` (sección 7) | Migración. **Bloquea** | 2, 6, 7 | `GET /api/salud/disponibilidad` correcto e inicio de sesión comprobado |
+| 8 | Aplicar las 53 migraciones y `db:roles` (sección 7) | Migración. **Bloquea** | 2, 6, 7 | `GET /api/salud/disponibilidad` correcto e inicio de sesión comprobado |
 
 ### C. Decisiones abiertas
 

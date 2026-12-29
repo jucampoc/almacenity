@@ -7,7 +7,9 @@ import type { FiltroCatalogo, ProductoCatalogo } from '@almacenity/tipos';
 import { BotonFiltro } from '../../componentes/BotonFiltro';
 import { Boton } from '../../componentes/formulario/Boton';
 import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
-import { clavesCatalogo, listarCatalogo, listarCategoriasCatalogo } from '../../api/catalogo';
+import { clavesCatalogo } from '../../api/catalogo';
+import { useCatalogo } from '../../catalogo/contexto';
+import { AvisoCompraMinima } from '../../componentes/catalogo/AvisoCompraMinima';
 import { useCarrito } from '../../carrito/useCarrito';
 import { Etiqueta } from '../../componentes/Etiqueta';
 import { MensajeError } from '../../componentes/MensajeError';
@@ -36,6 +38,7 @@ const DURACION_AVISO_MS = 2500;
 
 function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
   const { agregar } = useCarrito();
+  const { base } = useCatalogo();
   const [aviso, asignarAviso] = useState('');
 
   useEffect(
@@ -56,7 +59,7 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
   if (producto.varianteId === null) {
     return (
       <EnlaceBoton
-        to={`/catalogo/${producto.id}`}
+        to={`${base}/${producto.id}`}
         state={estado}
         aria-label={`Elegir variante de ${producto.nombre}`}
         variante="secundario"
@@ -113,11 +116,12 @@ function AccionTarjeta({ producto, estado }: PropiedadesTarjeta) {
 }
 
 function TarjetaCatalogo({ producto, estado }: PropiedadesTarjeta) {
+  const { base } = useCatalogo();
   const atenuada = producto.agotado ? 'opacity-50 grayscale' : '';
   return (
     <li className="flex flex-col overflow-hidden rounded-lg bg-superficie border border-borde hover:border-borde-interactivo">
       <Link
-        to={`/catalogo/${producto.id}`}
+        to={`${base}/${producto.id}`}
         state={estado}
         aria-label={producto.nombre}
         className="flex flex-1 flex-col"
@@ -191,7 +195,10 @@ function Esqueletos() {
 }
 
 export function PaginaCatalogo() {
-  useTituloDocumento('Catálogo');
+  const { codigoMayorista, compraMinima, listarCategorias, listarProductos } = useCatalogo();
+  const titulo = codigoMayorista ? 'Catálogo mayorista' : 'Catálogo';
+  const ambito = codigoMayorista ? [codigoMayorista] : [];
+  useTituloDocumento(titulo);
   const ubicacion = useLocation();
   const {
     parametros,
@@ -218,14 +225,14 @@ export function PaginaCatalogo() {
   }
 
   const categorias = useQuery({
-    queryKey: clavesCatalogo.categorias,
-    queryFn: listarCategoriasCatalogo,
+    queryKey: [...clavesCatalogo.categorias, ...ambito],
+    queryFn: listarCategorias,
   });
 
   const consulta = useInfiniteQuery({
-    queryKey: clavesCatalogo.productos(filtro),
+    queryKey: [...clavesCatalogo.productos(filtro), ...ambito],
     queryFn: function ({ pageParam }) {
-      return listarCatalogo({ ...filtro, pagina: pageParam });
+      return listarProductos({ ...filtro, pagina: pageParam });
     },
     initialPageParam: 1,
     getNextPageParam: function (ultima) {
@@ -295,7 +302,8 @@ export function PaginaCatalogo() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Heading level={1}>Catálogo</Heading>
+      <Heading level={1}>{titulo}</Heading>
+      {compraMinima !== null && <AvisoCompraMinima minimo={compraMinima} />}
       <section
         aria-label="Filtros del catálogo"
         className="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4"

@@ -44,6 +44,12 @@ export interface PedidoDeResultado {
   estado: EstadoPedido;
   total: string;
   lineas: number;
+  mayorista: boolean;
+}
+
+export interface TraspasoConsumido {
+  lineas: LineaTraspasoCompra[];
+  codigoMayorista: string | null;
 }
 
 @Injectable()
@@ -63,26 +69,27 @@ export class CompraRepository {
     empresaId: number,
     tokenHash: string,
     lineas: LineaTraspasoCompra[],
+    codigoMayorista: string | null,
     vigenciaMs: number,
   ): Promise<Date> {
     return this.prisma.enEmpresaPublica(MOTIVO_RUTA_PUBLICA, empresaId, async function (tx) {
       const filas = await tx.$queryRaw<{ venceEn: Date }[]>`
-        INSERT INTO traspasos_compra (empresa_id, token_hash, lineas, creado_en, vence_en)
-        VALUES (${empresaId}, ${tokenHash}, ${JSON.stringify(lineas)}::jsonb, now(),
+        INSERT INTO traspasos_compra (empresa_id, token_hash, lineas, codigo_mayorista, creado_en, vence_en)
+        VALUES (${empresaId}, ${tokenHash}, ${JSON.stringify(lineas)}::jsonb, ${codigoMayorista}, now(),
           now() + ${vigenciaMs}::int * interval '1 millisecond')
         RETURNING vence_en AS "venceEn"`;
       return filas[0].venceEn;
     });
   }
 
-  consumirTraspaso(empresaId: number, tokenHash: string): Promise<LineaTraspasoCompra[] | null> {
+  consumirTraspaso(empresaId: number, tokenHash: string): Promise<TraspasoConsumido | null> {
     return this.prisma.enEmpresaDeSesion(empresaId, async function (tx) {
-      const filas = await tx.$queryRaw<{ lineas: LineaTraspasoCompra[] }[]>`
+      const filas = await tx.$queryRaw<TraspasoConsumido[]>`
         UPDATE traspasos_compra SET usado_en = now(), actualizado_en = now()
         WHERE empresa_id = ${empresaId} AND token_hash = ${tokenHash}
           AND usado_en IS NULL AND vence_en > now()
-        RETURNING lineas`;
-      return filas[0]?.lineas ?? null;
+        RETURNING lineas, codigo_mayorista AS "codigoMayorista"`;
+      return filas[0] ?? null;
     });
   }
 
@@ -184,7 +191,7 @@ export class CompraRepository {
         return null;
       }
       const filas = await tx.$queryRaw<PedidoDeResultado[]>`
-        SELECT p.id, p.numero, p.estado::text AS estado, p.total::text AS total,
+        SELECT p.id, p.numero, p.estado::text AS estado, p.total::text AS total, p.mayorista,
           (SELECT count(*)::int FROM pedido_detalles d WHERE d.pedido_id = p.id) AS lineas
         FROM pedidos p
         WHERE p.empresa_id = ${empresaId} AND p.id = ${usado.pedidoId}`;

@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import type { EmpresaPublica } from '../../comun/empresa-publica/empresa-publica.repository';
 import type { UsuarioAutenticado } from '../../comun/tipos/solicitud-autenticada';
 import type { CatalogoService } from '../../inventario/catalogo/catalogo.service';
+import type { MayoristaService } from '../../inventario/mayorista/mayorista.service';
 import type { CentralCuentasService } from '../../seguridad/cuentas/central-cuentas.service';
 import type { PromocionesService } from '../../seguridad/promociones/promociones.service';
 import type { OrigenCentralService } from '../../seguridad/sesiones/origen-central.service';
@@ -63,6 +64,7 @@ describe('CompraService', function () {
     registrarRechazoTelefono: jest.fn(),
   };
   const promociones = { texto: jest.fn(), exigirVersion: jest.fn(), autorizarPerfil: jest.fn() };
+  const mayorista = { exigir: jest.fn() };
   const central = { exigir: jest.fn(), empresa: jest.fn() };
   const origenes: { origen: { origen: string } | null } = {
     origen: { origen: 'https://app.almacenity.test' },
@@ -80,6 +82,7 @@ describe('CompraService', function () {
     repositorio.bloquearCuentaCliente.mockResolvedValue(true);
     promociones.texto.mockReturnValue(null);
     central.exigir.mockReset();
+    mayorista.exigir.mockReset();
     central.empresa.mockReset();
     origenes.origen = { origen: 'https://app.almacenity.test' };
     repositorio.enEmpresa.mockImplementation(function (
@@ -99,6 +102,7 @@ describe('CompraService', function () {
         CENTRAL_ORIGEN: 'https://app.almacenity.test',
         LIMITES_CUENTAS_INICIO_SESION_POR_IP: '10',
       }),
+      mayorista as unknown as MayoristaService,
     );
   });
 
@@ -114,17 +118,32 @@ describe('CompraService', function () {
     expect(url.searchParams.get('empresa')).toBe('tienda');
     const token = url.hash.slice(1);
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    const [empresaId, hash, lineas, vigencia] = repositorio.crearTraspaso.mock.calls[0] as [
-      number,
-      string,
-      unknown,
-      number,
-    ];
+    const [empresaId, hash, lineas, codigoMayorista, vigencia] = repositorio.crearTraspaso.mock
+      .calls[0] as [number, string, unknown, string | null, number];
     expect(empresaId).toBe(4);
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(hash).not.toContain(token);
     expect(lineas).toEqual([{ varianteId: 3, cantidad: 2 }]);
+    expect(codigoMayorista).toBeNull();
     expect(vigencia).toBe(5 * 60_000);
+  });
+
+  it('comprueba el enlace mayorista antes de emitir el traspaso y lo guarda con las líneas', async function () {
+    const solicitud = {
+      lineas: [{ varianteId: 3, cantidad: 2 }],
+      codigoMayorista: 'a'.repeat(32),
+    };
+    mayorista.exigir.mockRejectedValueOnce(new NotFoundException());
+
+    await expect(servicio.emitirTraspaso(EMPRESA, solicitud)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(repositorio.crearTraspaso).not.toHaveBeenCalled();
+
+    repositorio.crearTraspaso.mockResolvedValue(new Date('2026-12-07T10:05:00Z'));
+    await servicio.emitirTraspaso(EMPRESA, solicitud);
+    expect(mayorista.exigir).toHaveBeenLastCalledWith(4, solicitud.codigoMayorista);
+    expect(repositorio.crearTraspaso.mock.calls[0]).toContain(solicitud.codigoMayorista);
   });
 
   it.each([

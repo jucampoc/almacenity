@@ -59,6 +59,7 @@ function crearPedido(estado: EstadoPedido = 'entregado'): DetallePedidoEmpleado 
   const detalle = crearDetalle();
   return {
     id: detalle.id,
+    mayorista: false,
     numero: 12,
     estado,
     fecha: detalle.fecha,

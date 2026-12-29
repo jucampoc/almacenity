@@ -13,6 +13,7 @@ export interface LineaTraspasoCompra {
 
 export interface SolicitudTraspasoCompra {
   lineas: LineaTraspasoCompra[];
+  codigoMayorista?: string;
 }
 
 export interface TraspasoCompraEmitido {
@@ -28,6 +29,7 @@ export interface SolicitudConsumirTraspaso {
 export interface TraspasoCompraConsumido {
   codigoEmpresa: string;
   lineas: LineaTraspasoCompra[];
+  codigoMayorista: string | null;
 }
 
 export interface TextoPromociones {
@@ -130,6 +132,7 @@ export interface ResultadoCompraTienda {
   estado: EstadoPedido;
   total: number;
   lineas: number;
+  mayorista: boolean;
 }
 
 export type CanalPromociones = 'correo';

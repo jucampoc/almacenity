@@ -10,6 +10,7 @@ import {
   type LineaEditable,
 } from '../../pedidos/lineasPedido';
 import { useLineasPedido } from '../../pedidos/useLineasPedido';
+import { Aviso } from '../Aviso';
 import { ErroresApi } from '../formulario/ErroresApi';
 import { MensajeError } from '../MensajeError';
 import { AvisoConflicto } from './AvisoConflicto';
@@ -111,6 +112,12 @@ function EdicionCargada<P extends PedidoEditable>({
         alCambiarCantidad={cambiarCantidad}
         alQuitar={quitar}
       />
+      {pedido.mayorista && (
+        <Aviso variante="informacion">
+          Este pedido es mayorista. Los productos que agregues muestran primero el precio al
+          público; al guardar se actualizan al precio mayorista para que los revises.
+        </Aviso>
+      )}
       <CampoNota valor={nota} alCambiar={asignarNota} />
       {conflicto && (
         <AvisoConflicto conflicto={conflicto} indicacion={INDICACIONES[conflicto.tipo]} />

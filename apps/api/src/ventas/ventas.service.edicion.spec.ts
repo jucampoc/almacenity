@@ -10,7 +10,7 @@ import {
   PERMISOS_ROL_PREDETERMINADO,
   type SolicitudEditarPedido,
 } from '@almacenity/tipos';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma, type CatalogoMayorista } from '../generated/prisma/client';
 import type {
   Transaccion,
   VarianteBloqueada,
@@ -83,6 +83,7 @@ function pedido(cambios: Partial<PedidoGestion> = {}): PedidoGestion {
     nota: 'Llamar antes',
     claveIdempotencia: 'c',
     origen: 'persona',
+    mayorista: false,
     motivoCancelacion: null,
     canceladoPorId: null,
     fechaCancelacion: null,
@@ -301,6 +302,7 @@ describe('VentasService: edición y cancelación', function () {
     cancelarPedido: jest.fn<Promise<PedidoGestion>, [Transaccion, number, DatosCancelacion]>(),
     buscarPreciosVigentes: jest.fn<Promise<PrecioProducto[]>, [Transaccion, number[], Date]>(),
     buscarDescuentos: jest.fn<Promise<DescuentoProducto[]>, [Transaccion, number[]]>(),
+    buscarCatalogoMayorista: jest.fn<Promise<CatalogoMayorista | null>, [Transaccion]>(),
     buscarClienteDeUsuario: jest.fn<Promise<{ id: number; activo: boolean } | null>, [number]>(),
   };
   const reservas = {
@@ -355,6 +357,55 @@ describe('VentasService: edición y cancelación', function () {
       ],
     }).compile();
     servicio = modulo.get(VentasService);
+  });
+
+  describe('editar un pedido mayorista', function () {
+    function catalogo(compraMinima: string): CatalogoMayorista {
+      return {
+        empresaId: 1,
+        activo: false,
+        codigo: 'a'.repeat(32),
+        descuentoPorcentaje: new Prisma.Decimal('50'),
+        compraMinima: new Prisma.Decimal(compraMinima),
+        creadoEn: VERSION,
+        actualizadoEn: VERSION,
+      };
+    }
+
+    beforeEach(function () {
+      repositorio.buscarPedidoGestion.mockResolvedValue(pedido({ mayorista: true }));
+      repositorio.buscarCatalogoMayorista.mockResolvedValue(catalogo('30000'));
+    });
+
+    it('cobra las líneas nuevas con las condiciones mayoristas actuales', async function () {
+      reservas.ajustar.mockResolvedValue([variante(7, 70, '100')]);
+      repositorio.buscarPreciosVigentes.mockResolvedValue([
+        { productoId: 70, precio: new Prisma.Decimal('1000'), vigenteDesde: new Date(0) },
+      ]);
+
+      await editar({
+        lineas: [
+          { varianteId: 1, cantidad: 4, precioEsperado: 9900 },
+          { varianteId: 7, cantidad: 1, precioEsperado: 500 },
+        ],
+      });
+
+      expect(repositorio.aplicarEdicion.mock.calls[0][2].total.toString()).toBe('40100');
+    });
+
+    it('el cliente no puede bajar del mínimo, pero la bodega sí', async function () {
+      const solicitud = { lineas: [{ varianteId: 1, cantidad: 1, precioEsperado: 9900 }] };
+
+      expect(await capturar(editar(solicitud))).toBeInstanceOf(BadRequestException);
+      expect(repositorio.aplicarEdicion).not.toHaveBeenCalled();
+
+      await editar(solicitud, {
+        tipo: 'empleado',
+        usuarioId: DISTRIBUIDOR,
+        permisos: ['pedidos.gestionar_todos'],
+      });
+      expect(repositorio.aplicarEdicion).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('editar', function () {

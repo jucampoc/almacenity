@@ -84,6 +84,7 @@ const CON_CUENTA: PerfilCliente = {
   correoContactoVerificado: false,
 };
 const PEDIDO: PedidoConCliente = {
+  mayorista: false,
   id: 12,
   numero: 12,
   estado: 'pendiente',

@@ -101,6 +101,7 @@ export class CompraCentralController {
     return this.servicio.variantes(
       solicitud.codigoEmpresa,
       solicitud.ids,
+      solicitud.codigoMayorista,
       contextoCentralDe(peticion),
     );
   }

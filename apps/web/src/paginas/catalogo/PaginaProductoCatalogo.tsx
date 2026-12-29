@@ -9,7 +9,8 @@ import { Aviso } from '../../componentes/Aviso';
 import { Boton } from '../../componentes/formulario/Boton';
 import { EnlaceBoton } from '../../componentes/formulario/EnlaceBoton';
 import { ErrorApi } from '../../api/cliente';
-import { clavesCatalogo, obtenerProductoCatalogo } from '../../api/catalogo';
+import { clavesCatalogo } from '../../api/catalogo';
+import { useCatalogo } from '../../catalogo/contexto';
 import { useCarrito } from '../../carrito/useCarrito';
 import type { ResultadoAgregarCarrito } from '../../carrito/contexto';
 import { AvisoExito } from '../../componentes/AvisoExito';
@@ -154,6 +155,7 @@ interface PropiedadesAnadir {
 
 function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
   const { lineas, agregar } = useCarrito();
+  const { base } = useCatalogo();
   const [cantidad, asignarCantidad] = useState(1);
   const [resultado, asignarResultado] = useState<ResultadoAgregarCarrito | null>(null);
   const disponible = variante ? variante.disponible : 0;
@@ -218,7 +220,7 @@ function AnadirAlCarrito({ producto, variante }: PropiedadesAnadir) {
                 ? `Solo hay ${disponible} disponibles; tu carrito tiene ${resultado.cantidadEnCarrito}`
                 : 'Añadido al carrito'}
             </span>
-            <EnlaceTexto to="/catalogo/carrito" subrayado className="font-semibold">
+            <EnlaceTexto to={`${base}/carrito`} subrayado className="font-semibold">
               Ver carrito
             </EnlaceTexto>
           </div>
@@ -233,6 +235,7 @@ interface PropiedadesFicha {
 }
 
 function FichaProducto({ producto }: PropiedadesFicha) {
+  const { codigoMayorista } = useCatalogo();
   const [varianteId, asignarVarianteId] = useState<number | null>(function () {
     return varianteInicial(producto);
   });
@@ -282,7 +285,7 @@ function FichaProducto({ producto }: PropiedadesFicha) {
           producto={producto}
           variante={conVariantes ? seleccionada : producto.variantes[0]}
         />
-        <Compartir titulo={producto.nombre} />
+        {!codigoMayorista && <Compartir titulo={producto.nombre} />}
       </div>
     </div>
   );
@@ -290,19 +293,20 @@ function FichaProducto({ producto }: PropiedadesFicha) {
 
 export function PaginaProductoCatalogo() {
   const id = Number(useParams().id);
+  const { base, codigoMayorista, obtenerProducto } = useCatalogo();
   const ubicacion = useLocation();
   const busquedaCatalogo = (ubicacion.state as EstadoDesdeCatalogo | null)?.busquedaCatalogo ?? '';
   const consulta = useQuery({
-    queryKey: clavesCatalogo.producto(id),
+    queryKey: [...clavesCatalogo.producto(id), ...(codigoMayorista ? [codigoMayorista] : [])],
     queryFn: function () {
-      return obtenerProductoCatalogo(id);
+      return obtenerProducto(id);
     },
   });
   useTituloDocumento(consulta.data ? consulta.data.nombre : null);
 
   const volver = (
     <EnlaceBoton
-      to={`/catalogo${busquedaCatalogo}`}
+      to={`${base}${busquedaCatalogo}`}
       variante="texto"
       icono={ArrowLeft}
       className="-ml-3 self-start"
@@ -326,7 +330,7 @@ export function PaginaProductoCatalogo() {
     contenido = (
       <div className="flex flex-col items-start gap-3 rounded-lg bg-superficie p-6 border border-borde">
         <p className="text-texto">Este producto ya no está disponible</p>
-        <EnlaceBoton to="/catalogo" variante="principal">
+        <EnlaceBoton to={base} variante="principal">
           Ir al catálogo
         </EnlaceBoton>
       </div>

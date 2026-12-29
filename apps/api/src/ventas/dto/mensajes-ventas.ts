@@ -16,6 +16,7 @@ export const MENSAJES_PEDIDO = {
   notaLongitud: 'La nota no puede tener más de 500 caracteres',
   claveObligatoria: 'La clave de idempotencia es obligatoria',
   claveFormato: 'La clave de idempotencia debe ser un UUID v4',
+  codigoMayorista: 'El enlace mayorista no es válido',
 };
 
 export const MENSAJES_PAGINACION = {

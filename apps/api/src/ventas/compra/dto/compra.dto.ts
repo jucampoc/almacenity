@@ -26,6 +26,7 @@ import type {
   SolicitudResultadoCompra,
   SolicitudTraspasoCompra,
 } from '@almacenity/tipos';
+import { ReglasCodigoMayorista } from '../../dto/crear-pedido-cliente.dto';
 import { MENSAJES_PEDIDO } from '../../dto/mensajes-ventas';
 import {
   MENSAJES_CUENTAS_DTO,
@@ -67,6 +68,9 @@ export class TraspasoCompraDto implements SolicitudTraspasoCompra {
   @IsArray({ message: MENSAJES_PEDIDO.lineasArreglo })
   @IsDefined({ message: MENSAJES_PEDIDO.lineasObligatorias })
   lineas: LineaTraspasoDto[];
+
+  @ReglasCodigoMayorista()
+  codigoMayorista?: string;
 }
 
 export class ConsumirTraspasoDto implements SolicitudConsumirTraspaso {
@@ -165,4 +169,7 @@ export class VariantesCompraDto {
   @ArrayMinSize(1, { message: MENSAJES_PEDIDO.lineasMinimo })
   @IsArray({ message: MENSAJES_PEDIDO.lineasArreglo })
   ids: number[];
+
+  @ReglasCodigoMayorista()
+  codigoMayorista?: string;
 }

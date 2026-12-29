@@ -24,6 +24,7 @@ function resumido(id: number, detalles: number): PedidoResumidoEmpleado {
     creadoEn: new Date(FECHA.getTime() - id * 60_000),
     estado: 'facturado',
     total: new Prisma.Decimal('19800.5'),
+    mayorista: false,
     _count: { detalles },
     cliente: { id: 4, nombre: 'Tienda La Esquina' },
   };
@@ -196,6 +197,7 @@ describe('VentasService: listar pedidos del personal', function () {
         total: 19800.5,
         unidades: 5,
         lineas: 2,
+        mayorista: false,
         cliente: { id: 4, nombre: 'Tienda La Esquina' },
       },
       expect.objectContaining({ numero: 102, unidades: 1, lineas: 1 }),
@@ -230,6 +232,7 @@ describe('VentasService: listar pedidos del personal', function () {
       'estado',
       'fecha',
       'lineas',
+      'mayorista',
       'numero',
       'total',
       'unidades',

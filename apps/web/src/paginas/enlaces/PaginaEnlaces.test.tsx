@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { EnlacesTienda } from '@almacenity/tipos';
 import { ErrorApi } from '../../api/cliente';
@@ -14,6 +14,7 @@ vi.mock('../../api/enlaces', async function (importarOriginal) {
 const ENLACES: EnlacesTienda = {
   subdominio: 'supertoys',
   tienda: 'https://supertoys.almacenity.com',
+  codigoMayorista: null,
   categorias: [
     { id: 4, nombre: 'Muñecas' },
     { id: 9, nombre: 'Carros' },
@@ -112,6 +113,27 @@ describe('PaginaEnlaces', function () {
     expect(
       within(fila).getByRole('link', { name: 'https://supertoys.almacenity.com/bienvenida' }),
     ).toBeInTheDocument();
+  });
+
+  it('lleva a configurar el catálogo mayorista y muestra su enlace solo si está activo', async function () {
+    const codigo = 'a'.repeat(32);
+    abrir({ ...ENLACES, codigoMayorista: codigo });
+    const fila = await screen.findByRole('group', { name: 'Catálogo mayorista' });
+    expect(within(fila).getByRole('link', { name: 'Configurar' })).toHaveAttribute(
+      'href',
+      '/enlaces/mayorista',
+    );
+    expect(
+      within(fila).getByRole('link', {
+        name: `https://supertoys.almacenity.com/mayorista/${codigo}`,
+      }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    abrir();
+    const apagada = await screen.findByRole('group', { name: 'Catálogo mayorista' });
+    expect(within(apagada).getByText(/Está apagado/)).toBeInTheDocument();
+    expect(within(apagada).getAllByRole('link')).toHaveLength(1);
   });
 
   it('cambia la dirección después de advertir y conserva el formulario si se rechaza', async function () {

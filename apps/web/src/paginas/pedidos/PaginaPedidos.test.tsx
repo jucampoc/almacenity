@@ -54,6 +54,7 @@ const SIN_CONSULTA: UsuarioDePrueba = {
 
 function crearResumen(cambios: Partial<ResumenPedidoEmpleado> = {}): ResumenPedidoEmpleado {
   return {
+    mayorista: false,
     numero: 15,
     fecha: '2026-11-01T15:00:00.000Z',
     estado: 'facturado',
